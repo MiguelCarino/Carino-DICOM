@@ -33,7 +33,8 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   sends a key per order typed, so pressing Queue again after a failed call no longer
   risks a duplicate. The whole order API and its repeat rules are in
   `docs/ris-emergency-design.md` (`pacs/ris.py` `OrderStore.add_once`, `pacs/server.py`
-  `add_order`, `tests/test_order_idempotency.py`).
+  `add_order`, `tests/test_order_idempotency.py`,
+  `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Fixed
 - **The New order form fits its panel at every window width.** The form is a grid, and a
