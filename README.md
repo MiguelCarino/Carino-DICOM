@@ -79,7 +79,7 @@ service. See [`packaging/README.md`](packaging/README.md#linux-podman-rootless).
 ./run.sh serve      # dashboard at http://127.0.0.1:8042
 ```
 
-Requires **Python 3.10+** (Debian/Ubuntu also need `python3-venv`). A fresh
+Requires **Python 3.10+** (see [Dependencies per platform](#dependencies-per-platform)). A fresh
 install starts with no listeners on. The dashboard asks which services this
 machine should run, and no DICOM port opens until you choose.
 
@@ -114,6 +114,48 @@ Each `Pending` response is one order the modality would see. Change `Modality` t
 matches everything. An order with no station shows on every modality. If the order
 is missing, check the station AE spelling, the worklist's allowed AE titles, and
 that the modality uses port 11114 (11112 only takes images).
+
+## Dependencies per platform
+
+The server is pure Python: every package in [requirements.txt](requirements.txt) has
+binary wheels, so nothing is compiled. The desktop app is Electron 31 around a
+PyInstaller-frozen copy of the engine, built one OS and one architecture per machine
+(a frozen Python cannot be cross-built); steps in [BUILDING.md](BUILDING.md).
+
+| | Run the server | Build the desktop installers | Run the desktop app |
+|---|---|---|---|
+| **Linux** | Python 3.10–3.14 with venv (`./setup.sh`); or podman (or Docker) and nothing else | Python 3.10–3.13 (pyjpegls has no 3.14 wheels; releases freeze with 3.12), PyInstaller, Node 20+, `rpmbuild` for the `.rpm`. x64 is built on Forgejo (Debian bookworm, glibc 2.36); arm64 natively on GitHub's `ubuntu-24.04-arm` | nothing (Python is inside); the AppImage needs FUSE 2, or `--appimage-extract-and-run` |
+| **macOS** | Python 3.10+ (`./setup.sh`) | Apple's command line tools, Python 3.10–3.13, Node 20+. Apple silicon is built on Forgejo's Mac runner; Intel natively on GitHub's `macos-15-intel` (PyInstaller needs an Intel Python) | nothing |
+| **Windows** | Python 3.10+ (`.\setup.ps1`) | built natively on GitHub's `windows-2025`, not cross-built: Python 3.12, Node 20+ | nothing |
+
+```bash
+# Fedora (on an Atomic desktop, inside a toolbox). Its python3 is 3.14: freeze with 3.12
+sudo dnf install python3 python3-pip python3.12 nodejs nodejs-npm rpm-build libxcrypt-compat dpkg fakeroot fuse-libs
+PYTHON=python3.12 ./setup.sh
+# Debian / Ubuntu (libfuse2t64 in place of libfuse2 on Debian 13 and Ubuntu 24.04+)
+sudo apt install python3 python3-venv python3-pip nodejs npm rpm fakeroot libfuse2
+# the container instead of Python: podman (or Docker)
+sudo dnf install podman        # Debian / Ubuntu: sudo apt install podman
+```
+
+`rpm-build` and `libxcrypt-compat` make the `.rpm`, `dpkg` and `fakeroot` the `.deb`;
+the server alone needs only Python.
+
+On a Mac, with Homebrew only:
+
+```bash
+xcode-select --install          # Apple's compiler and linker
+brew install python@3.12 node
+PYTHON=python3.12 ./setup.sh
+```
+
+On Windows:
+
+```powershell
+winget install --id Python.Python.3.12 -e
+winget install --id OpenJS.NodeJS.22 -e     # only to build the desktop app
+.\setup.ps1
+```
 
 ## What it does
 
