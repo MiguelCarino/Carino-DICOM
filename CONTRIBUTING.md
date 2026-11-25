@@ -430,6 +430,8 @@ node pacs/web/tests/dashboard-auth.e2e.mjs        # the login flow, in a real DO
 node pacs/web/tests/stuck-panel.e2e.mjs
 node pacs/web/tests/connections-panel.e2e.mjs  # Activity → Connections, real refusals
 node pacs/web/tests/eye-photos.e2e.mjs         # order → editor Create → photos filed back
+node pacs/web/tests/order-form-layout.e2e.mjs  # the New order form fits its panel, 10 widths × 5 languages
+node pacs/web/tests/list-rows-layout.e2e.mjs   # Orders and Studies rows keep their buttons inside the panel
 node pacs/web/editor/tests/pn-roundtrip.e2e.mjs   # PN survives the bundled editor
 node docs/tests/check-i18n.js                     # the project website's own locales
 ```

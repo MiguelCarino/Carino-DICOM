@@ -560,14 +560,21 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
 .hist-list::-webkit-scrollbar-thumb { background: #1c1c1c; border-radius: 6px; }
 .hist-empty { color: var(--muted); font-family: var(--mono); font-size: .82rem; text-align: center; padding: 30px 10px; }
 
+/* A row wraps from its own width, not the window's: beside the sidebar the panel is as narrow at
+   700px as on a phone, and an order row's five buttons are 500 to 700px wide, by language. The
+   name block keeps 260px or the buttons take the next line (see .hist-actions). Two window-width
+   rules did this before and each failed where the other began: from 621 to 1000px the button group
+   could not shrink, so it ran up to 374px past the panel; just over 1000px nothing wrapped, and the
+   patient's name was squeezed to nothing in Spanish and Portuguese; at 620px and under the 260px
+   was read as a height (the row was a column there) and left a blank gap in every row. */
 .hist-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
 }
 .hist-row:hover { border-color: #3a3a3a; }
 /* max-width: a wrapping row (narrow screens) sizes its line to the longest nowrap meta line, which
    pushed every row past the list's edge; capped, the ellipsis on that line does its job. */
-.hist-main { min-width: 0; max-width: 100%; flex: 1; }
+.hist-main { min-width: 0; max-width: 100%; flex: 1 1 260px; }
 .hist-patient { font-weight: 700; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist-meta { color: var(--muted); font-family: var(--mono); font-size: .72rem; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hist-series { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
@@ -576,11 +583,13 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
   border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; white-space: nowrap;
 }
 .hist-chip.more { color: var(--accent); border-color: var(--accent); }
-.hist-actions { display: flex; gap: 6px; flex-shrink: 0; }
-@media (max-width: 620px) {
-  .hist-row { flex-direction: column; align-items: stretch; }
-  .hist-actions { justify-content: flex-end; flex-wrap: wrap; }
-}
+/* A series description can be 64 characters, wider than a phone's row: it wraps inside its chip, like
+   .dest-chip, so the count at its end stays readable and the list does not scroll sideways. */
+.hist-series .hist-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* Never wider than its row (max-width; it does not shrink, so beside the name it keeps every button
+   on one line). On a line of its own it sits at the right, where it is when it shares the line, and
+   its buttons wrap among themselves. */
+.hist-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; max-width: 100%; margin-left: auto; }
 
 /* ---- Stuck sends (failing forwards) ---- */
 .stuck-row {
@@ -689,7 +698,15 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
 .order-new > summary { cursor: pointer; padding: 10px 14px; font-family: var(--mono); font-size: .72rem;
   text-transform: uppercase; letter-spacing: .05em; color: var(--accent); user-select: none; }
 .order-new[open] > summary { border-bottom: 1px solid var(--border); }
-.order-form { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; padding: 14px; }
+/* Columns are counted from the form's own width, not the window's: beside the sidebar the panel is as
+   narrow at 700px as it is on a phone. Two columns while each keeps 14rem (the date-and-time field
+   needs 13), one below that; max(…, 50% - 7px) is what stops auto-fit at two.
+   A length as the track minimum, where 1fr has auto, also drops the min-content floor (see .kv):
+   #ordMod is as wide as its longest option (464px in English, 544px in Russian), and a 1fr column
+   could not go below that, which pushed the form out of its panel at most widths under about 1100px.
+   The first value is the fallback for a browser without min()/max() in minmax(): one column that can shrink. */
+.order-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px 12px; padding: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 50% - 7px)), 1fr)); }
 .order-form label { display: flex; flex-direction: column; gap: 3px;
   font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .order-form label.wide { grid-column: 1 / -1; }
@@ -697,13 +714,15 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
 .order-form input, .order-form select { background: #0f0f0f; border: 1px solid var(--border); border-radius: 6px;
   padding: 7px 9px; color: var(--text); font-size: .82rem; font-family: inherit;
   min-width: 0; max-width: 100%; }
-.order-form select { color-scheme: dark; }     /* dark option list, not white */
+/* dark option list, not white; a closed select narrower than its option ellipsises, as in Settings */
+.order-form select { color-scheme: dark; text-overflow: ellipsis; }
 .order-form input:focus, .order-form select:focus { outline: none; border-color: var(--accent); }
 /* Dark native date/time pickers, so the calendar icon stays visible. */
 .order-form input[type="date"], .order-form input[type="datetime-local"] { color-scheme: dark; }
-.order-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px 14px; }
-.order-form-foot .hint { margin: 0; max-width: 52ch; }
-@media (max-width: 620px) { .order-form { grid-template-columns: 1fr; } }
+/* Wraps when the hint, the tick and the buttons no longer fit one line (a phone, or Cancel edit
+   appearing beside Save): the hint gives up the line once it would be squeezed under 12rem. */
+.order-form-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 0 14px 14px; }
+.order-form-foot .hint { margin: 0; max-width: 52ch; flex: 1 1 12rem; }
 .order-acc { font-family: var(--mono); font-size: .78rem; color: var(--accent); }
 .order-acc.order-noacc { color: var(--warn); }
 /* Order origin (also who may end it): quiet for RIS, loud for a generated test order among real ones. */
@@ -732,8 +751,9 @@ html[lang="ru"] .order-origin, html[lang="ja"] .order-origin { text-transform: n
 .order-more > summary { cursor: pointer; font-family: var(--mono); font-size: .66rem; text-transform: uppercase;
   letter-spacing: .05em; color: var(--muted); user-select: none; }
 .order-more > summary:hover { color: var(--accent); }
-.order-form-more { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; padding-top: 9px; }
-@media (max-width: 620px) { .order-form-more { grid-template-columns: 1fr; } }
+/* The same rule as .order-form, from this grid's own width: two columns while each keeps 11rem. */
+.order-form-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px 12px; padding-top: 9px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11rem, 50% - 7px)), 1fr)); }
 
 /* ---- Studies / Orders: filters, counts, row menus ---- */
 /* Counts ride on a data attribute so textContent (the language pass, the panel subtitle) never holds them. */
@@ -771,12 +791,6 @@ button.dest-chip:focus-visible { outline: 2px solid var(--accent); outline-offse
 .hist-actions { align-items: center; }
 .hist-busy { font-family: var(--mono); font-size: .68rem; color: var(--accent); white-space: nowrap; }
 .hist-busy:empty { display: none; }
-/* Rows wrap before the action group can squeeze the patient name to nothing. */
-@media (max-width: 1000px) {
-  .hist-row { flex-wrap: wrap; }
-  .hist-main { flex-basis: 260px; }
-  .hist-actions { flex-wrap: wrap; }
-}
 
 /* "⋯" menus: <details>, so the keyboard opens them natively; js/09-studies.js closes them. */
 details.row-menu { position: relative; }

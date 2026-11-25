@@ -20,6 +20,38 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   may see the study description (`pacs/ris.py` `ORDER_FIELDS`, `pacs/mwl.py`
   `build_worklist_item`, `pacs/users.py` `_ALIASES`).
 
+### Fixed
+- **The New order form fits its panel at every window width.** The form is a grid, and a
+  grid column sized `1fr` cannot shrink below the widest thing in it. The exam-type list is
+  as wide as its longest option (464px in English, 544px in Russian), so the form stuck out
+  of the Orders panel at most widths under about 1100px: by 164px on a 360px phone and by
+  323px at 700px, where the sidebar makes the panel as narrow as a phone's. The fields
+  could only be read to their end by scrolling the panel sideways. The columns are now
+  counted from the form's own width (two while each keeps 14rem, otherwise one; the same
+  rule with 11rem inside More details), a closed list narrower than its option ends in an
+  ellipsis, and the footer wraps instead of squeezing its hint. At 1280px the form is two
+  equal columns in every language, as it already was in Japanese; before, the right-hand
+  one was as wide as the longest option. Covered at ten widths and five languages by
+  `pacs/web/tests/order-form-layout.e2e.mjs` (`pacs/web/styles.css` `.order-form`).
+- **Every button of an order row stays inside the panel, and the patient's name keeps its
+  place.** A row in the Orders and Studies lists is the name and details on the left and
+  the buttons on the right, and an order row can show five buttons, 500 to 700px of them
+  depending on the language. Two rules keyed to the window's width decided when a row
+  wraps, and each failed where the other began. From 621 to 1000px the button group could
+  neither shrink nor wrap, so it ran up to 374px past the panel: at 700px in Spanish, Edit,
+  Cancel and Delete were out of sight unless the list was scrolled sideways. Just over
+  1000px nothing wrapped, and the name was squeezed to nothing (0px wide at 1024px in
+  Spanish and Portuguese). At 620px and under, the 260px meant as the name's width was read
+  as a height, and every row carried about 200px of blank space above its buttons. A row
+  now wraps from its own width: the name keeps 260px or the buttons take the next line,
+  where they sit at the right and wrap among themselves. On a wide window a five-button row
+  in a long-worded language is therefore two lines where it was one with a squeezed name.
+  In Studies, a series description longer than the row (it can be 64 characters) wraps
+  inside its chip, where it pushed the list sideways on a phone, and a study's row menu no
+  longer opens partly outside the panel at about 700px. Covered at thirteen widths and
+  five languages by `pacs/web/tests/list-rows-layout.e2e.mjs` (`pacs/web/styles.css`
+  `.hist-row`).
+
 ## [1.4.0] — 2026-11-17
 
 ### Security
