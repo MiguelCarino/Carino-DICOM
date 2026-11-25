@@ -234,8 +234,14 @@ const getJSON = async (p) => (await fetch(BASE + p)).json();
 
 function present(...paths) {
   for (const p of Object.values(F)) {
-    if (paths.includes(p)) fs.writeFileSync(p, "DCM");
-    else if (fs.existsSync(p)) fs.unlinkSync(p);
+    if (paths.includes(p)) {
+      fs.writeFileSync(p, "DCM");
+      // The stamp every entry in STATE carries: three bytes, mtime 1. An entry whose stamp does
+      // not match its file is a file REPLACED under the same name, and stuck_sends() skips it —
+      // it owes a fresh routing pass, it is not stuck. Written at the current time, every file
+      // here read that way, the engine counted nothing, and each state looked like "nothing stuck".
+      fs.utimesSync(p, 1, 1);
+    } else if (fs.existsSync(p)) fs.unlinkSync(p);
   }
 }
 

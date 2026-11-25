@@ -441,8 +441,9 @@ async function main() {
   check(!(await reachedByHash("#configuration/people", "dlgPeople")),
         "…which #configuration/people cannot get around either");
   check(it.nav.indexOf("dlgOrders") < 0, "IT has no Orders panel");
-  check(it.tabs.dlgActivity.join() === "logs,connections,audit,caught",
-        "IT reads the log, the connections, the audit trail and the worklist probes: " + JSON.stringify(it.tabs.dlgActivity));
+  // caught and asks share a gate (config.read), on the tab and on the endpoint.
+  check(it.tabs.dlgActivity.join() === "logs,connections,audit,caught,asks",
+        "IT reads the log, the connections, the audit trail, the worklist probes and the worklist queries: " + JSON.stringify(it.tabs.dlgActivity));
   const itStatus = await statusFor();
   const itRaw = JSON.stringify(itStatus);
   check(itRaw.indexOf("10.99.0.5") >= 0, "IT does get the destination address — they are not blind");
