@@ -1,0 +1,215 @@
+name: release
+
+# Builds a release on Carino's own machines when a v* tag is pushed to Forgejo, and attaches every file to
+# the Forgejo release of that tag (ci/release-upload). Nothing goes to GitHub from here: check the
+# Forgejo release, then press publish with the tag (.forgejo/workflows/publish.yml). Three legs are still
+# built on GitHub (.github/workflows/desktop-build.yml), from that published tag, and add themselves to the
+# same GitHub release.
+#
+# Each OS *and each architecture* needs its own machine: PyInstaller freezes the engine into
+# desktop/engine/ as a native executable for the machine it runs on, and neither it nor electron-builder
+# can cross-compile a frozen Python. So:
+#
+#   linux-x64:  the Beelink's runner (docker), in python:3.12-bookworm (Python 3.12 as on GitHub). Debian
+#               bookworm's glibc (2.36) is the frozen engine's floor, lower than ubuntu-24.04's.
+#   mac-arm64:  the Mac's runner (git/mac-runner in carino/beelink), natively. While the Mac sleeps this
+#               job waits for it; the Linux files are attached already.
+#   on GitHub:  linux-arm64 (no arm64 Linux machine at home), mac-x64 (PyInstaller needs an Intel Python,
+#               so it cannot cross-build on Apple Silicon) and win-x64 (no Windows machine at home).
+#
+# Signing is optional, as on GitHub: Forgejo secrets (carino org) CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID. Unset = working, unsigned builds.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-x64:
+    runs-on: docker
+    container:
+      image: python:3.12-bookworm
+    timeout-minutes: 60
+    steps:
+      # The python image has no Node, and both actions/checkout (JavaScript, run on the container's own
+      # node) and electron-builder need one. Debian bookworm's is 18 and comes without a usable npm, so
+      # Node 22 (the version of every other Carino job) comes from nodejs.org, checked against its list.
+      - name: Install Node 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://nodejs.org/dist/latest-v22.x
+          curl -fsSL "$base/SHASUMS256.txt" -o /tmp/SHASUMS256.txt
+          f=$(awk '$2 ~ /-linux-x64\.tar\.xz$/ {print $2}' /tmp/SHASUMS256.txt)
+          curl -fsSL "$base/$f" -o "/tmp/$f"
+          (cd /tmp && grep " $f\$" SHASUMS256.txt | sha256sum -c -)
+          tar -xJf "/tmp/$f" -C /usr/local --strip-components=1
+          rm -f "/tmp/$f" /tmp/SHASUMS256.txt
+          node --version; npm --version
+
+      - uses: actions/checkout@v4
+
+      # rpmbuild for the .rpm target; electron-builder brings its own fpm and appimagetool.
+      - name: Install Linux packaging tools
+        run: apt-get update -qq && apt-get install -y -qq rpm >/dev/null
+
+      # --only-binary=:all: is a coverage tripwire, not a speedup. Every dependency
+      # (direct and transitive) publishes a wheel for every target today, so the
+      # flag costs nothing now; the day one of them stops doing so for one arch, it
+      # turns a silent source build — or a subtly wrong engine — into a pip error
+      # on the exact leg that lost coverage.
+      - name: Freeze the DICOM engine (PyInstaller)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --only-binary=:all: -r requirements.txt pyinstaller
+          pyinstaller packaging/pacs-engine.spec --distpath desktop/engine --workpath build/pyi --noconfirm
+
+      # Written from the environment PyInstaller just froze, so it names the exact
+      # wheels (and the C libraries inside them) this leg ships. Kept out of
+      # desktop/dist, whose contents the verify step checks against a manifest.
+      - name: Write this leg's SBOM
+        run: |
+          mkdir -p sbom
+          python packaging/make_sbom.py --out sbom/carino-dicom-linux-x64.spdx.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      # The arch flag is load-bearing: given none, electron-builder falls back to the runner's own
+      # process.arch, which is how v1.1.0-rc02 shipped an arm64 dmg and no Intel dmg at all.
+      - name: Build installers (electron-builder)
+        working-directory: desktop
+        run: npx --no-install electron-builder --linux --x64 --publish never
+
+      # A leg that built the AppImage and lost the deb and rpm must not pass as green. The names come
+      # from each target's own default artifactName pattern: x64 is stripped where the pattern allows it.
+      - name: Verify everything was built
+        shell: bash
+        run: |
+          missing=0
+          for f in Carino-DICOM-1.4.0.AppImage carino-dicom-desktop-1.4.0.x86_64.rpm \
+                   carino-dicom-desktop_1.4.0_amd64.deb; do
+            if [ -f "desktop/dist/$f" ]; then echo "ok       $f"; else echo "MISSING  $f"; missing=1; fi
+          done
+          ls -l desktop/dist sbom; exit $missing
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          files: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.rpm
+            desktop/dist/*.deb
+            sbom/*.spdx.json
+
+  mac-arm64:
+    runs-on: macos
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # GitHub froze with Python 3.12. The Mac's Homebrew python3 is whatever is current, and on 3.14+
+      # requirements.txt skips pyjpegls (no wheels yet), so the engine would lose JPEG-LS encoding.
+      # So: python3.12 if Homebrew has it (brew install python@3.12), else 3.13 or python3 if that is
+      # below 3.14; anything else stops here rather than shipping a smaller engine. A venv, because
+      # Homebrew's Python refuses pip installs into itself.
+      - name: Pick the Python that freezes the engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          PY=
+          for p in python3.12 python3.13 python3; do
+            if command -v "$p" >/dev/null; then PY=$p; break; fi
+          done
+          [ -n "$PY" ] || { echo "::error::no python3 on PATH (brew install python@3.12)"; exit 1; }
+          ver=$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+          case "$ver" in
+            3.1[0-3]) echo "freezing with $PY ($ver)" ;;
+            *) echo "::error::$PY is $ver: pyjpegls has no wheels there. brew install python@3.12"; exit 1 ;;
+          esac
+          "$PY" -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Freeze the DICOM engine (PyInstaller)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --only-binary=:all: -r requirements.txt pyinstaller
+          pyinstaller packaging/pacs-engine.spec --distpath desktop/engine --workpath build/pyi --noconfirm
+
+      - name: Write this leg's SBOM
+        run: |
+          mkdir -p sbom
+          python packaging/make_sbom.py --out sbom/carino-dicom-mac-arm64.spdx.json
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      # Only non-empty secrets are passed on: an empty CSC_LINK makes electron-builder fail instead of
+      # building unsigned.
+      - name: Configure code signing (only when secrets are set)
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            val="${!v}"
+            if [ -n "$val" ]; then
+              { echo "$v<<__EOF__"; printf '%s\n' "$val"; echo "__EOF__"; } >> "$GITHUB_ENV"
+              echo "signing: $v is set"
+            fi
+          done
+
+      # GitHub's Intel mac leg failed on `hdiutil detach … Resource busy` while macOS scanned the freshly
+      # mounted image; there Spotlight was switched off for the whole runner (sudo mdutil -a -i off). This
+      # is the owner's own Mac, so that is not done here: the retry covers the scan, which finishes on its
+      # own.
+      - name: Build installers (electron-builder)
+        working-directory: desktop
+        shell: bash
+        run: |
+          tries=3
+          for i in $(seq "$tries"); do
+            npx --no-install electron-builder --mac --arm64 --publish never && exit 0
+            echo "::warning::electron-builder failed (attempt $i of $tries)"
+            [ "$i" -lt "$tries" ] && sleep 30
+          done
+          exit 1
+
+      # The check that would have caught 1.2.0: an unsigned macOS bundle whose Electron signature no
+      # longer matched what electron-builder had changed. codesign --strict fails on that; the launch
+      # catches anything the verifier passes and the kernel still refuses (SIGKILL at exec).
+      - name: Verify everything was built, signed, and that the app and engine start
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in Carino-DICOM-1.4.0-arm64.dmg Carino-DICOM-1.4.0-arm64-mac.zip; do
+            if [ -f "desktop/dist/$f" ]; then echo "ok       $f"; else echo "MISSING  $f"; missing=1; fi
+          done
+          ls -l desktop/dist sbom
+          [ "$missing" = 0 ] || exit 1
+          app=$(ls -d desktop/dist/mac*/Carino-DICOM.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
+          "$app/Contents/Resources/engine/pacs-engine/pacs-engine" --version
+          "$app/Contents/MacOS/Carino-DICOM" & pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then echo "app still running after 20 s"; kill "$pid"
+          else st=0; wait "$pid" || st=$?; echo "app exited early with status $st"; exit 1; fi
+
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        with:
+          files: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+            sbom/*.spdx.json

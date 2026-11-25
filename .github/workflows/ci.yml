@@ -1,13 +1,12 @@
-name: CI
+name: CI (Windows)
 
-# Runs the whole test suite — including the ones that bind real sockets and
-# drive real pynetdicom associations — on every push and pull request.
+# Only the Windows cells run on GitHub now (2026-11-25): the syntax gate and the Linux and macOS cells run
+# on Carino's own runners for every branch pushed to Forgejo (.forgejo/workflows/ci.yml). There is no
+# Windows machine at home, so this keeps catching path handling, socket teardown and line-ending problems
+# there, on what reaches GitHub (published main, and pull requests opened on GitHub).
 #
-# desktop-build.yml only fires on tags and workflow_dispatch, which is right for
-# a packaging job but useless as a safety net: by the time you cut a tag, the
-# change that stopped an image from arriving is already weeks old. This workflow
-# is the net. It is intentionally cheap (~1 min of runner time per cell) so that
-# nobody is tempted to merge before it comes back.
+# Runs the whole test suite — including the ones that bind real sockets and
+# drive real pynetdicom associations.
 
 on:
   push:
@@ -25,123 +24,20 @@ permissions:
   contents: read
 
 jobs:
-  # ------------------------------------------------------------------ gate
-  # Cheap syntax gate. It runs first and everything else waits on it, so a typo
-  # in pacs/ or in the dashboard JS costs one 30-second Linux job instead of
-  # nine matrix cells that all fail with the same SyntaxError.
-  lint:
-    name: compile + syntax gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      # -f forces a recompile so a stale __pycache__ can never mask a broken
-      # module, and -q keeps the log to the files that actually failed.
-      - name: Byte-compile the Python tree
-        run: python -m compileall -q -f pacs test_print.py tests
-
-      # node --check parses without executing, which is what we want: the
-      # dashboard JS is loaded by a browser, not by Node, so running it here
-      # would prove nothing. vendor/ is excluded on purpose — dcmjs and the
-      # lossless decoder are third-party bundles, and gating our CI on their
-      # syntax level just means a vendored upgrade breaks the build for a
-      # reason that has nothing to do with this project.
-      - name: Syntax-check the dashboard JS
-        run: |
-          found=0
-          while IFS= read -r -d '' f; do
-            found=$((found + 1))
-            node --check "$f" || exit 1
-          done < <(find pacs/web desktop -name '*.js' \
-                     -not -path '*/node_modules/*' \
-                     -not -path '*/vendor/*' -print0)
-          if [ "$found" -eq 0 ]; then
-            echo "::error::no dashboard JS found — the glob is wrong, not the code"
-            exit 1
-          fi
-          echo "node --check passed on $found file(s)"
-
-      # Both translation layers use the English source string AS the key, so a
-      # missing entry never raises anything: the screen renders English in the
-      # middle of a Japanese page, still looks finished, and only a reader of
-      # that language ever notices. A dictionary that is short a key is still
-      # perfectly valid JavaScript, so the syntax gate above has nothing to say
-      # about it, and there is no build step between these files and the browser
-      # that would. These two guards are the only thing in the repository that
-      # would catch it. Both are plain Node with no dependencies, which is why
-      # they belong in the cheap gate rather than behind the matrix.
-      - name: Check the landing-page translations
-        run: node docs/tests/check-i18n.js
-
-      # The dashboard dictionaries, checked in both directions. Forward alone
-      # would not be enough: edit an English literal in js/*.js and all four
-      # locales still carry the old key at perfect parity while the new literal
-      # is translated nowhere, so this also reports entries the source can no
-      # longer reach.
-      - name: Check the dashboard translations
-        run: node pacs/web/tests/i18n-parity.mjs
-
-      # The new-order alert is the half of the emergency-RIS feature that a
-      # receptionist's shift actually depends on, and all of it lives in
-      # pacs/web/js/: whether an arrival is announced at all, what the live region
-      # says, whether a tone owed to a sleeping audio context is still paid
-      # when it wakes, and which /api/status response is allowed to render.
-      # Python cannot reach any of it, and the two gates above have nothing to
-      # say about it either — a dictionary stays valid and a file still parses
-      # with every one of those decisions inverted. Before this step the whole
-      # set could be reverted at once with pytest, i18n-parity and `node
-      # --check` all green, which is the same as having no gate at all. This
-      # harness drives those decisions as a state machine against a clock, a
-      # speaker and a store it controls, and it belongs in the cheap job for
-      # the same reason the other two do: plain Node, no dependencies.
-      - name: Check the new-order alert state machine
-        run: node pacs/web/tests/alert-state.mjs
-
   # ------------------------------------------------------------------ tests
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
-    needs: lint
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
-      # One Python version failing must not hide the state of the other eight.
+      # One Python version failing must not hide the state of the other.
       fail-fast: false
       matrix:
-        # Linux carries the full version sweep because it is the cheapest runner
-        # and the one the container/systemd deployments actually use. macOS and
-        # Windows carry the floor and the ceiling only — they exist to catch
-        # path handling, socket teardown and line-ending problems, and those
-        # break the same way on every point release in between.
-        #
-        # The floor is 3.10 — the same floor README.md, BUILDING.md and
-        # CONTRIBUTING.md state — because pydicom and pynetdicom both declare
-        # Requires-Python >=3.10 and nothing below that can install the
-        # dependencies at all. Testing a version that provably cannot work
-        # would just be theatre, so the matrix starts where the docs do.
-        #
-        # macOS floors at 3.11 rather than 3.10 because macos-latest is arm64
-        # and setup-python's arm64 coverage below 3.11 is unreliable. The 3.10
-        # floor is still enforced on Linux and Windows, so it is covered — just
-        # not twice.
+        # Windows carries the floor and the ceiling only — the cells exist to
+        # catch path handling, socket teardown and line-ending problems, and
+        # those break the same way on every point release in between. The floor
+        # is 3.10, the one README.md, BUILDING.md and CONTRIBUTING.md state.
         include:
-          - {os: ubuntu-latest, python: "3.10"}
-          - {os: ubuntu-latest, python: "3.11"}
-          - {os: ubuntu-latest, python: "3.12"}
-          - {os: ubuntu-latest, python: "3.13"}
-          - {os: ubuntu-latest, python: "3.14"}
-          - {os: macos-latest, python: "3.11"}
-          - {os: macos-latest, python: "3.14"}
           - {os: windows-latest, python: "3.10"}
           - {os: windows-latest, python: "3.14"}
 
@@ -212,8 +108,8 @@ jobs:
           PY
 
       # The Q/R and Print suites stand up real SCPs on 127.0.0.1 and associate
-      # against them. Nothing is skipped or mocked on any of the three runners:
-      # loopback binds need no firewall exception on Linux, macOS or Windows,
+      # against them. Nothing is skipped or mocked on any runner: loopback
+      # binds need no firewall exception on Linux, macOS or Windows,
       # and a matrix that quietly skipped the DICOM tests on two thirds of its
       # cells would be worse than having no matrix at all — it would report
       # green for the exact code path this project exists to protect.

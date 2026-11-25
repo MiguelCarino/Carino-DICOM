@@ -1,6 +1,13 @@
-name: Build desktop app
+name: Build desktop app (linux-arm64, mac-x64, windows)
 
-# Builds the Carino DICOM desktop app (tray agent) for Linux, macOS and Windows.
+# Only three legs are built on GitHub now (2026-11-25): linux-x64 and mac-arm64 are built on Carino's own
+# machines (.forgejo/workflows/release.yml) and arrive on GitHub with the release, when the tag is
+# published from Forgejo. This runs when that tag reaches GitHub and adds what Carino cannot build at home
+# to the same release (made first by whichever gets there first: this job or Forgejo's publish):
+#   linux-arm64  no arm64 Linux machine at home, and a frozen engine cannot be cross-built
+#   mac-x64      PyInstaller needs an Intel Python; the Mac at home is Apple Silicon
+#   win-x64      no Windows machine at home
+#
 # Each OS *and each architecture* is built on its own runner — PyInstaller freezes
 # the engine into desktop/engine/ as a native executable for the machine it runs
 # on, and neither it nor electron-builder can cross-compile, so an arm64 installer
@@ -58,13 +65,6 @@ jobs:
       # pattern allows it, arm64 never is.
       matrix:
         include:
-          - id: linux-x64
-            os: ubuntu-24.04
-            eb: "--linux --x64"
-            expect: |
-              Carino-DICOM-1.4.0.AppImage
-              carino-dicom-desktop-1.4.0.x86_64.rpm
-              carino-dicom-desktop_1.4.0_amd64.deb
           - id: linux-arm64
             os: ubuntu-24.04-arm
             eb: "--linux --arm64"
@@ -79,12 +79,6 @@ jobs:
             expect: |
               Carino-DICOM-1.4.0.dmg
               Carino-DICOM-1.4.0-mac.zip
-          - id: mac-arm64
-            os: macos-15
-            eb: "--mac --arm64"
-            expect: |
-              Carino-DICOM-1.4.0-arm64.dmg
-              Carino-DICOM-1.4.0-arm64-mac.zip
           - id: win-x64
             os: windows-2025
             eb: "--win --x64"
@@ -281,8 +275,8 @@ jobs:
   # stop at the artifacts, which is what makes dispatch the safe way to try a
   # matrix change without publishing anything.
   #
-  # `needs: build` is the gate: every leg must be green, and on a tag the two
-  # experimental arm64 legs are NOT forgiven (continue-on-error is scoped to
+  # `needs: build` is the gate: every leg must be green, and on a tag the
+  # experimental arm64 leg is NOT forgiven (continue-on-error is scoped to
   # workflow_dispatch), so a release cannot go out missing an architecture.
   release:
     needs: build
@@ -293,7 +287,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # merge-multiple flattens all six bundles into one directory. Their
+      # merge-multiple flattens the three bundles into one directory. Their
       # filenames are unique by construction — every artifact carries its
       # architecture — which is the property that makes flattening safe.
       - name: Collect every leg's installers
@@ -327,7 +321,8 @@ jobs:
             *)   flag="--latest" ;;
           esac
           # Idempotent, because a re-run must not fail on a release that the
-          # first run already created.
+          # first run already created, and because Forgejo's publish usually
+          # makes it first (with the linux-x64 and mac-arm64 files in it).
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "release exists — replacing its assets"
             gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
