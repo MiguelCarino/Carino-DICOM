@@ -1500,10 +1500,24 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("orders.write")
         if denied:
             return denied
+        """Queue an order. Send an ``Idempotency-Key`` header to make the call
+        safe to repeat: the first call creates the order (``created`` true), a
+        repeat with the same key and the same order answers 200 with that order
+        as it stands now (``replayed`` true, and an ``Idempotency-Replayed:
+        true`` header) and creates nothing. The same key with a different order
+        is 409, a key whose order was deleted is 410, a malformed key is 400.
+        Without the header every accepted call creates an order."""
         d = request.get_json(silent=True)
         d = _without_withheld(d if isinstance(d, dict) else {})
-        res = server.add_order(d)
-        return jsonify(res), (200 if res.get("ok") else 400)
+        # None when the header is absent; an empty header is a malformed key,
+        # not "no key" — a client that meant to send one must not get a second
+        # order because a proxy or a bug emptied it.
+        res = server.add_order(d, idempotency_key=request.headers.get("Idempotency-Key"))
+        status = res.pop("status", None) or (200 if res.get("ok") else 400)
+        resp = jsonify(res)
+        if res.get("replayed"):
+            resp.headers["Idempotency-Replayed"] = "true"
+        return resp, status
 
     @app.post("/api/ris/orders/update")
     def api_ris_update_order():

@@ -19,6 +19,21 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   profile is shown the age only if it may see the date of birth, and the reason only if it
   may see the study description (`pacs/ris.py` `ORDER_FIELDS`, `pacs/mwl.py`
   `build_worklist_item`, `pacs/users.py` `_ALIASES`).
+- **Creating an order over REST can be made safe to repeat.** `POST /api/ris/orders`
+  creates an order on every call, so a client whose answer was lost (a timeout, a dropped
+  link) could not retry without risking a second open order for one exam, with a second
+  Study Instance UID. It now takes an `Idempotency-Key` header: the first call creates the
+  order, and a repeat with the same key and the same order answers 200 with that order as
+  it stands now (`created: false`, `replayed: true`, header `Idempotency-Replayed: true`)
+  and creates nothing. The same key with a different order is 409
+  (`idempotency_key_reused`), a key whose order was since deleted is 410 (`order_gone`,
+  so a late retry does not bring a deleted order back), and a malformed key is 400. Keys
+  are kept for 7 days in `orders.json` and survive a restart. Without the header nothing
+  changes, except that the answer now says `created: true`. The dashboard's order form
+  sends a key per order typed, so pressing Queue again after a failed call no longer
+  risks a duplicate. The whole order API and its repeat rules are in
+  `docs/ris-emergency-design.md` (`pacs/ris.py` `OrderStore.add_once`, `pacs/server.py`
+  `add_order`, `tests/test_order_idempotency.py`).
 
 ### Fixed
 - **The New order form fits its panel at every window width.** The form is a grid, and a

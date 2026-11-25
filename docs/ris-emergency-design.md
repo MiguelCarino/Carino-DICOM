@@ -96,6 +96,68 @@ anything currently asks for, and IN_PROGRESS is only reachable with MPPS, which
 is deferred. Read the lifecycle above as the shape of the feature, not as fields
 on the record.
 
+### The order API over REST, and which calls are safe to repeat
+
+All of these need `orders.write` (the list needs `orders.read`), and every
+`POST` needs the `X-Carino: 1` header. Bodies and answers are JSON.
+
+| Call | Does | Repeating it |
+|---|---|---|
+| `GET /api/ris/orders[?status=open\|closed]` | lists orders | safe |
+| `POST /api/ris/orders` | creates an order from the order fields (plus `test: true` for a test order) | **creates another order, unless an `Idempotency-Key` is sent** (below) |
+| `POST /api/ris/orders/update` `{id, …fields}` | overwrites the fields sent; a closed order is refused | same result; only `revision` moves |
+| `POST /api/ris/orders/cancel` `{id}` | closes the order | safe: the first close reason is kept |
+| `POST /api/ris/orders/delete` `{id}` | removes the order | the repeat is a 400, nothing changes |
+| `POST /api/ris/orders/purge` | removes every closed order | safe |
+
+HL7 is different: `OrderStore.apply` recognises a second message about one
+order by its filler number, placer number or accession and amends it. The REST
+create does not guess from those fields, because a hand-typed accession is not
+an identity, so a REST client that may retry says so explicitly.
+
+**`Idempotency-Key` on `POST /api/ris/orders`.** A client that never saw the
+answer (a timeout, a dropped link) cannot know whether the order exists, and a
+second order for one exam means two Study Instance UIDs: the modality burns one
+into the images and the other order stays open for good. Send the header and
+the call may be repeated as often as needed:
+
+| Situation | Status | Body |
+|---|---|---|
+| first use of the key | 200 | `ok: true`, `created: true`, `replayed: false`, `code` `order_queued_*`, `order` |
+| same key, same order | 200, header `Idempotency-Replayed: true` | `ok: true`, `created: false`, `replayed: true`, the same `order` **as it stands now**, `code` as a fresh call would give it today |
+| same key, same order, since closed | 200, same header | as above with `code: order_exists_closed` |
+| same key, a different order | 409 | `ok: false`, `code: idempotency_key_reused`, `order_id` of the order holding the key (the id only) |
+| same key, order since deleted or purged | 410 | `ok: false`, `code: order_gone` |
+| key empty, over 255 characters, or not printable ASCII without spaces | 400 | `ok: false`, `code: idempotency_key_invalid` |
+| no header | 200 | every accepted call creates an order (`created: true`), as it always did |
+
+The rules behind the table:
+
+- **The key names one order.** Use something the client already has that is
+  one-to-one with the exam (its own order or visit id), or a random value kept
+  with the unsent request. The dashboard's form makes one per order typed and
+  keeps it only while the form still says what was sent.
+- **"The same order" is the order fields and the test flag**, compared as they
+  would be stored: trimmed text, an empty value equal to an absent one, key
+  order and unknown extra keys ignored (`ris.order_fingerprint`). A field a
+  profile is not shown is dropped before the comparison, as it is before the
+  order is stored.
+- **A repeat never writes.** It does not amend the order; use `/update` for
+  that. It answers with the order as stored now, so a repeat after an edit
+  shows the edit, and its `code` and `message` describe today's worklist, not
+  the moment of the first call.
+- **A refused request uses up no key.** Validation runs first, so a request
+  corrected after a 400 may go out again under the same key.
+- **Two identical calls arriving together make one order**: the look-up and
+  the insert share the store's lock.
+- **Deleting an order does not free its key.** A late retry is told 410; a
+  freed key would quietly bring a deleted order back.
+- **Keys are kept for 7 days, at most 5000 of them** (oldest dropped first), in
+  `orders.json` beside the orders, so they survive a restart. After that a
+  repeat creates a new order. Retry within the week.
+- The key is shared by everyone who may write orders: it is not scoped to a
+  profile or a token. It is not written to the activity log.
+
 ---
 
 ## Use case A — the EMERGENCY FAILOVER protocol (revised)

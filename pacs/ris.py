@@ -357,6 +357,50 @@ def _parse_error_ack(payload: bytes, text: str) -> str:
 
 
 # --------------------------------------------------------------- order store
+# ---- idempotent creation ----------------------------------------------------
+# POST /api/ris/orders creates an order on every call, so a client that never
+# saw the answer (a timeout, a dropped link) cannot retry without risking a
+# second open order for one exam: two Study Instance UIDs, of which the modality
+# burns one and reconciliation orphans the other. A client that sends an
+# Idempotency-Key gets the first call's order back on every repeat instead.
+#
+# The key is remembered apart from the order, so deleting or purging the order
+# does not free the key: a late retry is then told the order is gone, where
+# forgetting the key would quietly bring a deleted order back.
+IDEMPOTENCY_KEY_MAX = 255
+IDEMPOTENCY_KEEP_SECONDS = 7 * 24 * 3600   # how long a key is remembered
+IDEMPOTENCY_KEEP_MAX = 5000                # and how many, oldest dropped first
+
+ONCE_CREATED = "created"      # first use of the key: the order was created
+ONCE_REPLAYED = "replayed"    # same key, same order: nothing created
+ONCE_CONFLICT = "conflict"    # same key, a different order: nothing created
+ONCE_GONE = "gone"            # same key, but its order was deleted since
+
+
+def idempotency_key_ok(key) -> bool:
+    """1 to 255 printable ASCII characters with no space: what an HTTP header
+    carries unchanged through any proxy, and nothing that needs normalising
+    before two keys can be compared."""
+    return (isinstance(key, str) and 0 < len(key) <= IDEMPOTENCY_KEY_MAX
+            and all(0x21 <= ord(c) <= 0x7E for c in key))
+
+
+def order_fingerprint(fields: dict) -> str:
+    """What a create request asked for, as one comparable value.
+
+    Only the order fields and the test flag count, each as it would be stored
+    (text, trimmed), and an empty value is the same as an absent one. So a
+    retry that differs in key order, whitespace or unknown extra keys is still
+    the same request, and one that names another patient is not."""
+    import hashlib
+    said = {k: str(fields.get(k, "") or "").strip() for k in ORDER_FIELDS}
+    said = {k: v for k, v in said.items() if v}
+    if fields.get("test"):
+        said["test"] = "1"
+    return hashlib.sha256(json.dumps(said, sort_keys=True, ensure_ascii=True,
+                                     separators=(",", ":")).encode("ascii")).hexdigest()
+
+
 class OrderStore:
     """Thread-safe, JSON-file-backed list of RIS orders.
 
@@ -372,7 +416,8 @@ class OrderStore:
 
     def __init__(self, store_dir: str, log: Optional[LogBuffer] = None,
                  match_on: str = "accession", now: Callable[[], str] | None = None,
-                 site_modalities: Callable[[], list] | None = None):
+                 site_modalities: Callable[[], list] | None = None,
+                 clock: Callable[[], float] | None = None):
         self.store_dir = store_dir
         self.log = log
         # ris.modalities, read live: the codes this site has. An order for any
@@ -406,6 +451,12 @@ class OrderStore:
         # moves the tick by nothing and therefore still announces nothing, which
         # is the property the old design was actually protecting.
         self._created_seq = 0
+        # Idempotency keys seen on create: key -> {"order", "print", "at"}.
+        # Persisted with the orders, because the retry this exists for is the
+        # one that arrives after a restart as readily as before it.
+        self._once: dict[str, dict] = {}
+        import time as _time
+        self._clock = clock or _time.time
         self.load_problem = ""
         self._load()
 
@@ -451,9 +502,22 @@ class OrderStore:
                 self._created_seq = max(0, int(data.get("created_seq") or 0))
             except (TypeError, ValueError):
                 self._created_seq = 0
+            # Read as defensively as the tick, and for the same reason: a
+            # damaged entry costs one key its memory, never the orders.
+            seen = data.get("idempotency")
+            for key, rec in (seen.items() if isinstance(seen, dict) else ()):
+                if not (idempotency_key_ok(key) and isinstance(rec, dict)):
+                    continue
+                try:
+                    self._once[key] = {"order": str(rec.get("order") or ""),
+                                       "print": str(rec.get("print") or ""),
+                                       "at": float(rec.get("at") or 0)}
+                except (TypeError, ValueError):
+                    continue
         except (TypeError, AttributeError, ValueError) as exc:
             self._quarantine(f"malformed contents: {exc}")
             self._orders.clear()
+            self._once.clear()
 
     def _quarantine(self, why: str) -> None:
         """Set an unusable orders.json aside instead of overwriting it with the
@@ -478,7 +542,8 @@ class OrderStore:
         # costs one integer and no extra write. Crash-safe (fsync + rename +
         # directory fsync) and 0600: it is a list of patients.
         atomic_write_text(self._path, json.dumps({"orders": list(self._orders.values()),
-                                                  "created_seq": self._created_seq}, indent=2),
+                                                  "created_seq": self._created_seq,
+                                                  "idempotency": self._once}, indent=2),
                           mode=0o600)
 
     # ---- CRUD --------------------------------------------------------------
@@ -490,6 +555,50 @@ class OrderStore:
             self._save_locked()
         self._log_created(order, source)
         return order
+
+    def add_once(self, key: str, fields: dict, source: str = "manual",
+                 origin: str = ORIGIN_MANUAL) -> tuple[Optional[dict], str]:
+        """Create an order unless this idempotency key already created one.
+
+        Returns ``(order, outcome)``. ``ONCE_CREATED``: the new order.
+        ``ONCE_REPLAYED``: the order the key made the first time, as it stands
+        now (it may have been edited or closed since), and nothing is created.
+        ``ONCE_CONFLICT``: the key was first used for a different request; the
+        order it belongs to is returned and nothing is created or changed.
+        ``ONCE_GONE``: the key's order was deleted or purged; ``None``.
+
+        The lookup and the insert happen under one lock, so two identical
+        calls arriving together make one order. The caller validates the key
+        (:func:`idempotency_key_ok`) and the fields first: a refused request
+        never reaches this, so it uses up no key."""
+        said = order_fingerprint(fields)
+        with self._lock:
+            rec = self._once.get(key)
+            if rec is not None and self._clock() - rec["at"] >= IDEMPOTENCY_KEEP_SECONDS:
+                del self._once[key]
+                rec = None
+            if rec is not None:
+                held = self._orders.get(rec["order"])
+                if rec["print"] != said:
+                    return (dict(held) if held else None), ONCE_CONFLICT
+                if held is None:
+                    return None, ONCE_GONE
+                return dict(held), ONCE_REPLAYED
+            order = self._add_locked(fields, source, origin)
+            self._once[key] = {"order": order["id"], "print": said, "at": self._clock()}
+            self._forget_old_keys_locked()
+            self._save_locked()
+        self._log_created(order, source)
+        return order, ONCE_CREATED
+
+    def _forget_old_keys_locked(self) -> None:
+        cutoff = self._clock() - IDEMPOTENCY_KEEP_SECONDS
+        for key in [k for k, r in self._once.items() if r["at"] <= cutoff]:
+            del self._once[key]
+        extra = len(self._once) - IDEMPOTENCY_KEEP_MAX
+        if extra > 0:
+            for key in sorted(self._once, key=lambda k: self._once[k]["at"])[:extra]:
+                del self._once[key]
 
     def _add_locked(self, fields: dict, source: str, origin: str = ORIGIN_MANUAL) -> dict:
         oid = uuid.uuid4().hex[:12]

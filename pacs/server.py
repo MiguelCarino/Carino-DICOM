@@ -1380,7 +1380,39 @@ class PacsServer:
                 return f"order_refused_{field}"
         return ""
 
-    def add_order(self, fields: dict) -> dict:
+    # What an Idempotency-Key can answer besides "queued", with the same
+    # code-plus-English contract as the two tables above. ``status`` is the HTTP
+    # status the web layer gives each; the dashboard translates the two a
+    # person at the form can meet (the order closed or deleted between a failed
+    # call and its retry).
+    ORDER_ONCE_MESSAGES = {
+        "idempotency_key_invalid":
+            "Order NOT queued — the Idempotency-Key must be 1 to 255 printable ASCII "
+            "characters with no spaces.",
+        "idempotency_key_reused":
+            "Order NOT queued — this Idempotency-Key was already used for a different "
+            "order. Nothing was created or changed. Send a new key for a new order, or "
+            "use /api/ris/orders/update to change the existing one.",
+        "order_gone":
+            "This order was already placed and has since been deleted — nothing was "
+            "queued. Start a new order if the exam is still needed.",
+        "order_exists_closed":
+            "This order was already placed and has since been closed — nothing new was "
+            "queued.",
+    }
+    ORDER_ONCE_STATUS = {"idempotency_key_invalid": 400, "idempotency_key_reused": 409,
+                         "order_gone": 410}
+
+    def add_order(self, fields: dict, idempotency_key: Optional[str] = None) -> dict:
+        """Queue an order. With an ``idempotency_key`` the call can be repeated
+        safely: the first call creates the order and every repeat answers with
+        that same order (``created`` False, ``replayed`` True) instead of making
+        another. Without one, every accepted call creates an order, as before.
+
+        Refusals come first and use up no key, so a request corrected after a
+        refusal may be sent again under the key it was first sent with."""
+        if idempotency_key is not None and not ris.idempotency_key_ok(idempotency_key):
+            return self._once_answer("idempotency_key_invalid")
         if not any(str(fields.get(k, "")).strip() for k in ("accession", "patient", "patient_id")):
             return {"ok": False, "message": "an order needs at least an accession, patient name or patient ID"}
         # Asked before the order is stored, never after: an order that is in the
@@ -1394,15 +1426,37 @@ class PacsServer:
         # that is the point of testing with them — so the only thing separating
         # them is this flag, and it has to be carried rather than guessed.
         testing = bool(fields.get("test"))
-        order = self.orders.add(
-            fields,
-            source="test generator" if testing else "manual",
-            origin=ris.ORIGIN_TEST if testing else ris.ORIGIN_MANUAL,
-        )
+        source = "test generator" if testing else "manual"
+        origin = ris.ORIGIN_TEST if testing else ris.ORIGIN_MANUAL
+        if idempotency_key is None:
+            order, outcome = self.orders.add(fields, source=source, origin=origin), ris.ONCE_CREATED
+        else:
+            order, outcome = self.orders.add_once(idempotency_key, fields, source=source, origin=origin)
+        if outcome == ris.ONCE_CONFLICT:
+            # The id only, never the order: whoever sent the wrong body learns
+            # which order holds the key, not what is in it.
+            return self._once_answer("idempotency_key_reused",
+                                     **({"order_id": order["id"]} if order else {}))
+        if outcome == ris.ONCE_GONE:
+            return self._once_answer("order_gone")
+        created = outcome == ris.ONCE_CREATED
+        if not created and order.get("status") == "closed":
+            # Not "the worklist is serving it": a closed order is on no worklist.
+            return {"ok": True, "code": "order_exists_closed",
+                    "message": self.ORDER_ONCE_MESSAGES["order_exists_closed"],
+                    "order": order, "created": False, "replayed": True}
+        # A repeat is answered from the order as it is stored now, not from the
+        # request: the first call's sentence may no longer be true (the worklist
+        # stopped since, the order was aimed at another room).
+        testing = ris.origin_of(order) == ris.ORIGIN_TEST
         code = (("test_order_queued_" if testing else "order_queued_")
-                + self._worklist_outcome(fields.get("station_aet", "")))
+                + self._worklist_outcome(order.get("station_aet", "")))
         return {"ok": True, "code": code, "message": self.ORDER_QUEUED_MESSAGES[code],
-                "order": order}
+                "order": order, "created": created, "replayed": not created}
+
+    def _once_answer(self, code: str, **more) -> dict:
+        return {"ok": False, "code": code, "message": self.ORDER_ONCE_MESSAGES[code],
+                "status": self.ORDER_ONCE_STATUS[code], **more}
 
     def _worklist_outcome(self, station_aet: str = "") -> str:
         """Which of the five situations the order that was just queued is in,

@@ -169,6 +169,8 @@ const fmtStamp = (iso) => (iso ? fmtWhen(iso) : "");
    the engine's English, then a neutral confirmation. */
 function orderQueuedText(r) {
   switch (r && r.code) {
+    case "order_exists_closed":
+      return T("This order was already placed and has since been closed — nothing new was queued.");
     case "order_queued_serving":
       return T("Order queued — the Modality Worklist is serving it");
     case "test_order_queued_serving":
@@ -224,6 +226,8 @@ function orderRefusedText(code) {
       return T("Order NOT queued — a Modality Worklist cannot carry that accession number. It must be at most 16 characters and must not contain a backslash. Shorten or retype it, or leave it blank — a shortened accession names a different order, so this appliance will not shorten it for you.");
     case "order_refused_patient_id":
       return T("Order NOT queued — a Modality Worklist cannot carry that patient ID. It must be at most 64 characters and must not contain a backslash. Shorten or retype it, or leave it blank and the order will carry a temporary ID naming itself.");
+    case "order_gone":
+      return T("This order was already placed and has since been deleted — nothing was queued. Start a new order if the exam is still needed.");
     default:
       return "";
   }
@@ -256,6 +260,22 @@ function unrepresentableOrderId(fields) {
 function ageFits(value) {
   const v = String(value || "").trim();
   return !v || v === REDACTED_VALUE || /^[0-9]{1,3}\s*[DWMYdwmy]?$/.test(v);
+}
+
+/* One Idempotency-Key per order typed, not per click. If the answer to Queue never arrives (a
+   timeout, a dropped link) the order may or may not exist, and clicking again with the same key
+   gets that order back where a keyless POST would make a second one. The key is kept only while
+   the form still says exactly what was sent: any change is a different order and gets a new key. */
+let orderAttempt = { key: "", body: "" };
+function orderKeyFor(fields) {
+  const body = JSON.stringify(fields);
+  if (orderAttempt.body !== body || !orderAttempt.key) {
+    // getRandomValues, not randomUUID: the dashboard is often opened over plain http on the LAN,
+    // where randomUUID does not exist.
+    const raw = crypto.getRandomValues(new Uint8Array(16));
+    orderAttempt = { key: "dash-" + Array.from(raw, (b) => b.toString(16).padStart(2, "0")).join(""), body };
+  }
+  return orderAttempt.key;
 }
 
 async function addOrder(btn) {
@@ -297,7 +317,7 @@ async function addOrder(btn) {
   if (editingOrder) { await saveOrderEdit(btn, fields); return; }
   const old = btn.textContent; btn.disabled = true; btn.textContent = "…";
   try {
-    const r = await post("/api/ris/orders", fields);
+    const r = await post("/api/ris/orders", fields, { "Idempotency-Key": orderKeyFor(fields) });
     // Unreached outcomes are red and sticky. Only an engine "serving" verdict is second-guessed
     // against the local registry; the other outcomes already name their reason.
     const gap = (r && (r.code === "order_queued_serving" || r.code === "test_order_queued_serving"))
@@ -305,6 +325,8 @@ async function addOrder(btn) {
     const unreached = !!(gap || (r && ORDER_UNREACHED.has(r.code)));
     flashNote(gap || orderQueuedText(r), !unreached && r.ok !== false, { warn: unreached });
     if (r.ok !== false) {
+      // The same details typed again are a new order, not a repeat of this one.
+      orderAttempt = { key: "", body: "" };
       // Untick "Test order" FIRST: its fields are readOnly while on, and releasing the lock
       // restores pre-test values, so it must run before the clear below.
       clearOrderForm();
@@ -315,6 +337,8 @@ async function addOrder(btn) {
   } catch (e) {
     // Known engine refusals are localised (red, sticky); anything else keeps the engine's English.
     const said = orderRefusedText(e.code);
+    // The key's order was deleted: the next click is a new order and needs a new key.
+    if (e.code === "order_gone") orderAttempt = { key: "", body: "" };
     flashNote(said || failText(e), false, { warn: !!said });
   } finally { btn.disabled = false; btn.textContent = old; }
 }
