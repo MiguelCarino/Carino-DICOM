@@ -91,6 +91,7 @@ function renderOrders() {
     row.querySelector(".hist-meta").textContent = [
       o.patient_id ? TF("ID {id}", { id: o.patient_id }) : "",
       o.patient_birthdate ? TF("DOB {d}", { d: fmtDate(o.patient_birthdate) }) : "",
+      o.patient_age ? TF("Age {a}", { a: o.patient_age }) : "",
       o.patient_sex ? TF("Sex {s}", { s: o.patient_sex }) : "",
       o.modality || "",
       o.station_aet ? "→ " + o.station_aet : "",
@@ -120,6 +121,7 @@ function renderOrders() {
         : TF("cancelled here {ts}", { ts: fmtStamp(o.closed) }));
     }
     if (o.referring) bits.push(TF("ref: {who}", { who: o.referring }));
+    if (o.indication) bits.push(TF("reason: {why}", { why: o.indication }));
     sub.textContent = bits.join("  ·  ");
     // Gated first; the status rules below only ever hide more.
     capGate(row);
@@ -247,18 +249,29 @@ function unrepresentableOrderId(fields) {
   return "";
 }
 
+/* Client-side mirror of pacs/mwl.py _age_value: blank, whole years, or a DICOM age (up to three
+   digits and D, W, M or Y). The engine does not refuse an age: it stores what it is sent and leaves
+   one it cannot read off the worklist, so this form is where a mistyped age can still be put right.
+   The placeholder of a withheld field passes; the engine drops it and keeps the stored value. */
+function ageFits(value) {
+  const v = String(value || "").trim();
+  return !v || v === REDACTED_VALUE || /^[0-9]{1,3}\s*[DWMYdwmy]?$/.test(v);
+}
+
 async function addOrder(btn) {
   const fields = {
     accession: $("ordAcc").value.trim(),
     patient: $("ordPatient").value.trim(),
     patient_id: $("ordPid").value.trim(),
     patient_birthdate: $("ordDob").value.trim(),
+    patient_age: $("ordAge").value.trim(),
     patient_sex: $("ordSex").value,
     modality: $("ordMod").value.trim(),
     station_aet: chosenStation(),
     study_desc: $("ordDesc").value.trim(),
     scheduled_dt: $("ordWhen").value.trim(),
     referring: $("ordRef").value.trim(),
+    indication: $("ordReason").value.trim(),
     test: $("ordTest").checked,
   };
   if (!fields.accession && !fields.patient && !fields.patient_id) {
@@ -271,6 +284,14 @@ async function addOrder(btn) {
     flashNote(orderRefusedText(badId), false, { warn: true });
     const box = $(badId === "order_refused_accession" ? "ordAcc" : "ordPid");
     if (box) box.focus();
+    return;
+  }
+  if (!ageFits(fields.patient_age)) {
+    flashNote(T("Order NOT queued — that age cannot go on a worklist. Type whole years (65), or a DICOM age of up to three digits and D, W, M or Y (018M). Leave it blank if the age is not known."), false, { warn: true });
+    // The field sits inside the folded "More details".
+    const more = $("ordAge").closest("details");
+    if (more) more.open = true;
+    $("ordAge").focus();
     return;
   }
   if (editingOrder) { await saveOrderEdit(btn, fields); return; }
@@ -303,7 +324,7 @@ function clearOrderForm() {
   // restores pre-test values, so it must run before the clear below.
   const test = $("ordTest");
   if (test && test.checked) { test.checked = false; applyTestDefaults(false); }
-  ["ordAcc", "ordPatient", "ordPid", "ordDob", "ordSex", "ordMod", "ordStation", "ordDesc", "ordWhen", "ordRef"].forEach((id) => { $(id).value = ""; });
+  ["ordAcc", "ordPatient", "ordPid", "ordDob", "ordAge", "ordSex", "ordMod", "ordStation", "ordDesc", "ordWhen", "ordRef", "ordReason"].forEach((id) => { $(id).value = ""; });
   // Station is not sticky: an inherited one would send the next order to the previous room.
   const sel = $("ordStationSel");
   if (sel) sel.value = "";
@@ -328,6 +349,7 @@ function editOrder(o) {
   set("ordPatient", o.patient || o.patient_name);
   set("ordPid", o.patient_id);
   set("ordDob", fmtDate(o.patient_birthdate));
+  set("ordAge", o.patient_age);
   set("ordSex", o.patient_sex);
   const mod = $("ordMod");
   if (mod && o.modality && ![...mod.options].some((x) => x.value === o.modality)) {
@@ -345,6 +367,7 @@ function editOrder(o) {
   set("ordDesc", o.study_desc);
   set("ordWhen", localInputValue(o.scheduled_dt));
   set("ordRef", o.referring);
+  set("ordReason", o.indication);
   $("ordTest").disabled = true;
   $("ordAdd").textContent = T("Save changes");
   $("ordEditCancel").hidden = false;

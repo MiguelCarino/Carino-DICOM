@@ -227,6 +227,22 @@ def test_an_amendment_keeps_the_operator_s_target_modality():
     check(o["station_aet"] == "CT_ER_01", "the target modality survives an amendment")
 
 
+def test_an_amendment_leaves_the_age_and_the_reason_alone():
+    """Neither is read out of HL7 (parse_order lifts neither), so a message
+    about an order that already carries them — typed here, or set through the
+    API — cannot blank either one."""
+    s, _ = store()
+    first, _ = s.apply_hl7(orm(), source="test")
+    s.update(first["id"], {"patient_age": "65", "indication": "Mama densa"})
+    o, action = s.apply_hl7(orm(desc="US BREAST BILATERAL"), source="test")
+    check(action == "updated", "the amendment lands on the order")
+    check(o["patient_age"] == "65" and o["indication"] == "Mama densa",
+          "…and the age and the reason are still on it")
+    parsed = parse_order(orm())
+    check("patient_age" not in parsed and "indication" not in parsed,
+          "because this parser reads neither out of an ORM")
+
+
 # ---- the operator's own edit still clears ---------------------------------
 def test_a_manual_edit_can_still_clear_a_field():
     """The HL7 path ignores empty values; the dashboard's edit must not, or an
@@ -236,6 +252,24 @@ def test_a_manual_edit_can_still_clear_a_field():
     s.update(first["id"], {"station_aet": "CT_ER_01"})
     cleared = s.update(first["id"], {"station_aet": ""})
     check(cleared["station_aet"] == "", "an operator edit clears the field")
+
+
+def test_the_age_and_the_reason_are_order_fields_like_any_other():
+    """Kept as sent on a new order, kept across a restart, left alone by an
+    edit that does not name them, and cleared by one that does."""
+    s, d = store()
+    o = s.add({"patient": "DOE^JANE", "patient_age": "65", "indication": "Mama densa"})
+    check(o["patient_age"] == "65" and o["indication"] == "Mama densa",
+          "a new order keeps both")
+    again = OrderStore(d).get(o["id"])
+    check(again["patient_age"] == "65" and again["indication"] == "Mama densa",
+          "…and so does the file it is saved to")
+    edited = s.update(o["id"], {"patient_age": "66"})
+    check(edited["patient_age"] == "66" and edited["indication"] == "Mama densa",
+          "an edit that names one leaves the other")
+    cleared = s.update(o["id"], {"patient_age": "", "indication": ""})
+    check(cleared["patient_age"] == "" and cleared["indication"] == "",
+          "an operator edit clears them")
 
 
 # ---- reconciliation still works afterwards --------------------------------

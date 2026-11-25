@@ -65,6 +65,8 @@ and therefore who is allowed to end it:
 |---|---|---|
 | `patient_birthdate` | PatientBirthDate (0010,0030) | MWL patient identification |
 | `patient_sex` | PatientSex (0010,0040) | MWL patient identification |
+| `patient_age` | PatientAge (0010,1010) | for a patient with no known birth date; Type 3, sent only when the order states an age |
+| `indication` | ReasonForTheRequestedProcedure (0040,1002) | why the exam was requested; Type 3, sent only when the order gives one |
 | `station_aet` | ScheduledStationAETitle (0040,0001) | **the "destination" for A**; MWL filter key |
 | `station_name` | ScheduledStationName (0040,0010) | optional display |
 | `placer_order_number` | ORC-2 (HL7) | order identity — what makes a second message about this order recognisable |

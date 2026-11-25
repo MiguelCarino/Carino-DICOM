@@ -367,6 +367,30 @@ def test_an_order_edit_never_writes_the_placeholder_back():
     assert got and "***" not in got[0].values() and got[0]["modality"] == "DX"
 
 
+def test_an_orders_age_and_reason_follow_the_profile_through_the_api():
+    """The two order fields are read and written under the profile's view of
+    date of birth and study description: not shown, named as locked, and not
+    overwritten by a form that never saw them."""
+    srv, app, ids = _with_profiles([_row("Desk", ["orders.read", "orders.write"],
+                                         phi=["patient_name", "patient_id", "accession"])])
+    srv.list_orders = lambda status=None: {"orders": [{"id": "o1", "patient_id": "TL7K3M9",
+                                                       "patient_age": "AGE-SECRET",
+                                                       "indication": "REASON-SECRET"}],
+                                           "counts": {}}
+    c = _login(app, ids["Desk"])
+    r = c.get("/api/ris/orders")
+    body = r.get_data(as_text=True)
+    assert "SECRET" not in body and "TL7K3M9" in body
+    assert r.get_json()["orders"][0]["redacted"] == ["patient_age", "indication"]
+    got = []
+    srv.update_order = lambda oid, fields: got.append(fields) or {"ok": True}
+    r = c.post("/api/ris/orders/update", json={
+        "id": "o1", "patient_age": "", "indication": "typed over the lock",
+        "modality": "US"}, headers=WRITE)
+    assert r.status_code == 200
+    assert got == [{"id": "o1", "modality": "US"}]
+
+
 def test_full_phi_profiles_are_not_over_redacted():
     srv, app, ids = _with_profiles([])
     srv.log = LogBuffer()

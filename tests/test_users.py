@@ -160,6 +160,26 @@ def test_redaction_follows_the_alias_spellings_the_api_actually_uses():
     assert all(v == U.REDACTED for v in out.values()), out
 
 
+def test_an_orders_age_and_reason_are_withheld_with_the_fields_they_restate():
+    """An age is a date of birth with the day and month taken off, and the
+    reason an exam was requested says at least what its description says. Each
+    follows the field it restates, in both directions."""
+    order = {"patient_age": "65", "indication": "Mama densa", "modality": "US"}
+    blind = profile(phi_visible=["patient_id", "accession"])
+    assert U.redact(order, blind) == {"patient_age": U.REDACTED, "indication": U.REDACTED,
+                                      "modality": "US"}
+    assert U.withheld(list(order), blind) == ["patient_age", "indication"]
+    dob = profile(phi_visible=["patient_birthdate"])
+    assert U.redact(order, dob) == {"patient_age": "65", "indication": U.REDACTED,
+                                    "modality": "US"}
+    desc = profile(phi_visible=["study_desc"])
+    assert U.redact(order, desc) == {"patient_age": U.REDACTED, "indication": "Mama densa",
+                                     "modality": "US"}
+    # The IT preset traces a study by accession without reading the chart.
+    it = [U.Profile(r) for r in U.preset_profiles() if r["name"] == "IT"][0]
+    assert U.withheld(list(order), it) == ["patient_age", "indication"]
+
+
 def test_redaction_does_not_touch_a_destinations_name():
     """The over-redaction defect, kept out by a test rather than by care.
 

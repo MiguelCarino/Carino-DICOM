@@ -1234,6 +1234,167 @@ def test_a_stored_study_uid_that_is_not_a_uid_falls_back_to_a_derived_one():
           "a legal stored UID is returned verbatim, not replaced by a derived one")
 
 
+# ---- the two attributes an order may carry and need not ---------------------
+# Patient's Age (0010,1010) and Reason for the Requested Procedure (0040,1002)
+# are both Type 3 in the worklist model (PS3.4 Table K.6-1: "all other
+# Attributes" of the Patient Demographic and Requested Procedure modules). That
+# is what sets them apart from everything above: no stand-in and no zero-length
+# element. The order states the value and it is sent, or it does not and the
+# item is the item it always was.
+def on_the_wire(ds) -> bytes:
+    """*ds* encoded the way pynetdicom puts a C-FIND identifier on an
+    association (implicit VR little endian)."""
+    from pynetdicom.dsutils import encode
+
+    raw = encode(ds, True, True)
+    assert raw, "the item could not be encoded at all"
+    return raw
+
+
+def as_received(ds):
+    """*ds* as the modality reads it back off the association."""
+    from io import BytesIO
+
+    from pynetdicom.dsutils import decode
+
+    return decode(BytesIO(on_the_wire(ds)), True, True)
+
+
+def legal_for(vr, value) -> bool:
+    """True when pydicom, which is what a toolkit-built modality validates
+    with, accepts *value* as one value of *vr*."""
+    from pydicom import config
+    from pydicom.valuerep import validate_value
+
+    try:
+        validate_value(vr, str(value), config.RAISE)
+    except ValueError:
+        return False
+    return True
+
+
+def test_an_age_and_a_reason_on_the_order_reach_the_modality():
+    """The order a registration desk sends for a woman who knows the year she
+    was born and not the day: no birth date to give, so the age travels, and
+    the reason the physician asked for the exam travels with it."""
+    o = order(patient_name="EJEMPLO^MARIA", patient_id="TL7K3M9",
+              accession="US261124TL0001", modality="US",
+              study_desc="Ultrasonido mamario bilateral",
+              patient_age="65", indication="Caracterización de un nódulo")
+    check(o["patient_age"] == "65" and o["indication"] == "Caracterización de un nódulo",
+          "the store keeps both fields as they were sent")
+    ds = item_for(o)
+    check(str(ds.get("PatientAge", "")) == "065Y",
+          "(0010,1010) Patient's Age carries the years as an AS value")
+    check(str(ds.get("ReasonForTheRequestedProcedure", "")) == "Caracterización de un nódulo",
+          "(0040,1002) Reason for the Requested Procedure carries the indication")
+    check(str(ds.PatientBirthDate) == "",
+          "…and no birth date is made up to go with the age")
+    check(empty_required(ds) == [] and illegal(ds) == [],
+          "the rest of the item is as legal as it was: "
+          + (", ".join(empty_required(ds) + illegal(ds)) or "nothing wrong"))
+    got = as_received(ds)
+    check(str(got.PatientAge) == "065Y", "the age survives encoding for the association")
+    check(str(got.ReasonForTheRequestedProcedure) == "Caracterización de un nódulo",
+          "…and so does the reason, accents included (ISO_IR 192)")
+
+
+AGES = (
+    ("65", "065Y", "whole years, as a person types them"),
+    ("065Y", "065Y", "a DICOM age, as it is"),
+    ("18m", "018M", "months, in the case AS defines"),
+    ("7 W", "007W", "weeks, with a space before the unit"),
+    ("10d", "010D", "days"),
+    ("0", "000Y", "a child not yet one year old"),
+)
+NOT_AGES = (
+    ("sixty", "a word"),
+    ("65 años", "a number with a unit AS does not have"),
+    ("65.5", "a fraction"),
+    ("-3", "a sign"),
+    ("1000", "more digits than AS holds"),
+    ("٣٥", "digits of another script, which int() would read as 35"),
+    ("Y", "a unit with no number"),
+)
+
+
+def test_an_age_goes_out_as_one_legal_as_value_or_not_at_all():
+    """AS is four characters, three digits and a unit (PS3.5 6.2). The order
+    field is free text from an API client or a form, so it is read, never
+    copied: what is an age goes out in that shape, and what is not an age is
+    left out rather than guessed at or sent empty."""
+    for typed, want, label in AGES:
+        ds = item_for(order(patient="DOE^JANE", patient_age=typed))
+        check(str(ds.get("PatientAge", "")) == want, f"{label}: {typed!r} is sent as {want}")
+        check(legal_for("AS", ds.get("PatientAge", "")), "…which is a legal AS")
+    for typed, label in NOT_AGES:
+        o = order(patient="DOE^JANE", patient_age=typed)
+        check(o["patient_age"] == typed, f"{label}: the store keeps {typed!r} as sent")
+        ds = item_for(o)
+        check("PatientAge" not in ds,
+              f"{label}: (0010,1010) is left out of the item, not sent empty or guessed")
+        check(empty_required(ds) == [] and illegal(ds) == [],
+              f"{label}: …and the item it is left out of is otherwise whole")
+
+
+def test_an_order_with_no_age_and_no_reason_yields_the_item_it_always_did():
+    """The half of "Type 3" that protects every site not using the two fields:
+    their items do not change by one byte. An element sent zero-length would
+    mean the same as an absent one (PS3.5 7.4.5), and would still be a new
+    element on every scanner in the building."""
+    o = order(patient="DOE^JANE", patient_id="MRN-1", accession="ER-1", modality="CT",
+              study_desc="CT HEAD", patient_birthdate="19610314", patient_sex="F")
+    ds = item_for(o)
+    check("PatientAge" not in ds and "ReasonForTheRequestedProcedure" not in ds,
+          "neither attribute is in the item at all")
+    check(str(ds.PatientBirthDate) == "19610314",
+          "…and the age is not worked out from the birth date the order does have")
+    # An order written to orders.json before the fields existed has no such keys.
+    older = {k: v for k, v in o.items() if k not in ("patient_age", "indication")}
+    check(on_the_wire(item_for(older)) == on_the_wire(ds),
+          "an order stored before the two fields existed encodes to the same bytes")
+    for blank in ("", "   "):
+        ds = item_for(order(patient="DOE^JANE", patient_age=blank, indication=blank))
+        check("PatientAge" not in ds and "ReasonForTheRequestedProcedure" not in ds,
+              f"a field left as {blank!r} is the same as a field not sent")
+
+
+def test_a_reason_is_fitted_to_lo_like_the_description_beside_it():
+    """Prose, so it is shortened and cleaned rather than refused: the reason is
+    typed by whoever requested the exam, and LO holds sixty-four characters and
+    no backslash."""
+    long = "Nódulo palpable en el cuadrante superior externo de la mama derecha. " * 3
+    ds = item_for(order(patient="DOE^JANE", indication=long))
+    sent = str(ds.ReasonForTheRequestedProcedure)
+    check(len(sent) <= 64 and long.startswith(sent) and len(sent) > 50,
+          f"a long reason is cut to what LO holds, from the start ({len(sent)} characters)")
+    check(legal_for("LO", sent), "…and what is left is a legal LO")
+
+    split = item_for(order(patient="DOE^JANE", indication="masa\\quiste\x07"))
+    value = split["ReasonForTheRequestedProcedure"].value
+    check(isinstance(value, str) and value == "masaquiste",
+          f"a backslash or a control character never splits or breaks the value: {value!r}")
+    check(str(as_received(split).ReasonForTheRequestedProcedure) == "masaquiste",
+          "…and it is still one value after the association")
+
+    nothing = item_for(order(patient="DOE^JANE", indication="\\"))
+    check("ReasonForTheRequestedProcedure" not in nothing,
+          "a reason made only of characters LO forbids is left out, not sent empty")
+
+
+def test_a_console_that_fills_either_one_in_is_not_refused_its_orders():
+    """Neither is a matching key (mwl.py, "Keys we do NOT match on"). A console
+    that sends a value in one is shown the order anyway, which is the direction
+    this worklist always errs in."""
+    o = order(patient="DOE^JANE", patient_age="65", indication="Mama densa")
+    q = query()
+    q.PatientAge = "030Y"
+    q.ReasonForTheRequestedProcedure = "something else"
+    check(order_matches_query(o, q), "a query naming another age and reason still selects it")
+    check(str(item_for(o, q).PatientAge) == "065Y",
+          "…and the item carries the order's own age, not the one the query named")
+
+
 # ---- the orders typed during the outage keep their way out -----------------
 # Resume normal is pressed when the PRIMARY is back, which is not the same
 # moment the work is done. An order hand-keyed during the outage exists in

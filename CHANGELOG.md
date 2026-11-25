@@ -5,6 +5,21 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 
 ## [Unreleased]
 
+### Added
+- **An order can carry the patient's age and the reason for the exam.** Two optional order
+  fields, `patient_age` and `indication`, are accepted by `POST /api/ris/orders` and
+  `/api/ris/orders/update` and offered under More details in the order form. The worklist
+  serves them as Patient's Age (0010,1010) and Reason for the Requested Procedure
+  (0040,1002). Both are Type 3, so an order without them yields the same item, byte for
+  byte, as before. The age is for a patient whose date of birth is not known: whole years
+  (`65`) or a DICOM age (`018M`) go out as one AS value, and anything else is left out of
+  the item rather than guessed (the form refuses it; the API stores it as sent). The
+  reason is shortened to the 64 characters LO holds. Neither is a matching key, neither is
+  read from HL7, and the capture and eye-photo paths do not copy them into the study. A
+  profile is shown the age only if it may see the date of birth, and the reason only if it
+  may see the study description (`pacs/ris.py` `ORDER_FIELDS`, `pacs/mwl.py`
+  `build_worklist_item`, `pacs/users.py` `_ALIASES`).
+
 ## [1.4.0] — 2026-11-17
 
 ### Security

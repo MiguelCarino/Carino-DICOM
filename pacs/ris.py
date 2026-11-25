@@ -64,7 +64,17 @@ CR = 0x0D          # carriage return, terminates the frame
 ORDER_FIELDS = (
     "accession", "patient_id", "patient", "patient_name",
     "patient_birthdate", "patient_sex",
+    # For the patient whose date of birth nobody knows. A birth year alone is
+    # not a date, and a day and month made up to complete one would be burned
+    # into every image of the exam. Whole years as typed ("65") or a DICOM age
+    # ("065Y", "018M"); mwl._age_value decides what a worklist can carry.
+    "patient_age",
     "study_desc", "modality", "scheduled_dt", "referring", "priority",
+    # Why the exam was requested, in the requester's words. Served as Reason
+    # for the Requested Procedure (0040,1002). Neither this nor patient_age is
+    # read from HL7: parse_order lifts neither, so an amendment leaves both
+    # as they were.
+    "indication",
     "station_aet", "station_name", "sps_id", "procedure_id", "study_uid",
     # The order's identity as the sending system knows it. ORC-2 is assigned by
     # the placer (the ordering system), ORC-3 by the filler (the performing

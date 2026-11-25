@@ -427,6 +427,10 @@
                 <summary data-i18n>More details</summary>
                 <div class="order-form-more">
                   <label><span data-i18n>Date of birth</span> <input id="ordDob" type="date" data-i18n-title title="Patient date of birth" /></label>
+                  <label><span data-i18n>Age</span>
+                    <!-- Text, not type=number: an order may carry a DICOM age (018M), which a number field shows
+                         as blank and then saves as blank. js/10-orders.js checks it on submit (ageFits). -->
+                    <input id="ordAge" data-i18n-placeholder placeholder="years, e.g. 65" data-i18n-title title="For a patient whose date of birth is not known. Whole years, or a DICOM age such as 018M (months) or 010D (days)." /></label>
                   <label><span data-i18n>Sex</span>
                     <select id="ordSex">
                       <option value=""></option>
@@ -444,6 +448,7 @@
                     <input id="ordStation" data-i18n-placeholder placeholder="Scheduled Station AE (worklist filter)" maxlength="16" />
                   </label>
                   <label><span data-i18n>Referring</span> <input id="ordRef" data-i18n-placeholder placeholder="ordering physician" /></label>
+                  <label><span data-i18n>Reason for the exam</span> <input id="ordReason" data-i18n-placeholder placeholder="why the exam was requested" /></label>
                 </div>
               </details>
             </div>

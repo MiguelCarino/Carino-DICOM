@@ -601,6 +601,12 @@ _ALIASES: dict[str, str] = {
     # They only ever appear on orders, which is what makes them safe as aliases.
     "filler_order_number":     "accession",
     "placer_order_number":     "accession",
+    # Two more that only ever appear on orders. An age is a date of birth with
+    # the day and month taken off, and the reason an exam was requested says at
+    # least as much about the patient as the exam's description does — so each
+    # is shown to exactly the profiles that may see the field it restates.
+    "patient_age":             "patient_birthdate",
+    "indication":              "study_desc",
 }
 
 # Every key redact() should treat as an identifier, so a caller can hand the

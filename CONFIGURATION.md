@@ -2098,7 +2098,8 @@ Row keys:
   `patient_id`, `patient_birthdate`, `patient_sex`, `accession`, `study_desc`,
   `referring`. Anything not listed comes back as `***` in every JSON response, not as
   `""` — an empty accession already means "this study has none". A field nobody
-  classified is withheld rather than shown.
+  classified is withheld rather than shown. An order's `patient_age` follows
+  `patient_birthdate`, and its `indication` follows `study_desc`.
 - `password` — `null` for an open profile, or a stored PBKDF2 record `{"algo":
   "pbkdf2_sha256", "iterations": n, "salt": hex, "hash": hex}`. A plaintext string here
   is refused: it would be stored in clear. Set it from the dashboard. The iteration

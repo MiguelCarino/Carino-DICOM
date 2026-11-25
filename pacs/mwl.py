@@ -46,7 +46,8 @@ Keys we do NOT match on
 ----------------------
 Every other key is treated as a return key even when the SCU filled it in —
 RequestedProcedureID, ScheduledProcedureStepID, ScheduledProcedureStepStartTime,
-ScheduledStationName, PatientBirthDate, ReferringPhysicianName — and only the
+ScheduledStationName, PatientBirthDate, PatientAge, ReferringPhysicianName,
+ReasonForTheRequestedProcedure — and only the
 first item of the query's Scheduled Procedure Step Sequence is read at all.  An
 unhonoured key can therefore only ever widen the answer: the modality is shown
 items it did not ask for, never deprived of one it did.  That is the right way
@@ -463,6 +464,36 @@ def _is_tm(value: str) -> bool:
     parts = [int(value[i:i + 2]) for i in range(0, len(value), 2)]
     limits = (23, 59, 60)
     return all(p <= limits[i] for i, p in enumerate(parts))
+
+
+# PS3.5 6.2: AS — Age String — is exactly four characters, three digits and a
+# unit: nnnD (days), nnnW (weeks), nnnM (months) or nnnY (years).
+_AGE_UNITS = frozenset("DWMY")
+
+
+def _age_value(value) -> str:
+    """An order's ``patient_age`` as one DICOM AS value, or '' when it is not one.
+
+    Two spellings are read. A bare whole number is years, which is what a
+    person types and what a registration system works out from a birth year. A
+    number with a unit is a DICOM age already (``065Y``, ``18m``). Anything
+    else — words, a fraction, a sign, more than three digits — is not guessed
+    at. Patient's Age is Type 3, so leaving it out is legal, and an age nobody
+    stated, shown on the scanner and burned into the exam, is worse than none.
+
+    ASCII digits only: ``str.isdigit`` is also true of superscripts and of
+    other scripts' digits, which ``int()`` refuses or reads as a number nobody
+    typed.
+    """
+    if not isinstance(value, str):
+        return ""
+    v = value.strip().upper()
+    unit = "Y"
+    if v[-1:] in _AGE_UNITS:
+        v, unit = v[:-1].rstrip(), v[-1]
+    if not (v.isascii() and v.isdigit() and len(v) <= 3):
+        return ""
+    return f"{int(v):03d}{unit}"
 
 
 def _step_date_for(q: str, today: str) -> str:
@@ -975,6 +1006,21 @@ def build_worklist_item(order: dict, query=None, report=None):
     bdate = _digits(order.get("patient_birthdate"))[:8]
     ds.PatientBirthDate = bdate if _is_da(bdate) else ""
     ds.PatientSex = _vr_value(order.get("patient_sex", ""), "CS")
+    # Patient's Age is Type 3 (PS3.4 Table K.6-1, "all other Attributes from the
+    # Patient Demographic Module"), so it is the one patient attribute here with
+    # no fallback: sent when the order states an age AS can carry, left out
+    # otherwise. Left OUT rather than sent zero-length — the two mean the same
+    # (PS3.5 7.4.5), and leaving it out keeps the item for an order with no age
+    # exactly what it was before this attribute existed. The price is in the
+    # record of what each console asks for (mwlasks.py): a console that asks
+    # for the age reads "not sent" until an order that has one answers it.
+    #
+    # Never worked out from the birth date. A modality given a birth date
+    # computes the age itself, against the day of the exam rather than the day
+    # the order was typed.
+    age = _age_value(order.get("patient_age", ""))
+    if age:
+        ds.PatientAge = age
     # Burned into the exam → exact reconcile, and Type 1. OrderStore generates
     # this UID on every order it creates, so in practice it is always a legal
     # UI; it is fitted anyway because ORDER_FIELDS lets an API caller supply one
@@ -1073,6 +1119,15 @@ def build_worklist_item(order: dict, query=None, report=None):
     # the tech reads to know what to do with the patient.
     desc = _vr_text(order.get("study_desc", ""), "LO") or UNSTATED_PROCEDURE
     ds.RequestedProcedureDescription = desc
+    # Reason for the Requested Procedure is Type 3 too (Requested Procedure
+    # module) and is handled as the age above is: present when the order gives
+    # a reason, absent otherwise. No stand-in — UNSTATED_PROCEDURE fills an
+    # attribute this item must carry, and nothing requires this one. It is
+    # prose, so it takes _vr_text: shortened to what LO holds rather than
+    # dropped, and the order keeps the full text.
+    reason = _vr_text(order.get("indication", ""), "LO")
+    if reason:
+        ds.ReasonForTheRequestedProcedure = reason
 
     # Scheduled Procedure Step Sequence — one step per order
     step = Dataset()

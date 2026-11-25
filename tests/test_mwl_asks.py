@@ -152,6 +152,28 @@ def test_with_no_matching_order_the_template_says_what_we_would_send():
     assert _tag(_station(store), "PatientName")["status"] == "filled"
 
 
+def test_an_attribute_sent_only_when_the_order_has_it_reads_as_it_was_answered():
+    """Patient's Age and Reason for the Requested Procedure are Type 3 and left
+    out of an item whose order has neither (mwl.build_worklist_item). So a
+    console that asks for them reads "not sent" until an order that has them
+    answers, and "filled" from then on."""
+    q = _query()
+    q.PatientAge = ""
+    q.ReasonForTheRequestedProcedure = ""
+    store = A.MwlAskStore(_tmp())
+    _find(_scp(store), q)
+    st = _station(store)
+    assert _tag(st, "PatientAge")["status"] == "not_sent"
+    assert _tag(st, "ReasonForTheRequestedProcedure")["status"] == "not_sent"
+    with_both = dict(ORDER, patient_age="65", indication="Mama densa")
+    _find(_scp(store, orders=(with_both,)), q)
+    st = _station(store)
+    assert _tag(st, "PatientAge")["status"] == "filled"
+    assert _tag(st, "ReasonForTheRequestedProcedure")["status"] == "filled"
+    raw = json.dumps(store.stations())
+    assert "065Y" not in raw and "Mama densa" not in raw      # asked-for, never the value
+
+
 def test_attributes_not_in_the_latest_query_are_marked():
     store = A.MwlAskStore(_tmp())
     scp = _scp(store)
