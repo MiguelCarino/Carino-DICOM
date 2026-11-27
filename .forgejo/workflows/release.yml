@@ -10,6 +10,8 @@ name: release
 # desktop/engine/ as a native executable for the machine it runs on, and neither it nor electron-builder
 # can cross-compile a frozen Python. So:
 #
+#   plan:       the Beelink (docker, python): a tag, a testing build, or nothing (no new commits since last
+#               night). Runs first; the others need it.
 #   linux-x64:  the Beelink's runner (docker), in python:3.12-bookworm (Python 3.12 as on GitHub). Debian
 #               bookworm's glibc (2.36) is the frozen engine's floor, lower than ubuntu-24.04's.
 #   mac-arm64:  the Mac's runner (git/mac-runner in carino/beelink), natively. While the Mac sleeps this
@@ -17,20 +19,70 @@ name: release
 #   on GitHub:  linux-arm64 (no arm64 Linux machine at home), mac-x64 (PyInstaller needs an Intel Python,
 #               so it cannot cross-build on Apple Silicon) and win-x64 (no Windows machine at home).
 #
+# The same jobs make the testing builds of main: every night when main has commits since the last one, and
+# whenever it's started by hand without a tag (git/ci run Carino-DICOM release.yml). Each is a pre-release,
+# testing-<date>.<run>, version 1.3.0+testing.20261127.12 (the newest tag, then the date and run; rpm and dpkg
+# sort it before 1.3.1); the newest five are kept. The plan job decides which (ci/release-upload, mode plan)
+# and makes the release; the others check out its tag. Testing builds have only linux-x64 and mac-arm64: the
+# three GitHub legs build from published tags, and testing builds never go there (publish.yml takes v* tags
+# only). Every job also attaches SHA256SUMS-<job>.sig: its files' hashes, the version and the channel
+# (testing, release or prerelease), signed with Carino's build key (the org secret CARINO_BUILD_KEY).
+#
+# The version built is the plan's. A tag's must already be in desktop/package.json and pacs/__init__.py
+# (checked). A testing build's is written into the job's checkout of pacs/__init__.py (never committed: the
+# engine's --version, the dashboard and the SBOM read it; a plain string, no Python packaging, so PEP 440
+# doesn't apply, and 1.3.0+testing... is a valid local version anyway) and given to electron-builder on its
+# command line (-c.extraMetadata.version). Not written into desktop/package.json: electron-builder reads that
+# file through semver.clean, which drops the +testing part; extraMetadata is applied after it, so the files'
+# names, the deb's and rpm's version and the app's own package.json (app.getVersion) carry the full version.
+# The update checks (app and engine) read a version they can't parse as "no update": testing builds never
+# offer one.
+#
 # Signing is optional, as on GitHub: Forgejo secrets (carino org) CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID,
 # APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID. Unset = working, unsigned builds.
 
 on:
   push:
     tags: ['v*']
+  schedule:
+    - cron: '0 9 * * *'   # 09:00 UTC; a testing build only when main has new commits
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'An existing tag to build again (v1.2.3); empty: a testing build of main'
+        required: false
+        default: ''
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: docker
+    timeout-minutes: 5
+    container:
+      image: python:3.12-slim-bookworm
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+    steps:
+      - uses: https://git.carino.systems/ci/release-upload@v1
+        id: plan
+        with:
+          mode: plan
+          tag: ${{ github.event.inputs.tag }}
+          name: Carino DICOM
+
   linux-x64:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
     runs-on: docker
     container:
       image: python:3.12-bookworm
@@ -53,6 +105,22 @@ jobs:
           node --version; npm --version
 
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # Before the engine is frozen and its SBOM written: both read pacs/__init__.py.
+      - name: The version (a tag's checked, a testing build's written into pacs/__init__.py)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = testing ]; then
+            perl -pi -e 's/^__version__ = ".*"$/__version__ = "$ENV{VERSION}"/' pacs/__init__.py
+          else
+            app=$(node -p 'require("./desktop/package.json").version')
+            [ "$app" = "$VERSION" ] || { echo "::error::desktop/package.json says $app, the tag $TAG is $VERSION: bump it before tagging"; exit 1; }
+          fi
+          engine=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' pacs/__init__.py)
+          [ "$engine" = "$VERSION" ] || { echo "::error::pacs/__init__.py says '$engine', not $VERSION"; exit 1; }
 
       # rpmbuild for the .rpm target; electron-builder brings its own fpm and appimagetool.
       - name: Install Linux packaging tools
@@ -85,7 +153,7 @@ jobs:
       # process.arch, which is how v1.1.0-rc02 shipped an arm64 dmg and no Intel dmg at all.
       - name: Build installers (electron-builder)
         working-directory: desktop
-        run: npx --no-install electron-builder --linux --x64 --publish never
+        run: npx --no-install electron-builder --linux --x64 --publish never -c.extraMetadata.version="$VERSION"
 
       # A leg that built the AppImage and lost the deb and rpm must not pass as green. The names come
       # from each target's own default artifactName pattern: x64 is stripped where the pattern allows it.
@@ -93,14 +161,21 @@ jobs:
         shell: bash
         run: |
           missing=0
-          for f in Carino-DICOM-1.4.0.AppImage carino-dicom-desktop-1.4.0.x86_64.rpm \
-                   carino-dicom-desktop_1.4.0_amd64.deb; do
+          for f in Carino-DICOM-$VERSION.AppImage carino-dicom-desktop-$VERSION.x86_64.rpm \
+                   carino-dicom-desktop_${VERSION}_amd64.deb; do
             if [ -f "desktop/dist/$f" ]; then echo "ok       $f"; else echo "MISSING  $f"; missing=1; fi
           done
-          ls -l desktop/dist sbom; exit $missing
+          ls -l desktop/dist sbom
+          v=$(desktop/engine/pacs-engine/pacs-engine --version); echo "$v"
+          case "$v" in *" $VERSION") ;; *) echo "the engine is not $VERSION"; missing=1 ;; esac
+          exit $missing
 
       - uses: https://git.carino.systems/ci/release-upload@v1
         with:
+          tag: ${{ env.TAG }}
+          version: ${{ env.VERSION }}
+          channel: ${{ env.CHANNEL }}
+          sign-key: ${{ secrets.CARINO_BUILD_KEY }}
           files: |
             desktop/dist/*.AppImage
             desktop/dist/*.rpm
@@ -108,10 +183,32 @@ jobs:
             sbom/*.spdx.json
 
   mac-arm64:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
     runs-on: macos
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # Before the engine is frozen and its SBOM written: both read pacs/__init__.py.
+      - name: The version (a tag's checked, a testing build's written into pacs/__init__.py)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = testing ]; then
+            perl -pi -e 's/^__version__ = ".*"$/__version__ = "$ENV{VERSION}"/' pacs/__init__.py
+          else
+            app=$(node -p 'require("./desktop/package.json").version')
+            [ "$app" = "$VERSION" ] || { echo "::error::desktop/package.json says $app, the tag $TAG is $VERSION: bump it before tagging"; exit 1; }
+          fi
+          engine=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' pacs/__init__.py)
+          [ "$engine" = "$VERSION" ] || { echo "::error::pacs/__init__.py says '$engine', not $VERSION"; exit 1; }
 
       # GitHub froze with Python 3.12. The Mac's Homebrew python3 is whatever is current, and on 3.14+
       # requirements.txt skips pyjpegls (no wheels yet), so the engine would lose JPEG-LS encoding.
@@ -172,14 +269,15 @@ jobs:
       # GitHub's Intel mac leg failed on `hdiutil detach … Resource busy` while macOS scanned the freshly
       # mounted image; there Spotlight was switched off for the whole runner (sudo mdutil -a -i off). This
       # is the owner's own Mac, so that is not done here: the retry covers the scan, which finishes on its
-      # own.
+      # own. A testing build's Info.plist carries the full version (CFBundleShortVersionString
+      # 1.3.0+testing...): not the three numbers Apple asks for, which only the App Store enforces.
       - name: Build installers (electron-builder)
         working-directory: desktop
         shell: bash
         run: |
           tries=3
           for i in $(seq "$tries"); do
-            npx --no-install electron-builder --mac --arm64 --publish never && exit 0
+            npx --no-install electron-builder --mac --arm64 --publish never -c.extraMetadata.version="$VERSION" && exit 0
             echo "::warning::electron-builder failed (attempt $i of $tries)"
             [ "$i" -lt "$tries" ] && sleep 30
           done
@@ -193,7 +291,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for f in Carino-DICOM-1.4.0-arm64.dmg Carino-DICOM-1.4.0-arm64-mac.zip; do
+          for f in Carino-DICOM-$VERSION-arm64.dmg Carino-DICOM-$VERSION-arm64-mac.zip; do
             if [ -f "desktop/dist/$f" ]; then echo "ok       $f"; else echo "MISSING  $f"; missing=1; fi
           done
           ls -l desktop/dist sbom
@@ -201,7 +299,8 @@ jobs:
           app=$(ls -d desktop/dist/mac*/Carino-DICOM.app | head -1)
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|Format"
-          "$app/Contents/Resources/engine/pacs-engine/pacs-engine" --version
+          v=$("$app/Contents/Resources/engine/pacs-engine/pacs-engine" --version); echo "$v"
+          case "$v" in *" $VERSION") ;; *) echo "the engine is not $VERSION"; exit 1 ;; esac
           "$app/Contents/MacOS/Carino-DICOM" & pid=$!
           sleep 20
           if kill -0 "$pid" 2>/dev/null; then echo "app still running after 20 s"; kill "$pid"
@@ -209,6 +308,10 @@ jobs:
 
       - uses: https://git.carino.systems/ci/release-upload@v1
         with:
+          tag: ${{ env.TAG }}
+          version: ${{ env.VERSION }}
+          channel: ${{ env.CHANNEL }}
+          sign-key: ${{ secrets.CARINO_BUILD_KEY }}
           files: |
             desktop/dist/*.dmg
             desktop/dist/*.zip

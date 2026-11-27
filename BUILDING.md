@@ -19,27 +19,33 @@ exist only on the GitHub release.
 | Windows | x86-64 | `Carino-DICOM-Setup-<v>-x64.exe`, `carino-dicom-win-x64.spdx.json` | GitHub (windows-2025, Python 3.12, Node 20) | `desktop-build.yml` on GitHub |
 | Windows | Arm64 | — | not built | — |
 
-No SHA256SUMS file is made. The SBOM names carry no version.
+Each Forgejo job attaches `SHA256SUMS-<job>.sig`: its files' hashes with the version and channel, signed with
+Carino's build key. The SBOM names carry no version.
+
+Testing builds: release.yml also builds `main` every night (09:00 UTC) when it has commits since the last
+one, and whenever it's started without a tag (`git/ci run Carino-DICOM release.yml`). Each is the Forgejo
+pre-release `testing-<YYYYMMDD>.<run>`, `<v>` = the newest tag, then `+testing.<YYYYMMDD>.<run>`
+(`1.3.0+testing.20261127.12`): written into the job's `pacs/__init__.py` and given to electron-builder on its
+command line, never committed. The newest five are kept. They have `linux-x64` and `mac-arm64` only: the
+GitHub legs never see them.
 
 ## Release a version
 
 1. Bump the version. It is written out in `desktop/package.json` (and `desktop/package-lock.json`),
-   `pacs/__init__.py`, and in the file names the verify steps check: `.forgejo/workflows/release.yml`
-   (both jobs) and the `expect` lists in `.github/workflows/desktop-build.yml`. A name left at the old
-   version fails that job's "Verify" step.
+   `pacs/__init__.py`, and in the `expect` lists of `.github/workflows/desktop-build.yml` (a name left at
+   the old version fails its "Verify" step). `.forgejo/workflows/release.yml` checks the tag is the version
+   in both files.
 2. Tag and push to Forgejo:
    ```bash
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
-   `linux-x64` and `mac-arm64` run in parallel. The first to finish creates the Forgejo release (a
-   pre-release when the tag has a hyphen, e.g. `v1.5.0-rc1`); the other adds its files. While the Mac's runner
+   `plan` makes the Forgejo release (a pre-release when the tag has a hyphen, e.g. `v1.5.0-rc1`), then
+   `linux-x64` and `mac-arm64` run in parallel and attach their files. While the Mac's runner
    is offline, `mac-arm64` waits in Forgejo and the Linux files are attached already. See the runs with
    `git/ci runs Carino-DICOM` (git/ci is in carino/beelink).
-3. Build a tag's files again: `release.yml` has `workflow_dispatch` with no inputs, so a `tag=` value is
-   not read by it, and ci/release-upload takes the tag from the ref being built (on a branch it stops with
-   "not building a tag"). Run it on the tag as the ref, `git/ci run Carino-DICOM release.yml vX.Y.Z`, or
-   re-run the tag's run from its page in Forgejo. unknown: whether Forgejo accepts a tag as the ref of a
-   dispatch (not tried). A re-run replaces files with the same name.
+3. Build a tag's files again: `git/ci run Carino-DICOM release.yml tag=vX.Y.Z` (without `tag`: a testing
+   build of `main`), or re-run the tag's run from its page in Forgejo. A re-run replaces files with the same
+   name.
 4. Publish to GitHub: Forgejo → Carino-DICOM → Actions → **publish** → Run workflow on `main`, with
    **release** `vX.Y.Z` (`.forgejo/workflows/publish.yml`). It pushes the tag to GitHub (never forced) and
    creates or updates the GitHub release from the Forgejo one: name, notes, pre-release flag and every
