@@ -1,308 +1,215 @@
-# Running, building & releasing Carino DICOM
+# Building Carino DICOM
 
-Three things, in order of commitment:
+A release is the desktop app (Electron 31 around a PyInstaller-frozen copy of the Python engine) as
+installers for Linux, macOS and Windows, plus one SPDX SBOM per build. A `v*` tag pushed to Forgejo starts
+`.forgejo/workflows/release.yml`, which builds Linux x86-64 on the Beelink and macOS Arm64 on the Mac and
+attaches the files to the Forgejo release. A frozen Python cannot be cross-built, so every OS and every
+architecture needs its own machine: the three that Carino has no machine for (Linux Arm64, Intel macOS,
+Windows) are built on GitHub by `.github/workflows/desktop-build.yml` once the tag is published there, and
+exist only on the GitHub release.
 
-1. **[Run it](#1-run-it)** — from source, no build step (needs Python).
-2. **[Build a standalone installer](#2-build-a-standalone-installer)** — one OS at a time, on your own machine.
-3. **[Release with GitHub Actions](#3-release-with-github-actions)** — all three OSes automatically, via tags.
+## Release files
 
----
+| Platform | Architecture | Files | Built on | Job |
+|---|---|---|---|---|
+| Linux | x86-64 | `Carino-DICOM-<v>.AppImage`, `carino-dicom-desktop-<v>.x86_64.rpm`, `carino-dicom-desktop_<v>_amd64.deb`, `carino-dicom-linux-x64.spdx.json` | Beelink (`docker`, python:3.12-bookworm, Node 22 from nodejs.org) | `linux-x64` |
+| macOS | Arm64 | `Carino-DICOM-<v>-arm64.dmg`, `Carino-DICOM-<v>-arm64-mac.zip`, `carino-dicom-mac-arm64.spdx.json` | Mac (`macos`, Homebrew python3.12, or 3.13) | `mac-arm64` |
+| Linux | Arm64 | `Carino-DICOM-<v>-arm64.AppImage`, `carino-dicom-desktop-<v>.aarch64.rpm`, `carino-dicom-desktop_<v>_arm64.deb`, `carino-dicom-linux-arm64.spdx.json` | GitHub (ubuntu-24.04-arm, Python 3.12, Node 20) | `desktop-build.yml` on GitHub |
+| macOS | x86-64 | `Carino-DICOM-<v>.dmg`, `Carino-DICOM-<v>-mac.zip`, `carino-dicom-mac-x64.spdx.json` | GitHub (macos-15-intel, Python 3.12, Node 20) | `desktop-build.yml` on GitHub |
+| Windows | x86-64 | `Carino-DICOM-Setup-<v>-x64.exe`, `carino-dicom-win-x64.spdx.json` | GitHub (windows-2025, Python 3.12, Node 20) | `desktop-build.yml` on GitHub |
+| Windows | Arm64 | — | not built | — |
 
-## 1. Run it
+No SHA256SUMS file is made. The SBOM names carry no version.
 
-Needs **Python 3.10+** (and, for the desktop app, **Node 18+**). Nothing is compiled.
+## Release a version
 
-### The DICOM server (CLI / dashboard)
+1. Bump the version. It is written out in `desktop/package.json` (and `desktop/package-lock.json`),
+   `pacs/__init__.py`, and in the file names the verify steps check: `.forgejo/workflows/release.yml`
+   (both jobs) and the `expect` lists in `.github/workflows/desktop-build.yml`. A name left at the old
+   version fails that job's "Verify" step.
+2. Tag and push to Forgejo:
+   ```bash
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
+   `linux-x64` and `mac-arm64` run in parallel. The first to finish creates the Forgejo release (a
+   pre-release when the tag has a hyphen, e.g. `v1.5.0-rc1`); the other adds its files. While the Mac's runner
+   is offline, `mac-arm64` waits in Forgejo and the Linux files are attached already. See the runs with
+   `git/ci runs Carino-DICOM` (git/ci is in carino/beelink).
+3. Build a tag's files again: `release.yml` has `workflow_dispatch` with no inputs, so a `tag=` value is
+   not read by it, and ci/release-upload takes the tag from the ref being built (on a branch it stops with
+   "not building a tag"). Run it on the tag as the ref, `git/ci run Carino-DICOM release.yml vX.Y.Z`, or
+   re-run the tag's run from its page in Forgejo. unknown: whether Forgejo accepts a tag as the ref of a
+   dispatch (not tried). A re-run replaces files with the same name.
+4. Publish to GitHub: Forgejo → Carino-DICOM → Actions → **publish** → Run workflow on `main`, with
+   **release** `vX.Y.Z` (`.forgejo/workflows/publish.yml`). It pushes the tag to GitHub (never forced) and
+   creates or updates the GitHub release from the Forgejo one: name, notes, pre-release flag and every
+   file. Pushing a tag to Forgejo publishes nothing by itself. With **release** empty it pushes `main` only.
+5. The tag reaching GitHub starts `.github/workflows/desktop-build.yml` there: it builds `linux-arm64`,
+   `mac-x64` and `win-x64`, and its `release` job uploads them to the same GitHub release with `--clobber`
+   (or creates the release, `--prerelease` for a hyphenated tag and `--latest` otherwise, if it gets there
+   before Forgejo's publish). Run by hand from GitHub's Actions tab (`workflow_dispatch`), it only builds
+   artifacts and publishes nothing.
 
-**Linux / macOS**
+CI: `.forgejo/workflows/ci.yml` runs on every branch pushed to Forgejo (syntax gate in python:3.12-trixie,
+the test suite on Python 3.10–3.14 in python:<v>-trixie, and on `main` only the Mac with Homebrew's
+python3). `.github/workflows/ci.yml` runs the suite on Windows (Python 3.10 and 3.14, `windows-latest`) for
+`main` pushed to GitHub and for pull requests opened there.
+
+## Build by hand
+
+Builds for others come from Forgejo's runners only (and GitHub for the three legs above). Build on your own
+computer only to test. There is no cross-building: you get installers for the OS and architecture you build
+on.
+
+### Run from source (no build)
+
+Needs Python 3.10+ (3.10–3.14). Nothing is compiled.
+
 ```bash
-cd Carino-DICOM
-./setup.sh            # once — creates .venv and installs deps
-./run.sh serve        # dashboard → http://127.0.0.1:8042
+./setup.sh            # once: creates .venv and installs requirements.txt  (Windows: .\setup.ps1)
+./run.sh serve        # dashboard at http://127.0.0.1:8042                  (Windows: .\run.ps1 serve)
+./run.sh receive      # storage SCP only
+./run.sh send         # folder auto-forward only
+./run.sh echo --host 10.0.0.5 --port 104 --aet REMOTE
 ```
 
-**Windows (PowerShell)**
+`setup.sh` uses `$PYTHON` if set (`PYTHON=python3.12 ./setup.sh`); `setup.ps1` uses `py`, else `python`.
+
+The desktop app in dev mode runs against that `.venv`, no build needed:
+
+```bash
+cd desktop && npm install && npm start
+```
+
+### Freeze the engine (every platform)
+
+The installers bundle Python, so the target machine needs nothing. Freeze first; `desktop/build/before-build.js`
+stops electron-builder if `desktop/engine/pacs-engine` is missing.
+
+Use Python 3.10–3.13: on 3.14 `requirements.txt` skips `pyjpegls` (no wheels), and the engine loses JPEG-LS
+encoding. The releases freeze with 3.12.
+
+> **Freeze with the venv that has the project's dependencies.** A bare Python gives an app that starts and
+> then fails with `ModuleNotFoundError: No module named 'pydicom'`; `packaging/pacs-engine.spec` now stops
+> with "Cannot freeze Carino DICOM: missing dependencies". A `.venv` copied from another folder is broken
+> (absolute paths): delete it and run `setup.sh` again in that copy.
+
+```bash
+rm -rf .venv
+PYTHON=python3.12 ./setup.sh
+./.venv/bin/pip install --only-binary=:all: -r requirements.txt pyinstaller
+./.venv/bin/python -m PyInstaller packaging/pacs-engine.spec --distpath desktop/engine --workpath build/pyi --noconfirm
+```
+
+Windows: `.\.venv\Scripts\pip install ...` and `.\.venv\Scripts\python -m PyInstaller ...` with the same
+arguments. `--only-binary=:all:` is what the workflows use: a dependency that loses its wheel for one
+platform fails pip instead of building from source.
+
+Then package, with the architecture given explicitly (with no flag electron-builder uses the machine's own,
+which is how v1.1.0-rc02 shipped an arm64 dmg and no Intel one). Output lands in `desktop/dist/`.
+
+### Linux (x86-64)
+
+Prerequisites: Python 3.12 (3.10–3.13), Node 20+ (the release uses 22), `rpmbuild` for the `.rpm`;
+electron-builder brings its own fpm and appimagetool. Fedora (in a toolbox on an Atomic desktop):
+`sudo dnf install python3 python3-pip python3.12 nodejs nodejs-npm rpm-build libxcrypt-compat dpkg fakeroot fuse-libs`.
+Debian/Ubuntu: `sudo apt install python3 python3-venv python3-pip nodejs npm rpm fakeroot libfuse2`
+(`libfuse2t64` on Debian 13 and Ubuntu 24.04+).
+
+```bash
+# after freezing the engine
+cd desktop && npm install
+npx --no-install electron-builder --linux --x64 --publish never
+```
+
+Gives `Carino-DICOM-<v>.AppImage`, `carino-dicom-desktop-<v>.x86_64.rpm`, `carino-dicom-desktop_<v>_amd64.deb`.
+The release builds in Debian bookworm, so its engine needs glibc 2.36 or later; a build on a newer distro
+needs that distro's glibc. SBOM: `python packaging/make_sbom.py --out sbom/carino-dicom-linux-x64.spdx.json`
+(from the venv, after freezing).
+
+### Linux (Arm64)
+
+On an arm64 Linux machine, the same steps with `--arm64`. electron-builder's downloaded fpm is x86 only,
+so install a native one (needs Ruby) and tell electron-builder to use it, as `desktop-build.yml` does:
+
+```bash
+sudo gem install --no-document fpm
+cd desktop && npm install
+USE_SYSTEM_FPM=true npx --no-install electron-builder --linux --arm64 --publish never
+```
+
+### Windows
+
+On Windows x64: Python 3.12 and Node (`winget install --id Python.Python.3.12 -e`,
+`winget install --id OpenJS.NodeJS.22 -e`), then `.\setup.ps1`, freeze as above, and:
+
 ```powershell
-cd Carino-DICOM
-.\setup.ps1           # once
-.\run.ps1 serve
+cd desktop; npm install
+npx --no-install electron-builder --win --x64 --publish never
 ```
 
-Headless variants (any OS, via `run.sh` / `run.ps1`):
-```
-run.sh receive        # storage SCP only
-run.sh send           # folder auto-forward only
-run.sh echo --host 10.0.0.5 --port 104 --aet REMOTE
-```
+Gives `Carino-DICOM-Setup-<v>-x64.exe` (NSIS; the name is set by `build.nsis.artifactName` in
+`desktop/package.json`).
 
-### The desktop app (tray + window), dev mode
-Runs against the `.venv` you just created — no build needed.
-```bash
-cd Carino-DICOM/desktop
-npm install
-npm start
-```
-Tray icon → click to open the window. Closing hides to tray; **Quit** from the
-tray menu stops everything.
+### macOS
 
----
-
-## 2. Build a standalone installer
-
-This produces an installer that **bundles Python** — the target machine needs
-nothing preinstalled. You build **on the OS you want the installer for** (you
-cannot build a Windows `.exe` on Linux — see [why](#why-one-os-at-a-time)).
-
-Prerequisites on the build machine: **Python 3.10+** and **Node 18+**.
-
-> ⚠️ **Freeze with the venv that has the project deps** (`pydicom`, `pynetdicom`,
-> `flask`). If you freeze with a bare Python, the app starts then crashes with
-> `ModuleNotFoundError: No module named 'pydicom'`. The spec now aborts loudly if
-> the deps are missing. If you copied the repo elsewhere, its `.venv` is broken
-> (absolute paths) — delete it and re-run `./setup.sh` in that copy.
+Prerequisites, Homebrew only: `xcode-select --install`, `brew install python@3.12 node`, then
+`PYTHON=python3.12 ./setup.sh` and freeze as above.
 
 ```bash
-# from the repo root
-rm -rf .venv                                  # drop any stale/copied venv
-./setup.sh                                    # fresh .venv WITH deps  (Windows: .\setup.ps1)
-./.venv/bin/pip install pyinstaller           # Windows: .\.venv\Scripts\pip install pyinstaller
-
-# freeze the engine using THAT venv's python
-./.venv/bin/python -m PyInstaller packaging/pacs-engine.spec --distpath desktop/engine --workpath build/pyi
-#   Windows: .\.venv\Scripts\python -m PyInstaller packaging/pacs-engine.spec --distpath desktop/engine --workpath build/pyi
-
-# then build the OS-native installer
-cd desktop && npm install && npm run dist
+cd desktop && npm install
+npx --no-install electron-builder --mac --arm64 --publish never   # on Apple silicon
+npx --no-install electron-builder --mac --x64 --publish never     # on an Intel Mac (needs an Intel Python)
 ```
 
-Output appears in **`desktop/dist/`**:
+Gives `Carino-DICOM-<v>-arm64.dmg` and `Carino-DICOM-<v>-arm64-mac.zip` (Intel: `Carino-DICOM-<v>.dmg`,
+`Carino-DICOM-<v>-mac.zip`). Check the bundle as the release does:
+`codesign --verify --deep --strict --verbose=2 desktop/dist/mac-arm64/Carino-DICOM.app`.
 
-| You built on… | You get |
-|---|---|
-| Linux   | `.AppImage` **+ `.rpm` + `.deb`** |
-| macOS   | `.dmg` (+ `.zip`) |
-| Windows | `Setup .exe` (NSIS) |
+## Notes
 
-> **No `.rpm`/`.deb`?** electron-builder skips (or errors on) a target whose tools
-> aren't installed. Install them once, then re-run `npm run dist`:
-> ```bash
-> # Fedora — build .rpm and .deb:
-> sudo dnf install rpm-build libxcrypt-compat dpkg fakeroot fuse-libs
-> # Debian/Ubuntu:
-> sudo apt install rpm fakeroot libfuse2
-> ```
-> `rpm-build`+`libxcrypt-compat` → `.rpm`; `dpkg`+`fakeroot` → `.deb`; `fuse-libs`/
-> `libfuse2` lets the resulting `.AppImage` run (or use `--appimage-extract-and-run`).
-> To build just one, e.g.: `npx electron-builder --linux rpm`. The CI workflow
-> installs whatever its runner needs.
-
-**The AppImage adds itself to the app menu.** Each time it starts it writes
-`~/.local/share/applications/carino-dicom.desktop` and
-`~/.local/share/icons/hicolor/512x512/apps/carino-dicom.png` (under
-`$XDG_DATA_HOME` if that is set). GNOME on Wayland shows a dock icon only
-through a `.desktop` file named after the window's app id, and an AppImage
-installs none, so without this it gets a generic icon. The entry follows the
-AppImage if you move it and disappears from the menu once the AppImage is
-deleted. Once the `.deb`/`.rpm` is installed, the next start removes it again, and a
-`carino-dicom.desktop` of your own (one without the `X-Carino-AppImage=true`
-line) is never overwritten. To remove it, delete those two files.
-
-**Always freeze the engine before packaging** (`python -m PyInstaller …`). A
-`beforeBuild` guard now aborts the build with a reminder if `desktop/engine/` is
-missing — otherwise the installer would ship without the DICOM engine and silently
-fail to start.
-
-In a packaged build the engine is the frozen `pacs-engine` binary inside the
-app, and its config + received/outgoing/sent folders live in the per-user data
-directory (e.g. `~/.config/Carino DICOM` on Linux, `%APPDATA%\Carino DICOM` on
-Windows), **not** the install folder.
-
-Electron derives that path from `productName`, which the rename changed, so an
-upgraded machine ends up with two of them: the one above, and the old
-`Carino PACS` one still sitting beside it. The answer the user gave the old
-application is in that second directory, so `loadSavedDataDir()` reads it there
-when the new one has none — the app comes back up on the archive already in use,
-custom folder included, and writes the choice forward so the old directory is
-consulted once. The first-run prompt appears only if that folder has gone (an
-unmounted volume, a deleted directory), and it offers `~/CarinoDICOM` or an
-existing `~/CarinoPACS`. See the rename entry in `CHANGELOG.md` before upgrading.
-
-The spec also freezes **`docs/manual/`** in, which the engine serves at
-`/manual/` so the appliance carries its own documentation — a desktop install is
-the deployment most likely to sit on a segment with no route to the internet,
-and the manual is where the token rule and the two hold causes are explained.
-It is the same directory GitHub Pages publishes, bundled unmodified: the pages
-reach their stylesheet and the fleet scripts by relative path, which resolves
-against the dashboard root, and that is why `pacs/web/` carries its own
-`carino-clock.js` and `favicon.webp`. Do not "fix" a path in `docs/manual/` to
-suit one of the two hosts — `tests/test_manual.py` fails if either breaks.
-
-`docs/manual/tools/` is held back — the screenshot harness, the DICOM forger and
-the traffic seeder are how the figures are *regenerated*, not something an
-operator reads, and a traffic generator inside a medical appliance is a thing
-somebody has to explain in a review. `.dockerignore` holds the same name back
-from the image; if you change one, change the other.
-
-It costs a few megabytes of installer, nearly all of it the figures.
-
-### Why one OS at a time
-PyInstaller and electron-builder are **not cross-compilers** — each emits a
-binary for the OS it runs on. To get all three from one place, use the CI
-workflow below (a Linux, a macOS and a Windows runner build in parallel).
-
----
-
-## 3. Release with GitHub Actions
-
-The repo ships `.github/workflows/desktop-build.yml`, which builds **all three
-OSes** and uploads the installers. But it only runs once the code is on GitHub.
-
-### 3a. One-time: put the project on GitHub
-
-```bash
-cd Carino-DICOM
-git init
-git add -A
-git commit -m "Carino DICOM initial commit"
-git branch -M main
-```
-
-Create an **empty** repository on github.com (no README/licence), then:
-
-```bash
-git remote add origin https://github.com/<your-user>/Carino-DICOM.git
-git push -u origin main
-```
-
-> `.gitignore` already excludes `.venv/`, `node_modules/`, `dist/`, the frozen
-> `engine/`, and local runtime data, so `git add -A` only commits source.
-
-### 3b. Trigger a build — two ways
-
-**A) Manually (no tag)** — good for testing.
-GitHub → **Actions** tab → **Build desktop app** → **Run workflow**.
-
-**B) By tag** — the normal way to cut a release:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-The workflow watches for tags matching `v*`, so pushing one starts a build.
-
-### 3c. Get the installers
-Open **Actions → the run that just started**. When the three jobs finish, the
-**Artifacts** panel at the bottom holds:
-
-- `carino-dicom-ubuntu-latest`  → the `.AppImage`
-- `carino-dicom-macos-latest`   → the `.dmg` / `.zip`
-- `carino-dicom-windows-latest` → the `.exe`
-
-Download and distribute them. (Artifacts live on the run for ~90 days; see
-[Attach to a Release](#3e-optional-attach-installers-to-a-github-release) to
-publish them permanently against the tag.)
-
-### 3d. What a "tag" actually is
-A git **tag** is just a named, permanent pointer to one commit — a release
-marker like `v1.0.0`. The workflow is configured to fire whenever you push a
-tag starting with `v`. So the mental model is:
-
-```
-edit code → commit → push to main        (nothing builds)
-git tag v1.4.0 → git push origin v1.4.0   (⇢ builds all 3 OSes)
-```
-
-Bump the number each release (`v1.0.0`, `v1.0.1`, `v1.1.0`, …). Use the manual
-"Run workflow" button when you just want to test the build without tagging.
-
-### 3e. (Optional) Attach installers to a GitHub Release
-Right now the installers sit on the Actions run. If you'd rather have them
-attached to the tag on the **Releases** page (permanent, public download URLs),
-that's a small addition to the workflow — ask and it'll be wired in.
-
----
-
-## Reset to a clean slate (for testing)
-
-To rule out stale config/data/build artifacts messing with a test, wipe everything
-and rebuild from zero:
-
-```bash
-./reset.sh            # prompts first; ./reset.sh -y to skip
-```
-
-It deletes (source is **not** touched): `~/CarinoDICOM/` **and** the pre-rename
-`~/CarinoPACS/` (config + received/outgoing/sent/logs + state), `.venv/`,
-repo-root `build/` (PyInstaller workpath), `desktop/{node_modules,dist,engine}`,
-`__pycache__/`, and any stray Electron `userData` from either generation of the
-app, under both roots Electron uses (`~/.config/` on Linux, `~/Library/Application
-Support/` on macOS). Both names of each are swept because an upgraded machine has
-both, and leaving one behind would give the next run a "fresh install" that still
-remembered the previous one — including the data folder it was pointed at. Then
-it prints the rebuild commands. In the dashboard, hard-refresh (**Ctrl+Shift+R**) to drop cached JS/CSS.
-
-## Stopping / killing the service
-
-- **Dashboard:** Settings popup → **⏻ Shut down service** (stops the receiver +
-  auto-send and exits the engine process; `POST /api/shutdown`).
-- **Desktop app:** tray menu → **Quit** (also kills the engine).
-- **Headless:** `Ctrl+C`, or `curl -X POST http://127.0.0.1:8042/api/shutdown`.
-
-## Website (GitHub Pages)
-
-The `docs/` folder is a ready-to-publish landing page (Carino navbar, plain-language
-explanation, per-platform download buttons, a section for technical users).
-
-Enable it once: **GitHub → Settings → Pages → Build and deployment → Source:
-“Deploy from a branch” → Branch: `main` / folder: `/docs`**. Your site appears at
-`https://<your-user>.github.io/Carino-DICOM/`.
-
-The download buttons call the GitHub API for your **latest release** and auto-fill
-the correct `.exe` / `.dmg` / `.AppImage` links (and detect the visitor's OS). Until
-you cut a release they simply point at the Releases page — so publish a `v*` tag
-(section 3) and the buttons light up automatically, no edits needed.
-
-> The page loads its own local `carino-navbar.js` + `carino-clock.js` (no CDN). If
-> you set a custom domain later, add a `docs/CNAME` file with the hostname.
-
-## Opening the unsigned macOS app
-
-Without an Apple Developer ID the app is **ad-hoc signed** by
-[`desktop/build/adhoc-sign.js`](desktop/build/adhoc-sign.js). That signature
-makes the bundle valid, so it runs on Apple Silicon, but it does not say who made
-it, and Gatekeeper still blocks the first launch of a downloaded copy:
-
-1. Open the app once and dismiss the warning.
-2. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
-
-Right-click → **Open** no longer gets past the warning on macOS 15 and later. If
-there is no Open Anyway button, or macOS says the app is "damaged", clear the
-download quarantine in Terminal (recursive, on the installed `.app`):
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Carino-DICOM.app
-```
-
-**1.2.0 and earlier were not signed at all**, and their bundle no longer matched
-the signature Electron ships with, so on Apple Silicon macOS can refuse them even
-with the quarantine cleared. Use 1.2.1 or later. Every macOS build in CI now checks the signature
-with `codesign --verify --strict` and starts the app before it is uploaded.
-
-The permanent fix is signing + notarization (below), which removes the warning
-altogether.
-
-## Signing (optional — removes the "unknown developer" warnings)
-
-Builds are **unsigned by default**: they run, but the first launch shows a
-Gatekeeper (macOS) / SmartScreen (Windows) warning. To sign automatically, add
-these under **GitHub → Settings → Secrets and variables → Actions**:
-
-| Secret(s) | For |
-|---|---|
-| `CSC_LINK`, `CSC_KEY_PASSWORD` | code-signing cert (`.p12`, base64) — macOS & Windows |
-| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | macOS notarization |
-
-The next tag/manual build picks them up with **no code change**; leave them
-unset and builds stay unsigned. Alternatives: deploy unsigned to managed
-machines via MDM / Group Policy, or use Azure Trusted Signing on Windows.
+- **Signing:** builds are unsigned unless these secrets are set: `CSC_LINK`, `CSC_KEY_PASSWORD` (a `.p12`,
+  base64; macOS and Windows) and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (notarization,
+  `desktop/build/notarize.js`). On Forgejo they are carino org secrets (used by `mac-arm64`); on GitHub,
+  repository secrets (used by `desktop-build.yml`). Only non-empty ones are passed on: an empty `CSC_LINK`
+  makes electron-builder fail instead of building unsigned. unknown: whether any of them are set today.
+- **Unsigned macOS app:** without a Developer ID, `desktop/build/adhoc-sign.js` ad-hoc signs the bundle so it
+  runs on Apple silicon. Gatekeeper still blocks the first launch of a downloaded copy: open it once, then
+  System Settings → Privacy & Security → **Open Anyway** (right-click → Open no longer works on macOS 15+).
+  If there is no button or macOS says "damaged": `xattr -dr com.apple.quarantine /Applications/Carino-DICOM.app`.
+  1.2.0 and earlier were not signed at all and can be refused on Apple silicon; use 1.2.1 or later. Every
+  macOS release build checks `codesign --verify --strict` and starts the app (and the engine's `--version`)
+  before attaching it.
+- **Mac runner Python:** `mac-arm64` takes `python3.12`, else `python3.13`, else `python3` if below 3.14,
+  and stops otherwise (`brew install python@3.12`). The `hdiutil detach … Resource busy` failure seen on
+  GitHub's Intel leg is covered by three tries of electron-builder; Spotlight is switched off there
+  (`sudo mdutil -a -i off`) but not on the Mac.
+- **Windows Arm64:** no leg, because `pylibjpeg-openjpeg`, `pylibjpeg-rle`, `pylibjpeg-libjpeg` and
+  `pyjpegls` publish no `win_arm64` wheels. The comment in `desktop-build.yml` says
+  `Carino-DICOM-Setup-<v>-arm64.exe` is built on a Windows ARM machine and attached to the GitHub release
+  by hand. unknown: whether that is still done.
+- **Linux Arm64 on GitHub** is marked `experimental`: it may fail a `workflow_dispatch` run, never a tag build.
+- **No `.rpm` or `.deb` locally?** electron-builder skips or fails a target whose tools are missing:
+  `rpm-build` + `libxcrypt-compat` for the `.rpm`, `dpkg` + `fakeroot` for the `.deb`, `fuse-libs`/`libfuse2`
+  to run the AppImage (or `--appimage-extract-and-run`). One target only: `npx electron-builder --linux rpm`.
+- **The AppImage adds itself to the app menu** on each start (`~/.local/share/applications/carino-dicom.desktop`
+  and `~/.local/share/icons/hicolor/512x512/apps/carino-dicom.png`, under `$XDG_DATA_HOME` if set), so GNOME
+  on Wayland shows its icon. It follows the AppImage, disappears once the AppImage is deleted, is removed once
+  the `.deb`/`.rpm` is installed, and never overwrites a `carino-dicom.desktop` without the
+  `X-Carino-AppImage=true` line.
+- **What the engine bundles:** `packaging/pacs-engine.spec` freezes `docs/manual/` in, served at `/manual/`;
+  `docs/manual/tools/` is held back (as in `.dockerignore`: change both together). Don't change a path in
+  `docs/manual/` to suit one host; `tests/test_manual.py` checks both. In a packaged build the config and
+  data folders live in the per-user data directory (`~/.config/Carino DICOM`, `%APPDATA%\Carino DICOM`),
+  and an upgrade reads the old `Carino PACS` directory once (see the rename entry in `CHANGELOG.md`).
+- **`.gitattributes`** keeps `pacs/web/editor/**` byte-exact (`-text`): its `sbom.spdx.json` pins a SHA-256 per
+  file, and a CRLF checkout on Windows would ship altered bytes.
+- **Clean slate:** `./reset.sh` (`-y` skips the prompt) deletes `~/CarinoDICOM/`, `~/CarinoPACS/`, `.venv/`,
+  `build/`, `desktop/{node_modules,dist,engine}`, `__pycache__/` and Electron's userData for both app names,
+  then prints the rebuild commands. Source is not touched.
+- **Stopping the service:** dashboard Settings → **Shut down service** (`POST /api/shutdown`), the tray menu's
+  **Quit**, or `Ctrl+C` / `curl -X POST http://127.0.0.1:8042/api/shutdown` headless.
+- **Website:** `docs/` is the landing page (`docs/CNAME`: dicom.carino.systems). Its download buttons read the
+  latest GitHub release; with no API answer they fall back to `PINNED_TAG` in `docs/app.js` (v1.3.0 now),
+  which is updated by hand. unknown: where the site is served from now (GitHub Pages from `main`/`docs` per
+  the old instructions).
