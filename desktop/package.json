@@ -2,6 +2,10 @@
   "name": "carino-dicom-desktop",
   "productName": "Carino DICOM",
   "version": "1.4.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MiguelCarino/Carino-DICOM.git"
+  },
   "description": "Tray agent + desktop window for the Carino DICOM store server",
   "author": { "name": "Miguel Carino", "email": "hello@carino.systems" },
   "homepage": "https://github.com/MiguelCarino/Carino-DICOM",
