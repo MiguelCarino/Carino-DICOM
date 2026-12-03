@@ -125,6 +125,11 @@ jobs:
   # at all. Testing a version that provably cannot work would just be theatre,
   # so the matrix starts where the docs do.
   #
+  # The ceiling is 3.15 because that is what the Mac's Homebrew python3 is (the
+  # test-macos job below). That job runs on main only, so a break on the newest
+  # Python showed up first as a red main (from 2026-11-27: pylibjpeg-rle has no
+  # 3.15 wheel and could not be built); this cell catches it on the branch.
+  #
   # One python image per cell (python:<v>-trixie) instead of setup-python.
   # Debian trixie's nodejs (20) is installed into it for actions/checkout and
   # for the two suites that drive the dashboard's own code through node
@@ -141,7 +146,7 @@ jobs:
       # One Python version failing must not hide the state of the others.
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - name: Install Node
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs >/dev/null && node --version
@@ -223,8 +228,8 @@ jobs:
   # macOS exists to catch path handling, socket teardown and line-ending
   # problems, and those break the same way on every point release. GitHub ran
   # the floor (3.11) and the ceiling (3.14) there; the Mac has one Python,
-  # Homebrew's current python3, which is the ceiling. The floor is enforced on
-  # Linux above. A venv, because Homebrew's Python refuses pip installs into
+  # Homebrew's current python3 (3.15 since 2026-11), the same ceiling as Linux.
+  # The floor is enforced on Linux above. A venv, because Homebrew's Python refuses pip installs into
   # itself, and the job folder is fresh every run so nothing leaks between them.
   test-macos:
     name: macos / py3 (Homebrew)

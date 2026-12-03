@@ -37,6 +37,11 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Fixed
+- **Installs on Python 3.15 (Homebrew's `python3` on a Mac).** `pylibjpeg-rle` has no
+  3.15 wheel and its source build refuses 3.15, so `pip install -r requirements.txt` (and
+  `./setup.sh`) failed there. It is now skipped on 3.15+, like `pyjpegls` on 3.14: RLE
+  Lossless still decodes and encodes through pydicom's own codec, only slower. CI tests 3.15
+  on Linux too, so a branch catches what only the Mac on `main` used to.
 - **The New order form fits its panel at every window width.** The form is a grid, and a
   grid column sized `1fr` cannot shrink below the widest thing in it. The exam-type list is
   as wide as its longest option (464px in English, 544px in Russian), so the form stuck out

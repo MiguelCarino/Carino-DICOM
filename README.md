@@ -124,7 +124,7 @@ PyInstaller-frozen copy of the engine, built one OS and one architecture per mac
 
 | | Run the server | Build the desktop installers | Run the desktop app |
 |---|---|---|---|
-| **Linux** | Python 3.10–3.14 with venv (`./setup.sh`); or podman (or Docker) and nothing else | Python 3.10–3.13 (pyjpegls has no 3.14 wheels; releases freeze with 3.12), PyInstaller, Node 20+, `rpmbuild` for the `.rpm`. x64 is built on Forgejo (Debian bookworm, glibc 2.36); arm64 natively on GitHub's `ubuntu-24.04-arm` | nothing (Python is inside); the AppImage needs FUSE 2, or `--appimage-extract-and-run` |
+| **Linux** | Python 3.10–3.15 with venv (`./setup.sh`); or podman (or Docker) and nothing else | Python 3.10–3.13 (pyjpegls has no 3.14 wheels; releases freeze with 3.12), PyInstaller, Node 20+, `rpmbuild` for the `.rpm`. x64 is built on Forgejo (Debian bookworm, glibc 2.36); arm64 natively on GitHub's `ubuntu-24.04-arm` | nothing (Python is inside); the AppImage needs FUSE 2, or `--appimage-extract-and-run` |
 | **macOS** | Python 3.10+ (`./setup.sh`) | Apple's command line tools, Python 3.10–3.13, Node 20+. Apple silicon is built on Forgejo's Mac runner; Intel natively on GitHub's `macos-15-intel` (PyInstaller needs an Intel Python) | nothing |
 | **Windows** | Python 3.10+ (`.\setup.ps1`) | built natively on GitHub's `windows-2025`, not cross-built: Python 3.12, Node 20+ | nothing |
 

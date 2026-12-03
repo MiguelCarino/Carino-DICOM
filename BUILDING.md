@@ -57,7 +57,7 @@ GitHub legs never see them.
    artifacts and publishes nothing.
 
 CI: `.forgejo/workflows/ci.yml` runs on every branch pushed to Forgejo (syntax gate in python:3.12-trixie,
-the test suite on Python 3.10–3.14 in python:<v>-trixie, and on `main` only the Mac with Homebrew's
+the test suite on Python 3.10–3.15 in python:<v>-trixie, and on `main` only the Mac with Homebrew's
 python3). `.github/workflows/ci.yml` runs the suite on Windows (Python 3.10 and 3.14, `windows-latest`) for
 `main` pushed to GitHub and for pull requests opened there.
 
@@ -69,7 +69,7 @@ on.
 
 ### Run from source (no build)
 
-Needs Python 3.10+ (3.10–3.14). Nothing is compiled.
+Needs Python 3.10+ (3.10–3.15). Nothing is compiled.
 
 ```bash
 ./setup.sh            # once: creates .venv and installs requirements.txt  (Windows: .\setup.ps1)

@@ -39,7 +39,12 @@ pylibjpeg-openjpeg>=2.4
 # RLE Lossless, decode and encode, in Rust. pydicom also has a pure-Python RLE
 # codec; this one is the same output at a fraction of the time on a 500-slice
 # CT. MIT. 2.1 is the first release with CPython 3.13 wheels.
-pylibjpeg-rle>=2.1
+# It publishes no wheels for CPython 3.15 yet (2.2.0 stops at 3.14), and its
+# source build fails there: the PyO3 it pins refuses any Python newer than
+# 3.14. So on 3.15+ it is skipped, and RLE Lossless still decodes and encodes
+# through pydicom's own RLE codec, only slower. This is what Homebrew's python3
+# is now, so without the marker `./setup.sh` failed on every Mac.
+pylibjpeg-rle>=2.1; python_version < "3.15"
 # JPEG-LS, decode and lossless encode. MIT wrapper around CharLS (BSD-3-Clause).
 # It publishes no wheels for CPython 3.14 yet, and building it from source needs
 # CMake and a C++ compiler, which setup.sh must not demand — so on 3.14+ it is
