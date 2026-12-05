@@ -40,21 +40,36 @@ def _free_port() -> int:
         s.close()
 
 
+def _free_ports(n: int) -> list:
+    """*n* different free ports. One _free_port() after another can hand out the same port
+    twice (each socket is closed before the next asks), which a busy CI runner did: "scp.port
+    and print.port are both 48607". All *n* are held open until every one is picked."""
+    socks = [socket.socket() for _ in range(n)]
+    try:
+        for s in socks:
+            s.bind(("127.0.0.1", 0))
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
+
+
 def _pacs(**sections):
     """A real server with the receiver and the printer enrolled, index off."""
     tmp = tempfile.mkdtemp(prefix="carino-svc-")
+    scp_port, ris_port, print_port, mwl_port = _free_ports(4)
     cfg = Config(os.path.join(tmp, "config.json"))
     cfg.data["logs_dir"] = os.path.join(tmp, "logs")
     cfg.data["index"]["enabled"] = False
-    cfg.data["scp"].update({"enabled": True, "bind": "127.0.0.1", "port": _free_port(),
+    cfg.data["scp"].update({"enabled": True, "bind": "127.0.0.1", "port": scp_port,
                             "storage_dir": os.path.join(tmp, "received")})
     cfg.data["scu"].update({"enabled": False, "watch_dir": os.path.join(tmp, "outgoing"),
                             "sent_dir": os.path.join(tmp, "sent"),
                             "pending_dir": os.path.join(tmp, "pending")})
     cfg.data["ris"].update({"store_dir": os.path.join(tmp, "orders"), "bind": "127.0.0.1",
-                            "port": _free_port()})
-    cfg.data["print"].update({"enabled": True, "bind": "127.0.0.1", "port": _free_port()})
-    cfg.data["mwl"].update({"bind": "127.0.0.1", "port": _free_port()})
+                            "port": ris_port})
+    cfg.data["print"].update({"enabled": True, "bind": "127.0.0.1", "port": print_port})
+    cfg.data["mwl"].update({"bind": "127.0.0.1", "port": mwl_port})
     for name, values in sections.items():
         cfg.data[name].update(values)
     cfg.save()

@@ -363,7 +363,13 @@ def test_one_host_cannot_hold_more_than_its_share_of_slots():
         try:
             for _ in range(2):
                 socks.append(socket.create_connection(("127.0.0.1", scp.port)))
-            time.sleep(0.3)
+            # The cap counts the listener's live associations, and each raw connection becomes one
+            # only once its thread runs: wait for both rather than a fixed 0.3 s, which a loaded CI
+            # runner overran (the third association then got in).
+            deadline = time.monotonic() + 10
+            while len(scp._server.active_associations) < 2 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert len(scp._server.active_associations) == 2
             ae = AE("CT1")
             ae.add_requested_context(Verification)
             ae.acse_timeout = 3

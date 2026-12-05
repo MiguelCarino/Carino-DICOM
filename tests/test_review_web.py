@@ -145,11 +145,11 @@ def test_a_blocked_client_is_refused_before_the_password_is_checked(monkeypatch)
     real = U.Profile.check_password
     monkeypatch.setattr(U.Profile, "check_password",
                         lambda self, pw: (checked.append(pw), real(self, pw))[1])
-    t0 = time.perf_counter()
     r = c.post("/api/login", json={"profile": ids["Ana"], "password": "hunter22"}, headers=WRITE)
     assert r.status_code == 429
+    # The proof that the hash never ran. (A wall-clock bound of 0.05 s used to stand beside it:
+    # a busy CI runner took 0.27 s for the refusal alone.)
     assert checked == []
-    assert time.perf_counter() - t0 < 0.05
 
 
 def test_unknown_and_known_ids_cost_about_the_same():
