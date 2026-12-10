@@ -69,15 +69,20 @@ Edit `/tmp/pacsdemo/demo/config.json` and restart the container. What the
 figures need:
 
 * **destinations** — `Main archive` and `Reading room` at `pacs-peer:11112`
-  (these accept), and `Teaching archive` at `pacs-peer:11199` (nothing listens:
-  it refuses at once, which is what fills the Stuck tab without waiting out a
-  TCP timeout).
+  (these accept), and `Teaching archive` and `Satellite clinic` at
+  `pacs-peer:11199` (nothing listens: it refuses at once, which is what fills
+  the Stuck tab without waiting out a TCP timeout). Two refusing nodes, not one,
+  because de-identification is a property of the *node*: once a rule asks to
+  de-identify for `Teaching archive`, every file routed there is held while the
+  profile is off — including the CR study. An earlier version of this file sent
+  the CR study to the teaching archive too, and the *Retrying automatically*
+  half of the Stuck figure came out empty.
 * **routing** — `"enabled": true` first: the engine ships off, and with it off
   every study fans out to every enabled destination exactly as it did before
   rules existed, no rule fires and nothing is ever held. Then a rule per shape
   the manual describes: MR to the reading room (`stop`), CT to the teaching
   archive with **de-identify** ticked, ultrasound to the reading room, CR to the
-  teaching archive.
+  satellite clinic.
 
   A rule's destination list is keyed **`destinations`** — that spelling, plural
   (`pacs/routing.py`, and the worked rule in `config.example.json`). Nothing
@@ -86,7 +91,7 @@ figures need:
   the rule then matches with an empty destination list. The engine reads that as
   a *filter* and drops through to the next rule, and finally to the
   all-destinations fallback. The demo comes up looking nearly right — studies
-  arrive, the Routing tab lists the rules, every rule reads as configured — and
+  arrive, the Rules tab lists the rules, every rule reads as configured — and
   the Stuck tab is empty because nothing was ever routed anywhere in particular,
   not because the hold below is working. Check the key before you check anything
   else; it cost a debugging session. A misspelled key inside `match` does not do
@@ -98,7 +103,7 @@ figures need:
   one: the engine records two causes for a hold — this one (`profile-off`) and a
   profile that is on with no de-identifier buildable from the de-identification
   settings (`no-deidentifier`) — and the row template carries the same two jump
-  buttons either way, to the Settings tab and the Routing tab, the two places the
+  buttons either way, to the Advanced tab and the Rules tab, the two places the
   hold is released. This cause is one config key; the other takes a broken
   de-identifier to arrange. The manual now tells the reader to use those buttons,
   so without this combination the `stuck` figure does not show the repair its own
@@ -106,7 +111,7 @@ figures need:
 * **`scu.on_success: "move"`**, so the archive pass runs and sweeps the PDF and
   the JPEG into the Pending tab. With `keep` it never runs and Pending stays
   empty.
-* **`modalities`** — three rooms, so the Modalities figure is a real list and
+* **`modalities`** — three rooms, so the Equipment figure is a real list and
   orders pick their station from it:
   `{"name": "ER CT", "aet": "ER_CT_01", "modality": "CT", "enabled": true}`,
   `{"name": "Ultrasound 2", "aet": "US_ROOM_2", "modality": "US", "enabled": true}`,
@@ -119,7 +124,7 @@ figures need:
     .venv/bin/python docs/manual/tools/forge-studies.py /tmp/pacsdemo/forged
     .venv/bin/python docs/manual/tools/seed-traffic.py /tmp/pacsdemo/forged 11512 12575 11513
 
-    # one worklist probe round, so the Worklist probes tab has a record in it
+    # one worklist probe round, so Log → Troubleshooting has a probe record in it
     # (the X-Carino header is the CSRF guard every POST needs)
     curl -s -X POST -H "Authorization: Bearer manual-screenshots-token" \
       -H "X-Carino: 1" -H "Content-Type: application/json" \
@@ -165,12 +170,12 @@ published in every language at once.
 
 The two studies above are each half of the figure: the **CT** matches the rule
 that asks to de-identify while `deid.profile` is `off`, so its destinations are
-held; the **CR** is routed to the teaching archive on a port nothing listens on,
+held; the **CR** is routed to the satellite clinic on a port nothing listens on,
 so it fails and retries with backoff. Check both arrived before capturing —
 `curl -s -H "Authorization: Bearer $TOKEN" .../api/stuck` should carry a
 non-empty `held` **and** a non-empty `destinations`.
 
-Send the studies **after** the last restart. The Overview's *received* and
+Send the studies **after** the last restart. Home's *received* and
 *sent* tiles count from when the service last started, so a restart after this
 step photographs two zeroes and a machine that looks idle. A config save does
 the same to *received* on its own — the receiver is rebuilt by a save and its
@@ -187,17 +192,29 @@ last-minute edit in the dashboard before this step, not after.
         http://127.0.0.1:18042/ manual-screenshots-token panels
     done
 
-The sidebar is six rows, and most figures are a tab inside one of them, so each
-capture clicks the nav row and then the tab — `stuck` is Studies then Stuck,
-`routing` is Configuration then Routing. Capture signs in with the API token,
+The sidebar is five rows — Home, Studies, Orders, Settings, Log — and most
+figures are a tab inside one of them, so each capture clicks the nav row and
+then the tab — `stuck` is Studies then Stuck, `routing` is Settings then Rules,
+`settings` is Settings then Advanced, and `probes` is Log then Troubleshooting,
+scrolled down to its Worklist probes part. Capture signs in with the API token,
 which is an administrator and therefore sees every tab; a run signed in as one
 of the seeded profiles would find some of the strip missing, because a tab a
 profile's capabilities do not pay for is not drawn at all, and those figures
 come out as `! name: tab hidden for this profile` lines — or `! name: nav row
 hidden for this profile`, when the whole row is gone — rather than files. Read
-the run's output either way: `panels` mode prints the dashboard names (now
-including `modalities` and `probes`) and then `editor` and `editor-tags`, and every `!` line in place of one of them is a
-figure that will be missing from every manual.
+the run's output either way: `panels` mode prints the twelve dashboard names
+(`services` first, which is Home; there is no `overview` any more, it was folded
+into Home) and then `editor` and `editor-tags`, and every `!` line in place of
+one of them is a figure that will be missing from every manual.
+
+**Running it in a container.** The capture can run from any image with node 22
+and a Chromium, with `--network host` so it reaches the published port exactly
+as a browser on the host would. A browser running as root in a container will
+not start without `--no-sandbox`; `capture.mjs` takes no extra flags, so point
+`CHROMIUM` at a two-line wrapper script that adds `--no-sandbox` and execs the
+real binary. The Playwright images carry the fonts the five languages need
+(IPAGothic for Japanese); a bare image without them draws the Japanese figures
+as boxes.
 
 **`gate` and `first-run`** come from an instance that has never been set up. The
 container entrypoint stamps setup as done on first boot only when `PACS_SERVICES`
@@ -218,7 +235,7 @@ new box does — every service off and the chooser waiting:
 
 **`people` and `gate-people`** come from an instance that *has* profiles, which
 is a one-way door — do them last, on the demo instance, in `people` mode. That
-mode opens Configuration and selects its People tab, which is where People lives
+mode opens Settings and selects its People tab, which is where People lives
 now; the tab is there before the profiles are, but it holds the *Turn on
 profiles* invitation rather than the table the figure is of. Seed the four
 presets first — but not with the dashboard's own *Turn on profiles* button.

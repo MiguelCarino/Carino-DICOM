@@ -138,7 +138,8 @@
       exact steps to open it anyway.</p>
     <p>On first run it asks, once, whether it may check GitHub for a newer version. Answering no — or
       closing the question — leaves it off, which is the default. If it is on, a newer release shows up
-      as a line in the tray menu and beside the version on the <em>Overview</em> panel; clicking either
+      as a line in the tray menu and beside the version on <em>Home</em> (under <em>This machine, destinations
+      and recent activity</em>); clicking either
       opens the release page in your browser. Nothing is downloaded and nothing installs itself. The tray
       menu's <em>Check for updates</em> tick turns it on or off whenever you like, and only this desktop
       build has it at all — the container and systemd deployments do not.</p>
@@ -199,14 +200,14 @@ journalctl -u carino-pacs -f</code></pre>
       <li><strong>Choose the services.</strong> Everything ships off. The dashboard's setup chooser asks
         what <em>this</em> machine should run; enable only that.</li>
       <li><strong>Add your destinations</strong> (name, host, port, AE title) on the <em>Destinations</em>
-        tab of <em>Configuration</em>, which is the tab that row opens on.</li>
-      <li><strong>Prove connectivity before moving a single image:</strong> press <em>Echo</em> on the
+        tab of <em>Settings</em>, which is the tab that row opens on.</li>
+      <li><strong>Prove connectivity before moving a single image:</strong> press <em>Test</em> on the
         destination's row. On a machine with no dashboard, <code>./run.sh echo --name "Hospital
         PACS"</code> does the same. If the echo fails, the problem is not Carino — it is the network, the
         firewall or the AE title.</li>
       <li><strong>Point one device at it</strong> using the <em>Point the modality at</em> line on the
         receiver's card, and send a test study (see <a href="#howto-store">How do I…</a>).</li>
-      <li><strong>Watch the activity log</strong>, on the <em>Logs</em> tab of <em>Activity</em>. If
+      <li><strong>Watch the activity log</strong>, on the <em>Log</em> row of the sidebar. If
         something fails it shows up there, and on the service's card as <em>Last problem</em>; this
         software would rather shout than fail quietly.</li>
     </ol>
@@ -238,17 +239,17 @@ journalctl -u carino-pacs -f</code></pre>
 
     <h3 id="howto-store">…point a modality at it to store images</h3>
     <ol>
-      <li>Open <em>Services</em>. If the <em>Receiver</em> card says it is stopped, press <em>Start</em>.</li>
+      <li>Open <em>Home</em>. If the <em>Receiver</em> card says it is stopped, press <em>Start</em>.</li>
       <li>Read the card's line <em>Point the modality at</em>: an AE title, an IP address and a port
         (by default <code>CARINODICOM</code> and <code>11112</code>). The copy button beside it copies
         all three. If the machine has more than one address, use the one on the modality's network.</li>
       <li>On the modality, add a storage destination — vendors call it a DICOM node, an archive, a
         "Send to" or a "Store" target — with those three values. The modality's own AE title is the
         <em>calling</em> AE; you do not have to enter it here.</li>
-      <li>If <em>Configuration</em> → <em>Settings</em> → <em>This PACS</em> lists AE titles under
+      <li>If <em>Settings</em> → <em>Advanced</em> → <em>This PACS</em> lists AE titles under
         <em>Accept only these AEs</em>, add the modality's AE title there, or the receiver refuses it.</li>
       <li>Run the modality's own connection test (often <em>Verify</em> or <em>Echo</em>), then send
-        one study. It appears in <em>Studies</em> → <em>History</em>.</li>
+        one study. It appears in <em>Studies</em> → <em>Received</em>.</li>
     </ol>
     <p>The card's <em>Test</em> button checks the receiver from this machine itself. If <em>Test</em>
       passes and the modality still fails, the problem is between the two: address, port, firewall or
@@ -258,12 +259,12 @@ journalctl -u carino-pacs -f</code></pre>
     <p>For equipment whose only output is film. Carino pretends to be the film printer and captures each
       sheet for you to identify; nothing is printed on paper.</p>
     <ol>
-      <li>Open <em>Services</em> and press <em>Start</em> on the <em>Print receiver</em> card.</li>
+      <li>Open <em>Home</em> and press <em>Start</em> on the <em>Print receiver</em> card.</li>
       <li>Read its line <em>Point the modality at</em> (by default <code>CARINOPRINT</code>, this
         machine's IP and port <code>11113</code>).</li>
       <li>On the modality, add a DICOM printer — sometimes called a laser imager or film printer — with
         those three values. Grayscale is always offered; if the modality only prints in colour, tick
-        <em>Also accept color print jobs</em> under <em>Configuration</em> → <em>Settings</em> →
+        <em>Also accept color print jobs</em> under <em>Settings</em> → <em>Advanced</em> →
         <em>Printing</em>.</li>
       <li>Press <em>Send a test print</em> on the card. A sheet marked
         <strong>TEST PRINT — safe to discard</strong> appears in <em>Studies</em> → <em>Pending</em>
@@ -285,9 +286,9 @@ journalctl -u carino-pacs -f</code></pre>
       <li>Make sure there are orders. Either the RIS sends HL7 orders to the <em>Emergency RIS</em>
         service (port <code>2575</code>), or someone types them in <em>Orders</em> → <em>New
         order</em>.</li>
-      <li>Under <em>Configuration</em> → <em>Modalities</em>, register the room with its exact station AE
+      <li>Under <em>Settings</em> → <em>Equipment</em>, register the room with its exact station AE
         title. An order's target is then picked from that list instead of typed.</li>
-      <li>Open <em>Services</em>, press <em>Start</em> on the <em>Worklist</em> card and read its line
+      <li>Open <em>Home</em>, press <em>Start</em> on the <em>Worklist</em> card and read its line
         <em>Point the modality at</em> (by default <code>CARINOMWL</code> and port <code>11114</code>).</li>
       <li>On the modality, set the worklist provider (MWL, "HIS/RIS" or "worklist server") to those
         values and query it.</li>
@@ -298,7 +299,7 @@ journalctl -u carino-pacs -f</code></pre>
 
     <h3 id="howto-approve">…approve a pending film</h3>
     <p>Captured films, and PDFs or images found beside a study, wait in <em>Studies</em> →
-      <em>Pending</em>. The 📎 count next to <em>Studies</em> says how many.</p>
+      <em>Pending</em>. The first count next to <em>Studies</em> says how many.</p>
     <ol>
       <li>Open <em>Preview</em> and look at the sheet.</li>
       <li>If the patient has an open order, press <em>Match to order…</em> and pick it. Name, patient ID,
@@ -321,7 +322,7 @@ journalctl -u carino-pacs -f</code></pre>
       <li><strong>Retrying automatically</strong> — a destination refused or did not answer. Read the
         error on the row: it says whether the remote rejected us (and why, for example "add CARINOSCU to
         the remote's allowed AE titles"), dropped the connection, or never answered. Fix that, press
-        <em>Echo</em> on the destination's row under <em>Configuration</em> → <em>Destinations</em>,
+        <em>Test</em> on the destination's row under <em>Settings</em> → <em>Destinations</em>,
         then <em>Retry now</em>.</li>
       <li><strong>Held — nothing is being sent</strong> — a de-identification hold. No timer releases
         it; use the two buttons on the row, and see <a href="#deid">De-identify on forward</a>.</li>
@@ -334,14 +335,15 @@ journalctl -u carino-pacs -f</code></pre>
     <ol>
       <li>Look at the service's card. Every listener shows <em>Last problem</em> when something went
         wrong; click it to open the log already filtered to that service.</li>
-      <li>On <em>Activity</em> → <em>Logs</em>, use the service chips (store, send, print, worklist,
-        Q/R, RIS…), <em>Errors and warnings only</em>, and the text filter — an AE title, an IP address
-        or an accession number narrows it fast.</li>
+      <li>On <em>Log</em>, pick the service from the <em>All services</em> drop-down (Receiver,
+        Auto-send, Printing, Worklist, Query/Retrieve, Emergency RIS…), tick <em>Errors and warnings
+        only</em>, and use the text filter — an AE title, an IP address or an accession number narrows
+        it fast.</li>
       <li>To hand the problem to someone else, copy the visible lines, or download a whole day's
         log.</li>
       <li>Press <em>Test</em> on the card. If the test passes from this machine but the modality still
         fails, look at the network between them.</li>
-      <li>If a setting changed and nobody knows who changed it, <em>Activity</em> → <em>Audit</em> names
+      <li>If a setting changed and nobody knows who changed it, <em>Log</em> → <em>Audit</em> names
         the person and the sections they changed.</li>
     </ol>
 
@@ -349,8 +351,7 @@ journalctl -u carino-pacs -f</code></pre>
     <h2 id="trouble">4. When something goes wrong</h2>
 
     <p>Symptom first, then where to look, then the fix. Almost every row starts in the same two places:
-      the service's card on <em>Services</em> (its <em>Last problem</em>) and <em>Activity</em> →
-      <em>Logs</em>.</p>
+      the service's card on <em>Home</em> (its <em>Last problem</em>) and the <em>Log</em>.</p>
 
     <h3 id="trouble-general">Sending, receiving and the worklist</h3>
     <div class="tablewrap">
@@ -363,8 +364,8 @@ journalctl -u carino-pacs -f</code></pre>
             log: the connection never arrived — check the IP and port on the modality, the firewall, and
             that the card is running. <em>Test</em> on the card separates "this machine" from "the
             network".</td></tr>
-          <tr><td>The modality sent, but the study is not in History</td><td>Log, <em>store</em> chip;
-            Overview <em>Free space</em></td><td><code>Refused C-STORE — low disk space</code>: free disk
+          <tr><td>The modality sent, but the study is not in Received</td><td>Log, filtered to
+            <em>Receiver</em>; <em>Free space</em> on Home</td><td><code>Refused C-STORE — low disk space</code>: free disk
             space or lower <code>scp.min_free_gb</code>. The modality can resend once there is room.</td></tr>
           <tr><td>A card is amber: "Enabled but not running"</td><td>Log at the time it started</td><td>Its
             port is taken by another program, or by another service here. Change the port or stop the other
@@ -376,16 +377,16 @@ journalctl -u carino-pacs -f</code></pre>
             host off or a firewall; <code>aborted</code> → often a TLS mismatch.</td></tr>
           <tr><td>Nothing is sent to one destination, and nothing retries</td><td><em>Stuck</em>, "Held"
             section</td><td>A de-identification hold — see <a href="#deid">De-identify on forward</a>.</td></tr>
-          <tr><td>The modality does not see its worklist</td><td>Worklist card; log, <em>worklist</em>
-            chip</td><td><code>MWL: refused</code>: add its AE to the worklist's allow-list. No query in the
+          <tr><td>The modality does not see its worklist</td><td>Worklist card; log, filtered to
+            <em>Worklist</em></td><td><code>MWL: refused</code>: add its AE to the worklist's allow-list. No query in the
             log: wrong IP/port/AE on the modality. Query arrives but the list is empty: the order's target
-            AE does not match the station exactly — fix it under <em>Modalities</em>.</td></tr>
-          <tr><td>The hospital's own RIS does not give the modality its list</td><td><em>Configuration</em>
-            → <em>Modalities</em> → <em>Test worklist</em></td><td>See
-            <a href="#probe">Worklist probe</a>; the answers land on <em>Activity</em> → <em>Worklist
-            probes</em>.</td></tr>
-          <tr><td>HL7 orders from the RIS do not appear</td><td>Emergency RIS card; log, <em>RIS</em>
-            chip</td><td>Check the RIS is sending to this IP on port <code>2575</code>, and that its address
+            AE does not match the station exactly — fix it under <em>Equipment</em>.</td></tr>
+          <tr><td>The hospital's own RIS does not give the modality its list</td><td><em>Settings</em>
+            → <em>Equipment</em> → <em>Test worklist</em></td><td>See
+            <a href="#probe">Worklist probe</a>; the answers land on <em>Log</em> →
+            <em>Troubleshooting</em>, under <em>Worklist probes</em>.</td></tr>
+          <tr><td>HL7 orders from the RIS do not appear</td><td>Emergency RIS card; log, filtered to
+            <em>Emergency RIS</em></td><td>Check the RIS is sending to this IP on port <code>2575</code>, and that its address
             is in <code>ris.allowed_hosts</code> if that list is set.</td></tr>
           <tr><td>Everyone was signed out</td><td>—</td><td>Normal after a restart: sessions live in memory
             by design. Sign in again.</td></tr>
@@ -395,7 +396,7 @@ journalctl -u carino-pacs -f</code></pre>
           <tr><td>The container dies with <code>EACCES</code></td><td><code>docker compose logs pacs</code></td><td><code>./data</code>
             is not writable by the container's user: set <code>PACS_UID</code>/<code>PACS_GID</code> in
             <code>.env</code> and rebuild (see Docker above).</td></tr>
-          <tr><td>Failover e-mail is on, but nobody got one</td><td><em>Configuration</em> → <em>People</em></td><td>Mail
+          <tr><td>Failover e-mail is on, but nobody got one</td><td><em>Settings</em> → <em>People</em></td><td>Mail
             goes to profiles with an e-mail address, not to a list. See
             <a href="#notify">Notifications</a>.</td></tr>
         </tbody>
@@ -403,7 +404,7 @@ journalctl -u carino-pacs -f</code></pre>
     </div>
 
     <h3 id="trouble-print">Printing</h3>
-    <p>Every refusal and failure of the print receiver is a line in the log (the <em>print</em> chip),
+    <p>Every refusal and failure of the print receiver is a line in the log (filtered to <em>Printing</em>),
       counts in the card's <em>Errors</em>, and shows as its <em>Last problem</em>. A successful job shows
       as <em>Last print</em>.</p>
     <div class="tablewrap">
@@ -448,8 +449,8 @@ journalctl -u carino-pacs -f</code></pre>
 
     <figure class="shot">
       <img src="img/en/logs.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="The Logs tab of Activity: above the stream, a chip per service, an errors-and-warnings-only box and a text filter; below, the day's timestamped lines, newest at the bottom, each tagged with the service that wrote it; under the stream, a line count, Copy visible, a day picker, Download day's log and Clear view." />
-      <figcaption>Where every row above starts. The log opens on its newest lines, at the bottom; errors are drawn in red and warnings in amber, and each line that matters says what it wants done about it. When the stream is busy, narrow it with the service chips (<em>Receiver</em>, <em>Auto-send</em>, <em>Printing</em>, …), <em>Errors and warnings only</em> and the text filter. <em>Copy visible</em> copies what the filters leave, <em>Download day's log</em> saves the whole file for the day picked beside it, and <em>Clear view</em> empties the screen, not the file.</figcaption>
+        alt="The Log tab of the Log row: above the stream, an All services drop-down, an errors-and-warnings-only box and a text filter; below, the day's timestamped lines, newest at the bottom, each tagged with the service that wrote it — sends to the reading room, a red line for the held teaching-archive copy, and amber retries to the satellite clinic; under the stream, a line count, Copy visible, a day picker, Download day's log and Clear view." />
+      <figcaption>Where every row above starts. The log opens on its newest lines, at the bottom; errors are drawn in red and warnings in amber, and each line that matters says what it wants done about it. When the stream is busy, narrow it with the service drop-down (<em>All services</em>, or one of <em>Receiver</em>, <em>Auto-send</em>, <em>Printing</em>, …), <em>Errors and warnings only</em> and the text filter. <em>Copy visible</em> copies what the filters leave, <em>Download day's log</em> saves the whole file for the day picked beside it, and <em>Clear view</em> empties the screen, not the file.</figcaption>
     </figure>
 
     <!-- ─────────────────────────────────────────────────────────── -->
@@ -471,20 +472,20 @@ journalctl -u carino-pacs -f</code></pre>
 
     <figure class="shot">
       <img src="img/en/people.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="The People tab of Configuration, under a line reading “4 profiles.” The Administrator's card is short — its “Administrator (everything, including future permissions)” box is ticked, so it carries no permission grid at all, only its password field, Save and Delete. The IT card below it shows its Can do grid of tick boxes, and the screenshot cuts off partway through that grid, before its Can see row. An Add someone button is pinned at the bottom right." />
+        alt="The People tab of Settings, under a line reading “4 profiles.” The Administrator's card is short — its “Administrator (everything, including future permissions)” box is ticked, so it carries no permission grid at all, only its password field, Save and Delete. The IT card below it shows its Can do grid of tick boxes, and the screenshot cuts off partway through that grid, before its Can see row. An Add someone button is pinned at the bottom right." />
       <figcaption>Profiles, once they are on. Permissions are per person and enforced at every endpoint, not hidden in the browser — and <em>Can see</em> is separate from <em>Can do</em>: a profile can be allowed to re-route a study by its accession number without ever reading a patient's name. Anything unticked is shown as <code>***</code> wherever it would have appeared.</figcaption>
     </figure>
 
     <p>Permissions also decide what the dashboard draws. A profile sees only the sidebar rows, and only
       the tabs inside them, that its capabilities pay for: a Radiologist who holds
-      <code>routing.read</code> but not <code>config.read</code> gets <em>Configuration</em> with
-      <em>Destinations</em> and <em>Routing</em> and no <em>Settings</em> tab, and Reception, holding
-      none of the three, has no <em>Configuration</em> row at all. The service chips in the top
+      <code>routing.read</code> but not <code>config.read</code> gets <em>Settings</em> with
+      <em>Destinations</em> and <em>Rules</em> and neither <em>Equipment</em> nor <em>Advanced</em>, and
+      Reception, holding none of the three, has no <em>Settings</em> row at all. The service chips in the top
       header are the deliberate exception — see <em>Web dashboard</em> below.</p>
 
     <figure class="shot">
       <img src="img/en/gate-people.webp" width="1200" height="1080" loading="lazy" decoding="async"
-        alt="The same gate on an appliance that uses profiles: four buttons — Administrator, IT, Radiologist, Reception — each with a padlock, and a link reading “Sign in with the access token instead”." />
+        alt="The same gate on an appliance that uses profiles, headed “Who is using this station?”: four buttons — Administrator, IT, Radiologist, Reception — each with its role underneath, a Sign in button, and a link reading “Sign in with the access token instead”." />
       <figcaption>The gate an appliance with profiles shows. The picker is only drawn while <code>users.list_profiles</code> is on — publishing the staff list to anyone who can reach the port is a real disclosure, and it is your call. The token still works, folded away underneath, because it is the way back in when somebody locks themselves out.</figcaption>
     </figure>
 
@@ -587,15 +588,15 @@ openssl rand -base64 32</code></pre>
         day to GitHub's list of releases, carrying a User-Agent that names the app and nothing else — no
         identifier, no counter, no configuration, no patient data — so what GitHub learns is this
         machine's IP address and roughly when the app was started, and that is the whole of it. Nothing
-        is downloaded and nothing installs itself. The dashboard offers the same check from the server itself, for deployments without the desktop app: it is off until an administrator turns it on, from the button beside the version on Overview or from Settings → Integrations; it sends exactly that request, from the server rather than from your browser; and Overview then shows whether this version is current, with an Update button that opens this website. A change that sent more than that, or that sent
+        is downloaded and nothing installs itself. The dashboard offers the same check from the server itself, for deployments without the desktop app: it is off until an administrator turns it on, from the button beside the version on Home (under This machine, destinations and recent activity) or from Settings → Advanced → Integrations; it sends exactly that request, from the server rather than from your browser; and Home then shows whether this version is current, with an Update button that opens this website. A change that sent more than that, or that sent
         anything nobody had agreed to, would be treated as a vulnerability.</p>
     </div>
 
     <!-- ─────────────────────────────────────────────────────────── -->
     <figure class="shot">
       <img src="img/en/audit.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="The Audit tab of Activity: a line giving the file count, the size on disk and the chain head digest; a filter row — everyone, every action, a Failed or refused only box — with Check integrity and Export buttons at its right; and timestamped rows, newest first, each Done and each with its details folded: the engine signing in with the access token, a row per sign-in, and below them the access token’s Tested a worklist for US_ROOM_2." />
-      <figcaption>The audit trail, with the chain head printed above it — that digest is the value worth copying somewhere this machine cannot reach. The tab has its own filter row — whose actions (everyone, or one person), which action, and <em>Failed or refused only</em> — with <em>Check integrity</em> and <em>Export</em> at its right; <em>Clear view</em> belongs to <em>Logs</em>, not here. Refusals are recorded as faithfully as successes: a request that was turned down is a row here like any other.</figcaption>
+        alt="The Audit tab of the Log row: a line giving the file count, the size on disk and the chain head digest; a filter row — everyone, every action, a Failed or refused only box — with Check integrity and Export buttons at its right; and timestamped rows, newest first, each Done and each with its details folded: the access token signing in, and below it the access token’s Tested a worklist for US_ROOM_2." />
+      <figcaption>The audit trail, with the chain head printed above it — that digest is the value worth copying somewhere this machine cannot reach. The tab has its own filter row — whose actions (everyone, or one person), which action, and <em>Failed or refused only</em> — with <em>Check integrity</em> and <em>Export</em> at its right; <em>Clear view</em> belongs to the <em>Log</em> tab, not here. Refusals are recorded as faithfully as successes: a request that was turned down is a row here like any other.</figcaption>
     </figure>
 
     <h2 id="services">6. The services, one by one</h2>
@@ -605,22 +606,17 @@ openssl rand -base64 32</code></pre>
       port. The index below is the one exception — it starts on its own, because it is a local sqlite
       cache that binds nothing.</p>
 
-    <p>Each service has one switch. <em>Start</em> on its card starts it and keeps it on after a
-      restart; <em>Stop</em> asks first, then stops it and keeps it off. In <em>Configuration</em> →
-      <em>Settings</em> the same switch is the box <em>Run this service (also at startup)</em>, so the
-      card and the setting can never disagree. Saving settings restarts only the services whose own
-      settings changed, and the dashboard says which.</p>
+    <p>Each service has one switch, and it is on its card on <em>Home</em>. <em>Start</em> starts it and
+      keeps it on after a restart; <em>Stop</em> asks first, then stops it and keeps it off. There is no
+      second switch in <em>Settings</em> → <em>Advanced</em>, which holds how a service works, not whether
+      it runs, so the card and the settings can never disagree. A service this machine does not use is
+      folded to one line with a quiet <em>Start</em>, after the ones it does. Saving settings restarts
+      only the services whose own settings changed, and the dashboard says which.</p>
 
     <figure class="shot">
       <img src="img/en/services.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="The Services panel: a card per service — receiver, auto-send, print receiver, emergency RIS, worklist, Query/Retrieve — each with a status dot, a Stop button, a “Point the modality at” line giving AE title, IP address and port with a copy button, a Test button and its counters; the print receiver's card also shows its Last print line and a Send a test print button." />
-      <figcaption>Each service starts and stops on its own, and each card carries what a technologist needs: the address to type into the modality, a <em>Test</em> that checks the service from this machine, and the two numbers worth watching — what it has handled and what it has failed. When something fails, <em>Last problem</em> says what and links to the log. The dashboard is not the engine — stopping one here stops that listener, not the appliance.</figcaption>
-    </figure>
-
-    <figure class="shot">
-      <img src="img/en/overview.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="The Overview panel: counting tiles for services on, received, sent, stuck, pending, open orders and free space, over cards naming this machine's address, its receiver, its config and storage paths, the reachability of each destination, and the last study received." />
-      <figcaption>Overview answers "is this machine working" in one screen. Every tile that counts something with a home is a button onto the panel that owns it — <em>Stuck</em> and <em>Pending</em> open their own tab of <em>Studies</em> — so a number you did not expect is one click from its detail. <em>Free space</em> is the exception: it leads nowhere, so it stays a plain readout rather than a button that would do nothing.</figcaption>
+        alt="Home: a row of counting tiles — 6 of 6 services running, received, sent, stuck, pending, open orders and free space — over a card per service: receiver, auto-send and print receiver, with emergency RIS, worklist and Query/Retrieve starting below them. Each card has a status dot, a Stop button, a one-line description, a “Point the modality at” line giving AE title, IP address and port with a Copy button, its counters, and Test and Settings buttons; the print receiver's card also shows its Last print line and a Send a test print button." />
+      <figcaption><em>Home</em> answers "is this machine working" in one screen. The tiles on top count what matters, and every tile that counts something with a home is a button onto the panel that owns it — <em>Received</em>, <em>Sent</em>, <em>Stuck</em> and <em>Pending</em> open their own tab of <em>Studies</em> — so a number you did not expect is one click from its detail. <em>Free space</em> is the exception: it leads nowhere, so it stays a plain readout rather than a button that would do nothing. Below them, each service starts and stops on its own, and each card carries what a technologist needs: the address to type into the modality, a <em>Test</em> that checks the service from this machine, and the two numbers worth watching — what it has handled and what it has failed. When something fails, <em>Last problem</em> says what and links to the log. Under the cards, a folded section, <em>This machine, destinations and recent activity</em>, holds this machine's address, its config and storage paths, the reachability of each destination and the last study, transfer and order; it stays closed so an unattended screen shows no patient's name. The dashboard is not the engine — stopping a service here stops that listener, not the appliance.</figcaption>
     </figure>
 
     <div class="svc-doc">
@@ -639,8 +635,8 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="img/en/history.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The History tab of Studies, on its Received strip: a filter box and modality chips above a row per study with patient, ID, date, accession number, description, modality and image count, its series listed underneath, and on each row a Send button and a ⋯ button that opens the rest of the row's actions." />
-        <figcaption>What arrived, newest first, with the series each study is made of; the filter box and the modality chips narrow the list. <em>Send</em> is the one action on the row — the <em>⋯</em> menu holds the rest: <em>Add PDF/image</em>, <em>Edit tags</em> (once an editor address is set), <em>Copy path</em>, <em>Open folder</em> (offered only when the dashboard runs on the machine itself) and <em>Delete</em>. The path is real: the filing is a folder tree, not a database somebody has to export from. The strip above the list has three positions, in the order a study lives: <em>Received</em>; <em>Outgoing</em>, the outgoing folder, with each destination's send state for every study; and <em>Sent / Archived</em>, which fills only when Auto-send is set to move a study after sending it. Under the default, keep, a forwarded study stays in <em>Outgoing</em>.</figcaption>
+          alt="The Received tab of Studies: a filter box and modality chips above a row per study with patient, ID, date, accession number, description, modality and image count, its series listed underneath, and on each row a Send button and a ⋯ button that opens the rest of the row's actions." />
+        <figcaption>What arrived, newest first, with the series each study is made of; the filter box and the modality chips narrow the list. <em>Send</em> is the one action on the row — the <em>⋯</em> menu holds the rest: <em>Add PDF/image</em>, <em>Edit tags</em> (once an editor address is set), <em>Copy path</em>, <em>Open folder</em> (offered only when the dashboard runs on the machine itself) and <em>Delete</em>. The path is real: the filing is a folder tree, not a database somebody has to export from. The first three tabs of <em>Studies</em> are the places a study lives, in that order: <em>Received</em>; <em>Outgoing</em>, the outgoing folder, with each destination's send state for every study; and <em>Sent / Archived</em>, which fills only when Auto-send is set to move a study after sending it. Under the default, keep, a forwarded study stays in <em>Outgoing</em>.</figcaption>
       </figure>
     </div>
 
@@ -675,19 +671,19 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="img/en/destinations.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Destinations tab of Configuration: three rows — Main archive, Reading room and Teaching archive — each with host, port, AE title, tick boxes for TLS, no RIS and failover, and an Echo button." />
-        <figcaption>Destinations are named here and referred to by name everywhere else, so renaming a node does not orphan the rules that point at it. <em>Echo</em> proves the association before any image depends on it.</figcaption>
+          alt="The Destinations tab of Settings: four rows — Main archive, Reading room, Teaching archive and Satellite clinic — each with host, port, AE title, tick boxes for TLS, no RIS and failover, and Test and What it accepts buttons." />
+        <figcaption>Destinations are named here and referred to by name everywhere else, so renaming a node does not orphan the rules that point at it. <em>Test</em> proves the association (a C-ECHO) before any image depends on it.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="img/en/routing.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Routing tab of Configuration: a Route by rule tick box, then numbered rules with match fields for modality, calling AE, station, patient ID and study description, and a Send to row of destination tick boxes plus De-identify and Stop at this rule." />
+          alt="The Rules tab of Settings: a Route by rule tick box, then numbered rules with match fields for modality, calling AE, station, patient ID and study description, and a Send to row of destination tick boxes plus De-identify and Stop at this rule." />
         <figcaption>Rules are read top to bottom, and the blank fields say <em>any</em> — a rule is a filter, not a form to fill in. The order matters, which is why each rule carries arrows to move it.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="img/en/stuck.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Stuck tab of Studies, under a banner reading “8 files need attention” and split in two: “Retrying automatically”, listing the teaching archive with two instances of the CR study waiting, its last error in red, a Retry now button and a countdown to the next attempt; and “Held — nothing is being sent”, listing the teaching archive tagged profile off, with six instances of the CT study waiting under its patient and accession number, the edit that releases them, the buttons De-identification settings and The rule that asks for it, and Send to… and Remove from queue." />
+          alt="The Stuck tab of Studies, under a banner reading “8 files need attention” and split in two: “Retrying automatically”, listing the satellite clinic with two instances of the CR study waiting, its last error in red, a Retry now button and a countdown to the next attempt; and “Held — nothing is being sent”, listing the teaching archive tagged profile off, with six instances of the CT study waiting under its patient and accession number, the edit that releases them, the buttons De-identification settings and The rule that asks for it, and Send to… and Remove from queue." />
         <figcaption>The two halves here are different problems and the tab keeps them apart. The top is a node that is down and will clear itself; the bottom is a de-identification hold, which no timer ever releases — so each row spells out the edit that does, and carries the two buttons that go and make it. Rows are grouped by study, so you see whose images are waiting, not just file names. A third section, <em>No destination left to retry</em>, is drawn only when it has something to hold: files routed to a name that is no longer an enabled destination. Nothing retries those, because there is no node left to dial — restore the destination, send them to another one with <em>Send to…</em>, or accept the loss with <em>Remove from queue</em>; until then they sit in the outgoing folder rather than being archived or deleted.</figcaption>
       </figure>
     </div>
@@ -729,7 +725,7 @@ openssl rand -base64 32</code></pre>
             them.</li>
           <li><b>The profile is on, but no de-identifier could be built</b> from the current settings,
             so there is still nothing to scrub with. The failure that stopped it is on the
-            <em>Logs</em> tab of <em>Activity</em>, on the send channel — fix that. <b>Turning the
+            <em>Log</em>, on the send channel — fix that. <b>Turning the
             profile off does not release this
             one:</b> it releases nothing and only moves which half is stopping the scrub.</li>
         </ul>
@@ -738,16 +734,16 @@ openssl rand -base64 32</code></pre>
           edit only if that destination is genuinely no longer meant to receive scrubbed data.</p>
         <p>Whichever of these edits is the right one, it is a click from the row that reports the hold.
           Each held row carries a <em>De-identification settings</em> button that opens the
-          <em>Settings</em> tab of <em>Configuration</em>, and a <em>The rule that asks for it</em>
-          button that opens the <em>Routing</em> tab. Both open the tab and nothing more: neither
+          <em>Advanced</em> tab of <em>Settings</em>, and a <em>The rule that asks for it</em>
+          button that opens the <em>Rules</em> tab. Both open the tab and nothing more: neither
           scrolls down to the rule that asks for the scrub, and neither highlights it. Even so, the row
           that names the problem is the way to both places it is fixed, so this repair is shorter than
           it was when each of them was a sidebar row to find.</p>
         <p>Nothing is lost and nothing is quiet about it. The studies stay in the
           <strong>outgoing</strong> folder — never archived, never deleted — every <em>other</em>
-          destination on the same study still receives them, the <em>Logs</em> tab of <em>Activity</em>
+          destination on the same study still receives them, the <em>Log</em>
           raises an <em>error</em> naming the study, the withheld destination and the cause, the
-          de-identification fieldset on the <em>Settings</em> tab names it too, and the ⚠ badge beside
+          de-identification fieldset on the <em>Advanced</em> tab of <em>Settings</em> names it too, and the ⚠ badge beside
           <em>Studies</em> counts those files — and that badge is itself a button, which opens the
           <em>Stuck</em> tab. Nothing releases a hold on its own: no timer runs it down and nothing
           retries it.</p>
@@ -841,7 +837,7 @@ openssl rand -base64 32</code></pre>
 
     <div class="svc-doc">
       <h3>Registered modalities</h3>
-      <p class="port">No port · <em>Configuration → Modalities</em></p>
+      <p class="port">No port · <em>Settings → Equipment</em></p>
       <dl>
         <dt>What it does</dt>
         <dd>The list of rooms this appliance serves — a name a person recognises, the station AE title the
@@ -855,21 +851,22 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="img/en/modalities.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Modalities tab of Configuration: three registered rooms — ER CT, Ultrasound 2 and Portable CR — each with its name, station AE title, modality code and station name, an enabled tick box and a Test worklist button, over a Save modalities button." />
+          alt="The Equipment tab of Settings: three registered rooms — ER CT, Ultrasound 2 and Portable CR — each with its name, station AE title, modality code and station name, an enabled tick box and a Test worklist button, over a Save modalities button." />
         <figcaption>The rooms this appliance serves. An order's target is picked from this list, and <em>Test worklist</em> on a row asks the hospital's other RIS what it would give that room.</figcaption>
       </figure>
     </div>
 
     <div class="svc-doc">
       <h3 id="probe">Worklist probe — asking the other RIS</h3>
-      <p class="port">Outbound client · worklist C-FIND · <em>Configuration → Modalities</em></p>
+      <p class="port">Outbound client · worklist C-FIND · <em>Settings → Equipment</em></p>
       <dl>
         <dt>What it does</dt>
         <dd>Answers “why is this scanner not seeing its list?” without touching the scanner. Give the
-          hospital's real RIS or its broker an address under <em>Settings</em>, then press <em>Test
-          worklist</em> on a modality's row: Carino asks that RIS the question that modality would ask,
-          using that modality's own AE title, and files every answer under <em>Activity</em> → <em>Worklist
-          probes</em>.
+          hospital's real RIS or its broker an address under <em>Settings</em> → <em>Advanced</em> →
+          <em>Worklist and orders</em>, then press <em>Test worklist</em> on a modality's row: Carino asks
+          that RIS the question that modality would ask, using that modality's own AE title, and files
+          every answer under <em>Log</em> → <em>Troubleshooting</em>, in its <em>Worklist probes</em>
+          part.
           One run asks the same question five times, widened a key at a time — station and date and modality,
           then without the modality, without the date, without the station — because the <em>difference</em>
           between the answers is what locates the fault. Nothing comes back to any of them and the other RIS
@@ -886,8 +883,8 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="img/en/probes.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Worklist probes tab of Activity: one probe round asked as US_ROOM_2 of the other RIS at pacs-peer, listing the five questions — station, date and modality, then each key dropped in turn — and what each one returned, which here is nothing every time, because the demo's other RIS holds no orders; Refresh and Clear buttons sit at the right." />
-        <figcaption>One round of <em>Test worklist</em>: the heading says whom it asked and as which AE title, and each row is one question with the keys it kept, followed by what came back. Read it from the narrowest question to the widest — if a wider question brings orders back where a narrower one did not, the key it dropped is the one that was wrong. Here every question answers <em>nothing</em>, which means the other RIS has nothing scheduled for that room, not that a key is wrong: the demo's peer holds no orders.</figcaption>
+          alt="The Troubleshooting tab of the Log row, scrolled down past the Connections list to its Worklist probes part: one probe round asked as US_ROOM_2 of the other RIS at pacs-peer, listing the five questions — station, date and modality, then each key dropped in turn — and what each one returned, which here is nothing every time, because the demo's other RIS holds no orders; Refresh and Clear buttons sit at the right." />
+        <figcaption>One round of <em>Test worklist</em>, in the middle of the three parts of the <em>Troubleshooting</em> tab — <em>Connections</em> above it, <em>Worklist queries</em> below. The heading says whom it asked and as which AE title, and each row is one question with the keys it kept, followed by what came back. Read it from the narrowest question to the widest — if a wider question brings orders back where a narrower one did not, the key it dropped is the one that was wrong. Here every question answers <em>nothing</em>, which means the other RIS has nothing scheduled for that room, not that a key is wrong: the demo's peer holds no orders.</figcaption>
       </figure>
     </div>
 
@@ -982,7 +979,7 @@ openssl rand -base64 32</code></pre>
         <dd>You have a print-only modality whose output you want to rescue. The steps are under
           <a href="#howto-print">How do I… print</a>.</dd>
         <dt>Settings</dt>
-        <dd>Under <em>Configuration</em> → <em>Settings</em> → <em>Printing</em>: the AE title and port,
+        <dd>Under <em>Settings</em> → <em>Advanced</em> → <em>Printing</em>: the AE title and port,
           <em>Accept only these AEs</em> (the modalities allowed to print; empty means any), <em>Also accept
           color print jobs</em>, and <em>Store each captured film as</em> PDF or Image. Pick Image when the
           receiving PACS or viewer does not display PDFs — many do not.</dd>
@@ -1012,31 +1009,33 @@ openssl rand -base64 32</code></pre>
         <dd>Per-service status, destinations, orders, a live activity log, settings and a bundled DICOM
           editor. Everything the dashboard does also exists in the CLI.</dd>
         <dt>Getting around</dt>
-        <dd>The sidebar has six rows: <em>Overview</em>, <em>Services</em>, <em>Studies</em>,
-          <em>Orders</em>, <em>Configuration</em> and <em>Activity</em> — and a seventh, <em>Dev peer</em>,
-          only in a process started with <code>--dev-peer</code>. The three questions asked of the
-          same pile of files are the tabs of <em>Studies</em> — <em>History</em>, <em>Pending</em> and
-          <em>Stuck</em>; what you set when commissioning the machine are the tabs of
-          <em>Configuration</em> — <em>Destinations</em>, <em>Routing</em>, <em>Settings</em>,
-          <em>Modalities</em> and <em>People</em>, and it opens on <em>Destinations</em>, not on
-          <em>Settings</em>; and the records are the tabs of <em>Activity</em> — <em>Logs</em>,
-          <em>Connections</em>, <em>Audit</em> and <em>Worklist probes</em>. <em>Connections</em> lists
-          recent DICOM connections both ways and says why one failed and what to change, on which machine;
-          the <em>What it accepts</em> button on a destination row asks that node about every kind of image
-          stored here. <em>Worklist probes</em> is what another RIS answered when this
-          appliance asked it as one of your modalities. <em>Orders</em>
+        <dd>The sidebar has five rows: <em>Home</em>, <em>Studies</em>, <em>Orders</em>,
+          <em>Settings</em> and <em>Log</em> — and a sixth, <em>Dev peer</em>, only in a process started
+          with <code>--dev-peer</code>. <em>Home</em> is the counting tiles and the service cards. Every
+          place a study can be is a tab of <em>Studies</em>, in one row — <em>Received</em>,
+          <em>Outgoing</em>, <em>Sent / Archived</em>, <em>Pending</em> and <em>Stuck</em>; what you set
+          when commissioning the machine are the tabs of <em>Settings</em> — <em>Destinations</em>,
+          <em>Equipment</em>, <em>Rules</em>, <em>People</em> and <em>Advanced</em>, and it opens on
+          <em>Destinations</em>, not on <em>Advanced</em>; and the records are the tabs of <em>Log</em> —
+          <em>Log</em>, <em>Audit</em> and <em>Troubleshooting</em>. <em>Troubleshooting</em> stacks three
+          parts: <em>Connections</em> lists recent DICOM connections both ways and says why one failed and
+          what to change, on which machine; <em>Worklist probes</em> is what another RIS answered when this
+          appliance asked it as one of your modalities; and <em>Worklist queries</em> lists what each
+          modality asks the worklist for. The <em>What it accepts</em> button on a destination row asks
+          that node about every kind of image stored here. <em>Orders</em>
           keeps its own strip of open and closed. The <em>Studies</em> row carries two counts that are
-          buttons in their own right, 📎 pending and ⚠ stuck, and each opens its own tab: so reaching
+          buttons in their own right, pending and ⚠ stuck, and each opens its own tab: so reaching
           <em>Stuck</em> is one click while something is stuck, and two — the row, then the tab — when
           nothing is, because a count of zero hides itself. A counter that permanently reads 0 is an
           alarm that is always on, and nobody looks at those. <em>Orders</em> carries its own count on the
-          same terms. Every panel and tab has its own address — <code>#studies/stuck</code>,
-          <code>#configuration/routing</code>, <code>#activity/logs</code> — so a place in the dashboard
-          can be bookmarked, read out over a phone during an outage, and left with the browser's Back
-          button; older <code>#dlgStuck</code>-style links still resolve. <em>Overview</em> is the one
-          exception: it answers to <code>#overview</code> if you type it, but it is never written to the
-          address bar and leaves no history entry, because it prints a patient's name and an unattended
-          screen must not come back to it after a reload.</dd>
+          same terms. Every panel and tab has its own address — <code>#home</code>,
+          <code>#studies/stuck</code>, <code>#settings/routing</code>, <code>#log/logs</code> — so a place
+          in the dashboard can be bookmarked, read out over a phone during an outage, and left with the
+          browser's Back button; older links — <code>#dlgStuck</code>, <code>#overview</code>,
+          <code>#configuration/routing</code>, <code>#activity/logs</code>, <code>#studies/history</code>
+          — still resolve. <em>Home</em> is where the dashboard opens, and the part of it that prints a
+          patient's name is folded shut, so an unattended screen does not come back to a name after a
+          reload.</dd>
         <dt>The chips in the header</dt>
         <dd>The service chips along the top are unchanged for anyone who may start and stop services.
           A profile without <code>services.control</code> still sees them, as indicators, but they are
@@ -1048,19 +1047,19 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="img/en/settings.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Settings tab of Configuration, opened on its first group, This PACS, marked Receiver: running: the receiver's Run this service (also at startup) box, AE title, bind address, port, storage folder, an Organize by Patient / Study / Series box, the free-space floor, the AE allow-list and a Serve DICOM over TLS box. The other groups are further down, and Re-run service setup and Save configuration buttons sit at the bottom right." />
-        <figcaption>Everything in <code>config.json</code>, in a form, grouped by job: open the group you need and leave the rest folded. The file stays the source of truth — an edit here writes it, and a config the dashboard would refuse to save is refused with the reason and the field it is about, not silently rewritten. The groups are collapsible sections — <em>This PACS</em> open here, <em>Sending</em>, <em>Worklist and orders</em>, <em>Printing</em> and the rest folded below it — and <em>Shut down service</em> sits alone in the last one, <em>Danger zone</em>. <em>Re-run service setup</em> and <em>Save configuration</em> are the footer buttons, always in view.</figcaption>
+          alt="The Advanced tab of Settings, opened on its first group, This PACS, marked Receiver: running: the receiver's AE title, bind address, port, storage folder, an Organize by Patient / Study / Series box, the free-space floor, the AE allow-list and a Serve DICOM over TLS box. The other groups are further down, and Re-run service setup and Save configuration buttons sit at the bottom right." />
+        <figcaption>Everything in <code>config.json</code>, in a form, grouped by job: open the group you need and leave the rest folded. The file stays the source of truth — an edit here writes it, and a config the dashboard would refuse to save is refused with the reason and the field it is about, not silently rewritten. The groups are collapsible sections — <em>This PACS</em> open here, <em>Sending</em>, <em>Worklist and orders</em>, <em>Printing</em> and the rest folded below it — and <em>Shut down service</em> sits alone in the last one, <em>Danger zone</em>. <em>Re-run service setup</em> and <em>Save configuration</em> are the footer buttons, always in view. Whether a service runs is not set here: that is <em>Start</em> and <em>Stop</em> on its card on <em>Home</em>.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="img/en/editor.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The bundled DICOM editor with a sample study open: the image on the left with window centre and width sliders, a Featured clinical panel on the right listing patient, modality and study description with the patient's name masked behind a Show button, and a Technical panel below it giving SOP Instance UID, transfer syntax, photometric interpretation and the file's SHA-256." />
-        <figcaption>The bundled editor, opened from a study on the History tab or on its own. It runs entirely in the browser — nothing is uploaded anywhere — and the patient's name starts masked, because the most common reason to open a header is to read a UID.</figcaption>
+          alt="The bundled DICOM editor with a sample study open: on the left a Load files box, a Featured clinical panel listing the patient’s name — masked behind a Show button — then patient ID, sex, age, modality, study description and date, and a Technical panel below it starting with SOP Instance UID, transfer syntax, compression and photometric interpretation; on the right, the image." />
+        <figcaption>The bundled editor, opened from a study on the Received tab of Studies or on its own. It runs entirely in the browser — nothing is uploaded anywhere — and the patient's name starts masked, because the most common reason to open a header is to read a UID.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="img/en/editor-tags.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The editor's Edit tab: a toolbar with Anonymize (PS3.15), Options, Fake patient (test data), undo and redo, + Tag, JSON, CSV, Print, This file and Download all; a strip of the five loaded series; filter chips for patient, study, series, image, equipment, UIDs and private tags; the tag table itself, one row per attribute with its group and element numbers, description, VR and an editable value; and down the right-hand third an Image edits panel — rotate, flip, invert and redact burned-in text, written into the stored pixels — above the frame preview, a folded Window/Level reading and the drop zone." />
+          alt="The editor's Edit tab: down the left, Load files, an Image edits panel — rotate, flip, invert and redact burned-in text, written into the stored pixels — with the compression setting, and the frame preview over a folded Window/Level reading; across the top, undo and redo, Anonymize (PS3.15), Options, Tools and Export menus, This file and Download all; a strip of the five loaded series; filter chips — all, patient, study, series, image, equipment, UIDs, private, other — a search box and Compare with…; and the tag table itself, one row per attribute with its tag number, description, VR and an editable value." />
         <figcaption>The tag table, where a header is corrected before a study is re-sent — a wrong accession number or a mistyped patient ID, fixed at the gateway rather than at the modality that has already moved on.</figcaption>
       </figure>
     </div>
@@ -1079,7 +1078,7 @@ openssl rand -base64 32</code></pre>
           being stuck looks like before it happens for real.</dd>
         <dt>How to open one</dt>
         <dd>Start the engine with <code>pacs serve --dev-peer</code> — it says so on the line under the
-          dashboard URL — then pick <strong>🧪 Dev peer</strong> in the sidebar and press <em>Create
+          dashboard URL — then pick <strong>Dev peer</strong> in the sidebar and press <em>Create
           peer</em>. The panel then reports its AE title, both ports, its folder and what it has received.
           Without that flag the row is not there, the API answers 404, and no setting in
           <code>config.json</code> will bring it back. That is deliberate: a setting can be changed by

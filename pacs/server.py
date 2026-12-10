@@ -462,7 +462,7 @@ class PacsServer:
         # event rather than here: an appliance with notification off should not
         # be carrying a worker thread for it.
         self.notifier = Notifier(cfg, log=self.log, audit=self.audit)
-        # Recent associations in both directions, for Activity → Connections.
+        # Recent associations in both directions, for Log → Troubleshooting.
         # The sending half is process-wide (see connections.install_sender_journal).
         from .connections import ConnectionJournal, install_sender_journal
         self.journal = ConnectionJournal()
@@ -2021,7 +2021,7 @@ class PacsServer:
                  if str(m.get("aet", "")).strip().upper() == station.upper()]
         if not known:
             return {"ok": False, "message": f"'{station}' is not a registered modality. Add it "
-                                            f"under Configuration → Modalities first, so the "
+                                            f"under Settings → Equipment first, so the "
                                             f"AE title being borrowed is one somebody chose."}
         # Ask as the REGISTERED spelling: C-FIND matching on the station key is
         # case-sensitive, and a RIS checking the calling AE sees exactly this.

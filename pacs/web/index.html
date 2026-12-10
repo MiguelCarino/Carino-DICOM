@@ -12,8 +12,8 @@
 <body>
 <!-- Key words: the navbar shows them, translated, under its Language tab. -->
 <ul data-carino-words hidden>
-  <li>📥 Received</li>
-  <li>📤 Outgoing</li>
+  <li>Received</li>
+  <li>Outgoing</li>
   <li>Destinations</li>
   <li>This machine</li>
   <li>De-identification settings</li>
@@ -42,35 +42,32 @@
     <div class="shell">
       <!-- Left nav: Services + workspaces; each expands in the pane on the right -->
       <nav class="sidebar" id="sidebar">
-        <!-- Six rows; merged areas are panels with tab strips. Services (not Overview) is the landing
-             panel: an unattended screen must not show a patient name. data-cap is a space-separated OR-list;
+        <!-- Five rows; merged areas are panels with tab strips. Home (dlgServices, which now holds the
+             old Overview) is the landing panel: an unattended screen must not show a patient name. data-cap is a space-separated OR-list;
              each tab is gated on its own. Count badges are sibling <button>s (keyboard-reachable), each with
              its own glyph and accessible name. -->
         <div class="navrow">
-          <button class="navbtn" data-panel="dlgOverview"><span class="nav-ico">📊</span> <span data-i18n>Overview</span></button>
+          <button class="navbtn active" data-panel="dlgServices"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg> <span data-i18n>Home</span></button>
         </div>
         <div class="navrow">
-          <button class="navbtn active" data-panel="dlgServices" data-cap="services.control"><span class="nav-ico">🖥</span> <span data-i18n>Services</span></button>
-        </div>
-        <div class="navrow">
-          <button class="navbtn" data-panel="dlgStudies" data-cap="studies.read"><span class="nav-ico">🗂</span> <span data-i18n>Studies</span></button>
-          <button class="badge" id="pendingBadge" data-panel="dlgStudies" data-tab="pending" data-cap="studies.read" hidden>📎 0</button>
+          <button class="navbtn" data-panel="dlgStudies" data-cap="studies.read"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg> <span data-i18n>Studies</span></button>
+          <button class="badge" id="pendingBadge" data-panel="dlgStudies" data-tab="pending" data-cap="studies.read" hidden>0</button>
           <button class="badge warn" id="stuckBadge" data-panel="dlgStudies" data-tab="stuck" data-cap="studies.read" hidden>⚠ 0</button>
         </div>
         <div class="navrow">
-          <button class="navbtn" id="navOrders" data-panel="dlgOrders" data-cap="orders.read"><span class="nav-ico">📋</span> <span data-i18n>Orders</span></button>
+          <button class="navbtn" id="navOrders" data-panel="dlgOrders" data-cap="orders.read"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 10h6M9 14h6M9 18h3"/></svg> <span data-i18n>Orders</span></button>
           <button class="badge" id="ordersBadge" data-panel="dlgOrders" data-cap="orders.read" hidden>0</button>
         </div>
         <div class="navrow">
-          <button class="navbtn" data-panel="dlgConfig" data-cap="config.read routing.read auth.manage"><span class="nav-ico">⚙</span> <span data-i18n>Configuration</span></button>
+          <button class="navbtn" data-panel="dlgConfig" data-cap="config.read routing.read auth.manage"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg> <span data-i18n>Settings</span></button>
         </div>
         <div class="navrow">
-          <button class="navbtn" data-panel="dlgActivity" data-cap="logs.read audit.read config.read"><span class="nav-ico">📄</span> <span data-i18n>Activity</span></button>
+          <button class="navbtn" data-panel="dlgActivity" data-cap="logs.read audit.read config.read"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> <span data-i18n>Log</span></button>
         </div>
         <!-- Dev-peer bench tool: exists only with --dev-peer. Hidden by both the capability and the launch
              flag (applyCapabilities()); `hidden` in markup so it cannot flash before the first poll. -->
         <div class="navrow">
-          <button class="navbtn" data-panel="dlgDevPeer" data-cap="devpeer.manage" hidden><span class="nav-ico">🧪</span> <span data-i18n>Dev peer</span></button>
+          <button class="navbtn" data-panel="dlgDevPeer" data-cap="devpeer.manage" hidden><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg> <span data-i18n>Dev peer</span></button>
         </div>
         <!-- Who is signed in, always on screen: on a shared front-desk machine, acting under someone else's
              name is the costliest mistake. -->
@@ -79,23 +76,42 @@
           <!-- Manual served by the appliance (works on an isolated VLAN), new tab so config isn't lost.
                Hidden until the dashboard confirms this build ships it; a dead link is worse than none. -->
           <a class="navbtn" id="manualLink" href="manual/" target="_blank"
-             rel="noopener" hidden><span class="nav-ico">📖</span> <span data-i18n>Manual</span></a>
-          <button class="navbtn signout" id="signOut" hidden><span class="nav-ico">⎋</span> <span data-i18n>Sign out</span></button>
+             rel="noopener" hidden><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg> <span data-i18n>Manual</span></a>
+          <button class="navbtn signout" id="signOut" hidden><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg> <span data-i18n>Sign out</span></button>
         </div>
       </nav>
 
       <div id="workspace">
 
-        <!-- Overview: built from the 2s /api/status poll and the last log line pollLog() drew; no requests
-             of its own. Own .ov-* namespace to avoid the service-card styles. -->
-        <section class="panel workpanel" id="dlgOverview" hidden>
+        <!-- Services (default): live status cards -->
+        <section class="panel workpanel" id="dlgServices">
           <header class="modal-head">
-            <h2><span data-i18n>Overview</span> <small data-i18n>this machine at a glance</small></h2>
+            <h2><span data-i18n>Home</span></h2>
+            <div class="head-right">
+              <button class="btn ghost tiny cap-btn" data-cap="services.control" id="setupOpen" data-i18n>⚙ Choose services</button>
+            </div>
           </header>
           <div class="modal-body">
+            <!-- The chooser is this panel with class="setup": same cards and ids, so they stay live. -->
+            <div class="setup-intro" id="setupIntro" hidden>
+              <h3 data-i18n>Choose the services this PC should run</h3>
+              <p data-i18n>Tick what this machine should do. You can start or stop each one later on Home; nothing starts until you apply.</p>
+            </div>
+            <!-- The chooser's last step: what to type into each piece of equipment. Filled from the first
+                 status poll after "Turn these on" (js/04-services-overview.js renderSetupDone). -->
+            <div class="setup-done" id="setupDone" hidden>
+              <h3 data-i18n>Connect your equipment</h3>
+              <ul class="setup-done-list" id="setupDoneList"></ul>
+              <button class="btn ghost tiny" id="setupDoneClose" type="button" data-i18n>Done</button>
+            </div>
+            <!-- Home = the old Overview merged into Services. The tiles carry no patient data, so this
+                 is still a safe landing panel; the boxes that name a patient sit in the closed <details>
+                 below the cards. #dlgOverview stays as a wrapper id so renderOverview() keeps its anchor. -->
+            <div class="ov-home" id="dlgOverview">
+
             <!-- Counting tiles are buttons onto the owning panel; Free space leads nowhere, so a plain div. -->
             <div class="ov-tiles">
-              <button type="button" class="ov-tile" data-panel="dlgServices" data-cap="services.control"><span class="ov-tile-v" id="ovServices">—</span><span class="ov-tile-k" data-i18n>Services</span></button>
+              <div class="ov-tile"><span class="ov-tile-v" id="ovServices">—</span><span class="ov-tile-k" data-i18n>Services</span></div>
               <button type="button" class="ov-tile" data-panel="dlgStudies" data-tab="received" data-cap="studies.read"><span class="ov-tile-v" id="ovReceived">—</span><span class="ov-tile-k" data-i18n>Received</span></button>
               <button type="button" class="ov-tile" data-panel="dlgStudies" data-tab="sent" data-cap="studies.read"><span class="ov-tile-v" id="ovSent">—</span><span class="ov-tile-k" data-i18n>Sent</span></button>
               <button type="button" class="ov-tile" data-panel="dlgStudies" data-tab="stuck" data-cap="studies.read"><span class="ov-tile-v" id="ovStuck">—</span><span class="ov-tile-k" data-i18n>Stuck</span></button>
@@ -110,6 +126,202 @@
               <span data-i18n>Not set up yet — pick the services this PC should run.</span>
               <button class="btn ghost tiny" id="ovSetupOpen" data-i18n>⚙ Choose services</button>
             </p>
+            </div>
+            <section class="cards">
+      <article class="card" id="receiverCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="rxDot"></span> <span data-i18n>Receiver</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="rxToggle" data-on="false" data-i18n>Start</button>
+          <!-- Chooser control: always in the markup, revealed only by the setup state class. -->
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickRx" data-svc="receiver" /> <span data-i18n>Use this</span></label>
+        </header>
+        <!-- Lede: protocol tag + one sentence. The data-i18n-title value IS the i18n key (tooltip);
+             .card-why reuses it as visible copy in the setup state, since tooltips are invisible on touch
+             and to the keyboard. -->
+        <div class="card-lede" data-i18n-title="Studies a modality or another PACS send here are saved straight to a folder on this PC. Leave it on: it is what makes this machine a destination other equipment can send to.">
+          <p class="card-tag" data-i18n>Storage SCP</p>
+          <p class="card-desc" data-i18n>Studies a modality sends here are saved on this PC.</p>
+          <p class="card-why" data-i18n>Studies a modality or another PACS send here are saved straight to a folder on this PC. Leave it on: it is what makes this machine a destination other equipment can send to.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <p class="card-port" id="portRx"></p>
+        <!-- What to type into the other side, built from status (every IP when there are several). -->
+        <p class="card-connect" id="rxConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="rxAet" class="cc-aet">—</b> · <span class="cc-ip" id="rxIps">—</span> · <span class="cc-port" id="rxCPort">—</span></span> <span class="cc-off" id="rxOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="rxConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
+        <dl class="kv">
+          <div class="wide"><dt data-i18n>Store to</dt><dd id="rxDir" class="path">—</dd></div>
+          <div><dt data-i18n>Received</dt><dd id="rxCount">0</dd></div>
+          <div><dt data-i18n>Errors</dt><dd id="rxErr">0</dd></div>
+          <!-- Shown only when TLS is on: "plaintext" on every card repeated a default as if it were news. -->
+          <div id="rxTlsRow" hidden><dt data-i18n>Security</dt><dd id="rxTls">—</dd></div>
+        </dl>
+        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
+        <p class="card-problem" id="rxProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="receiver" data-cap="logs.read" data-i18n>See the log</button></p>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-test cap-btn" data-cap="services.control" id="rxTest" type="button" data-svc="receiver" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgThisPacs" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <p class="card-test-result" id="rxTestResult" role="status" hidden></p>
+        <div class="drop-hint" data-i18n>⤓ drop a folder here to set the storage location</div>
+      </article>
+
+      <article class="card" id="watcherCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="wxDot"></span> <span data-i18n>Auto-send</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="wxToggle" data-on="false" data-i18n>Start</button>
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickWx" data-svc="watcher" /> <span data-i18n>Use this</span></label>
+        </header>
+        <div class="card-lede" data-i18n-title="Files put in the watched folder are forwarded to every enabled destination and retried until each one accepts, so nothing is dropped. Turn it on when studies must move onward.">
+          <p class="card-tag" data-i18n>folder watcher</p>
+          <p class="card-desc" data-i18n>Studies put in the watched folder are sent onward.</p>
+          <p class="card-why" data-i18n>Files put in the watched folder are forwarded to every enabled destination and retried until each one accepts, so nothing is dropped. Turn it on when studies must move onward.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <!-- No .card-port and no connect line: the watcher binds no port. -->
+        <dl class="kv">
+          <div class="wide"><dt data-i18n>Watching</dt><dd id="wxDir" class="path">—</dd></div>
+          <div><dt data-i18n>Calling AE</dt><dd id="wxAet" class="atomic">—</dd></div>
+          <div><dt data-i18n>Sent</dt><dd id="wxSent">0</dd></div>
+          <div><dt data-i18n>Failed</dt><dd id="wxFailed">0</dd></div>
+          <div><dt data-i18n>Last</dt><dd id="wxLast">—</dd></div>
+        </dl>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgSending" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <div class="drop-hint" data-i18n>⤓ drop a folder here to set the watched location</div>
+      </article>
+
+      <article class="card" id="printerCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="pxDot"></span> <span data-i18n>Print receiver</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="pxToggle" data-on="false" data-i18n>Start</button>
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickPx" data-svc="printer" /> <span data-i18n>Use this</span></label>
+        </header>
+        <div class="card-lede" data-i18n-title="A modality that can only print sends its film here, and each sheet is captured into Pending review, not printed. Use it for older ultrasound, CR or dental units that cannot send.">
+          <p class="card-tag" data-i18n>Print SCP</p>
+          <p class="card-desc" data-i18n>Film from a print-only unit is captured here for review.</p>
+          <p class="card-why" data-i18n>A modality that can only print sends its film here, and each sheet is captured into Pending review, not printed. Use it for older ultrasound, CR or dental units that cannot send.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <p class="card-port" id="portPx"></p>
+        <!-- What to type into the other side, built from status (every IP when there are several). -->
+        <p class="card-connect" id="pxConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="pxAet" class="cc-aet">—</b> · <span class="cc-ip" id="pxIps">—</span> · <span class="cc-port" id="pxCPort">—</span></span> <span class="cc-off" id="pxOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="pxConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
+        <dl class="kv">
+          <div><dt data-i18n>Mode</dt><dd id="pxMode">—</dd></div>
+          <div><dt data-i18n>Captured</dt><dd id="pxCount">0</dd></div>
+          <div><dt data-i18n>Errors</dt><dd id="pxErr">0</dd></div>
+          <div id="pxTlsRow" hidden><dt data-i18n>Security</dt><dd id="pxTls">—</dd></div>
+          <div class="wide"><dt data-i18n>Last print</dt><dd id="pxLast">—</dd></div>
+        </dl>
+        <p class="card-since" id="pxSince"></p>
+        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
+        <p class="card-problem" id="pxProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="print" data-cap="logs.read" data-i18n>See the log</button></p>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-test cap-btn" data-cap="services.control" id="pxTest" type="button" data-svc="printer" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
+          <button class="btn ghost tiny cap-btn" data-cap="services.control" id="pxTestPrint" type="button" data-i18n-title title="Print one grayscale test sheet to this receiver from this PC; it lands in Pending" data-i18n>Send a test print</button>
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgPrinting" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <p class="card-test-result" id="pxTestResult" role="status" hidden></p>
+        <div class="drop-hint" data-i18n>captured films land in Pending for review</div>
+      </article>
+
+      <article class="card" id="risCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="rsDot"></span> <span data-i18n>Emergency RIS</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="rsToggle" data-on="false" data-i18n>Start</button>
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickRs" data-svc="ris" /> <span data-i18n>Use this</span></label>
+        </header>
+        <div class="card-lede" data-i18n-title="Orders arrive as HL7 messages or are typed in by hand, and close themselves when the matching study arrives. Turn it on when the RIS feed is down and orders must keep flowing.">
+          <p class="card-tag" data-i18n>HL7 order intake</p>
+          <p class="card-desc" data-i18n>Exam orders arrive here when the hospital RIS is down.</p>
+          <p class="card-why" data-i18n>Orders arrive as HL7 messages or are typed in by hand, and close themselves when the matching study arrives. Turn it on when the RIS feed is down and orders must keep flowing.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <p class="card-port" id="portRs"></p>
+        <!-- What to type into the other side, built from status (every IP when there are several). -->
+        <p class="card-connect" id="rsConnect"><span class="cc-k"><span data-i18n>Point the RIS at</span>:</span> <span class="cc-v"><span class="cc-ip" id="rsIps">—</span> · <span class="cc-port" id="rsCPort">—</span></span> <span class="cc-off" id="rsOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="rsConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
+        <dl class="kv">
+          <div><dt data-i18n>Open orders</dt><dd id="rsOpen">0</dd></div>
+          <div><dt data-i18n>Received</dt><dd id="rsRecv">0</dd></div>
+          <div><dt data-i18n>Errors</dt><dd id="rsErr">0</dd></div>
+        </dl>
+        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
+        <p class="card-problem" id="rsProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="ris" data-cap="logs.read" data-i18n>See the log</button></p>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-test cap-btn" data-cap="services.control" id="rsTest" type="button" data-svc="ris" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgWorklist" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <p class="card-test-result" id="rsTestResult" role="status" hidden></p>
+        <div class="drop-hint" data-i18n>orders appear under Orders — match by accession</div>
+      </article>
+
+      <article class="card" id="mwlCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="mwDot"></span> <span data-i18n>Worklist</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="mwToggle" data-on="false" data-i18n>Start</button>
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickMw" data-svc="mwl" /> <span data-i18n>Use this</span></label>
+        </header>
+        <div class="card-lede" data-i18n-title="The tech picks the patient on the scanner instead of typing name and accession; only open orders are served. Turn it on when the RIS worklist is down, or for a room with no RIS.">
+          <p class="card-tag" data-i18n>MWL SCP</p>
+          <p class="card-desc" data-i18n>Modalities pull their patient list from this PC.</p>
+          <p class="card-why" data-i18n>The tech picks the patient on the scanner instead of typing name and accession; only open orders are served. Turn it on when the RIS worklist is down, or for a room with no RIS.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <p class="card-port" id="portMw"></p>
+        <!-- What to type into the other side, built from status (every IP when there are several). -->
+        <p class="card-connect" id="mwConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="mwAet" class="cc-aet">—</b> · <span class="cc-ip" id="mwIps">—</span> · <span class="cc-port" id="mwCPort">—</span></span> <span class="cc-off" id="mwOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="mwConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
+        <dl class="kv">
+          <div><dt data-i18n>Queries</dt><dd id="mwQueries">0</dd></div>
+          <div><dt data-i18n>Matches</dt><dd id="mwMatches">0</dd></div>
+          <div id="mwTlsRow" hidden><dt data-i18n>Security</dt><dd id="mwTls">—</dd></div>
+        </dl>
+        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
+        <p class="card-problem" id="mwProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="mwl" data-cap="logs.read" data-i18n>See the log</button></p>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-test cap-btn" data-cap="services.control" id="mwTest" type="button" data-svc="mwl" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgWorklist" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <p class="card-test-result" id="mwTestResult" role="status" hidden></p>
+        <div class="drop-hint" data-i18n>point a modality here — it pulls open orders by C-FIND</div>
+      </article>
+
+      <!-- Query/Retrieve: always visible (a primary PACS service, not an emergency one). -->
+      <article class="card" id="qrCard">
+        <header class="card-head">
+          <div class="card-title"><span class="dot" id="qrDot"></span> <span data-i18n>Query/Retrieve</span></div>
+          <button class="btn toggle cap-btn" data-cap="services.control" id="qrToggle" data-on="false" data-i18n>Start</button>
+          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickQr" data-svc="qr" /> <span data-i18n>Use this</span></label>
+        </header>
+        <div class="card-lede" data-i18n-title="A workstation searches this PC by C-FIND and pulls studies back with C-MOVE or C-GET, answered out of the instance index. Turn it on when other equipment must fetch studies from here instead of waiting to be sent them.">
+          <p class="card-tag" data-i18n>Q/R SCP</p>
+          <p class="card-desc" data-i18n>Workstations search this PC and pull studies back.</p>
+          <p class="card-why" data-i18n>A workstation searches this PC by C-FIND and pulls studies back with C-MOVE or C-GET, answered out of the instance index. Turn it on when other equipment must fetch studies from here instead of waiting to be sent them.</p>
+        </div>
+        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
+        <p class="card-port" id="portQr"></p>
+        <!-- What to type into the other side, built from status (every IP when there are several). -->
+        <p class="card-connect" id="qrConnect"><span class="cc-k"><span data-i18n>Point the workstation at</span>:</span> <span class="cc-v"><b id="qrAet" class="cc-aet">—</b> · <span class="cc-ip" id="qrIps">—</span> · <span class="cc-port" id="qrCPort">—</span></span> <span class="cc-off" id="qrOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="qrConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
+        <dl class="kv">
+          <div><dt data-i18n>Queries</dt><dd id="qrQueries">0</dd></div>
+          <div><dt data-i18n>Matches</dt><dd id="qrMatches">0</dd></div>
+          <div><dt data-i18n>Sent</dt><dd id="qrSent">0</dd></div>
+          <div><dt data-i18n>Failed</dt><dd id="qrFailed">0</dd></div>
+          <div><dt data-i18n>Errors</dt><dd id="qrErr">0</dd></div>
+          <div id="qrTlsRow" hidden><dt data-i18n>Security</dt><dd id="qrTls">—</dd></div>
+        </dl>
+        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
+        <p class="card-problem" id="qrProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="qr" data-cap="logs.read" data-i18n>See the log</button></p>
+        <div class="card-tools">
+          <button class="btn ghost tiny card-test cap-btn" data-cap="services.control" id="qrTest" type="button" data-svc="qr" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
+          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgQuery" data-cap="config.read" data-i18n>⚙ Settings</button>
+        </div>
+        <p class="card-test-result" id="qrTestResult" role="status" hidden></p>
+        <!-- The most common Q/R failure in the field. The AE title is filled from status (js/03-status.js),
+             because qr.aet is editable and a hard-coded one goes stale. -->
+        <div class="drop-hint" id="qrHint">—</div>
+      </article>
+            </section>
+            <details class="ov-more" id="ovMore">
+              <summary data-i18n>This machine, destinations and recent activity</summary>
             <div class="ov-grid">
               <section class="ov-box">
                 <h3 class="ov-box-h" data-i18n>This machine</h3>
@@ -161,223 +373,7 @@
               <span class="t" id="ovTickerTs"></span>
               <span class="ov-ticker-m" id="ovTickerMsg" data-i18n>Nothing has happened yet.</span>
             </button>
-          </div>
-        </section>
-
-        <!-- Services (default): live status cards -->
-        <section class="panel workpanel" id="dlgServices">
-          <header class="modal-head">
-            <h2><span data-i18n>Services</span> <small data-i18n>receive · send · worklist</small></h2>
-            <div class="head-right">
-              <button class="btn ghost tiny" id="setupOpen" data-i18n>⚙ Choose services</button>
-            </div>
-          </header>
-          <div class="modal-body">
-            <!-- The chooser is this panel with class="setup": same cards and ids, so they stay live. -->
-            <div class="setup-intro" id="setupIntro" hidden>
-              <h3 data-i18n>Choose the services this PC should run</h3>
-              <p data-i18n>Tick what this machine should do. You can change it later in Services or Settings; nothing starts until you apply.</p>
-            </div>
-            <!-- The chooser's last step: what to type into each piece of equipment. Filled from the first
-                 status poll after "Turn these on" (js/04-services-overview.js renderSetupDone). -->
-            <div class="setup-done" id="setupDone" hidden>
-              <h3 data-i18n>Connect your equipment</h3>
-              <ul class="setup-done-list" id="setupDoneList"></ul>
-              <button class="btn ghost tiny" id="setupDoneClose" type="button" data-i18n>Done</button>
-            </div>
-            <section class="cards">
-      <article class="card" id="receiverCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="rxDot"></span> <span data-i18n>Receiver</span></div>
-          <button class="btn toggle" id="rxToggle" data-on="false" data-i18n>Start</button>
-          <!-- Chooser control: always in the markup, revealed only by the setup state class. -->
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickRx" data-svc="receiver" /> <span data-i18n>Use this</span></label>
-        </header>
-        <!-- Lede: protocol tag + one sentence. The data-i18n-title value IS the i18n key (tooltip);
-             .card-why reuses it as visible copy in the setup state, since tooltips are invisible on touch
-             and to the keyboard. -->
-        <div class="card-lede" data-i18n-title="Studies a modality or another PACS send here are saved straight to a folder on this PC. Leave it on: it is what makes this machine a destination other equipment can send to.">
-          <p class="card-tag" data-i18n>Storage SCP</p>
-          <p class="card-desc" data-i18n>Studies a modality sends here are saved on this PC.</p>
-          <p class="card-why" data-i18n>Studies a modality or another PACS send here are saved straight to a folder on this PC. Leave it on: it is what makes this machine a destination other equipment can send to.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <p class="card-port" id="portRx"></p>
-        <!-- What to type into the other side, built from status (every IP when there are several). -->
-        <p class="card-connect" id="rxConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="rxAet" class="cc-aet">—</b> · <span class="cc-ip" id="rxIps">—</span> · <span class="cc-port" id="rxCPort">—</span></span> <span class="cc-off" id="rxOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="rxConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
-        <dl class="kv">
-          <div class="wide"><dt data-i18n>Store to</dt><dd id="rxDir" class="path">—</dd></div>
-          <div><dt data-i18n>Received</dt><dd id="rxCount">0</dd></div>
-          <div><dt data-i18n>Errors</dt><dd id="rxErr">0</dd></div>
-          <!-- Shown only when TLS is on: "plaintext" on every card repeated a default as if it were news. -->
-          <div id="rxTlsRow" hidden><dt data-i18n>Security</dt><dd id="rxTls">—</dd></div>
-        </dl>
-        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
-        <p class="card-problem" id="rxProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="receiver" data-cap="logs.read" data-i18n>See the log</button></p>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-test" id="rxTest" type="button" data-svc="receiver" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgThisPacs" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <p class="card-test-result" id="rxTestResult" role="status" hidden></p>
-        <div class="drop-hint" data-i18n>⤓ drop a folder here to set the storage location</div>
-      </article>
-
-      <article class="card" id="watcherCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="wxDot"></span> <span data-i18n>Auto-send</span></div>
-          <button class="btn toggle" id="wxToggle" data-on="false" data-i18n>Start</button>
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickWx" data-svc="watcher" /> <span data-i18n>Use this</span></label>
-        </header>
-        <div class="card-lede" data-i18n-title="Files put in the watched folder are forwarded to every enabled destination and retried until each one accepts, so nothing is dropped. Turn it on when studies must move onward.">
-          <p class="card-tag" data-i18n>folder watcher</p>
-          <p class="card-desc" data-i18n>Studies put in the watched folder are sent onward.</p>
-          <p class="card-why" data-i18n>Files put in the watched folder are forwarded to every enabled destination and retried until each one accepts, so nothing is dropped. Turn it on when studies must move onward.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <!-- No .card-port and no connect line: the watcher binds no port. -->
-        <dl class="kv">
-          <div class="wide"><dt data-i18n>Watching</dt><dd id="wxDir" class="path">—</dd></div>
-          <div><dt data-i18n>Calling AE</dt><dd id="wxAet" class="atomic">—</dd></div>
-          <div><dt data-i18n>Sent</dt><dd id="wxSent">0</dd></div>
-          <div><dt data-i18n>Failed</dt><dd id="wxFailed">0</dd></div>
-          <div><dt data-i18n>Last</dt><dd id="wxLast">—</dd></div>
-        </dl>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgSending" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <div class="drop-hint" data-i18n>⤓ drop a folder here to set the watched location</div>
-      </article>
-
-      <article class="card" id="printerCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="pxDot"></span> <span data-i18n>Print receiver</span></div>
-          <button class="btn toggle" id="pxToggle" data-on="false" data-i18n>Start</button>
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickPx" data-svc="printer" /> <span data-i18n>Use this</span></label>
-        </header>
-        <div class="card-lede" data-i18n-title="A modality that can only print sends its film here, and each sheet is captured into Pending review, not printed. Use it for older ultrasound, CR or dental units that cannot send.">
-          <p class="card-tag" data-i18n>Print SCP</p>
-          <p class="card-desc" data-i18n>Film from a print-only unit is captured here for review.</p>
-          <p class="card-why" data-i18n>A modality that can only print sends its film here, and each sheet is captured into Pending review, not printed. Use it for older ultrasound, CR or dental units that cannot send.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <p class="card-port" id="portPx"></p>
-        <!-- What to type into the other side, built from status (every IP when there are several). -->
-        <p class="card-connect" id="pxConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="pxAet" class="cc-aet">—</b> · <span class="cc-ip" id="pxIps">—</span> · <span class="cc-port" id="pxCPort">—</span></span> <span class="cc-off" id="pxOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="pxConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
-        <dl class="kv">
-          <div><dt data-i18n>Mode</dt><dd id="pxMode">—</dd></div>
-          <div><dt data-i18n>Captured</dt><dd id="pxCount">0</dd></div>
-          <div><dt data-i18n>Errors</dt><dd id="pxErr">0</dd></div>
-          <div id="pxTlsRow" hidden><dt data-i18n>Security</dt><dd id="pxTls">—</dd></div>
-          <div class="wide"><dt data-i18n>Last print</dt><dd id="pxLast">—</dd></div>
-        </dl>
-        <p class="card-since" id="pxSince"></p>
-        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
-        <p class="card-problem" id="pxProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="print" data-cap="logs.read" data-i18n>See the log</button></p>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-test" id="pxTest" type="button" data-svc="printer" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
-          <button class="btn ghost tiny" id="pxTestPrint" type="button" data-i18n-title title="Print one grayscale test sheet to this receiver from this PC; it lands in Pending" data-i18n>Send a test print</button>
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgPrinting" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <p class="card-test-result" id="pxTestResult" role="status" hidden></p>
-        <div class="drop-hint" data-i18n>captured films land in 📎 Pending for review</div>
-      </article>
-
-      <article class="card" id="risCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="rsDot"></span> <span data-i18n>Emergency RIS</span></div>
-          <button class="btn toggle" id="rsToggle" data-on="false" data-i18n>Start</button>
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickRs" data-svc="ris" /> <span data-i18n>Use this</span></label>
-        </header>
-        <div class="card-lede" data-i18n-title="Orders arrive as HL7 messages or are typed in by hand, and close themselves when the matching study arrives. Turn it on when the RIS feed is down and orders must keep flowing.">
-          <p class="card-tag" data-i18n>HL7 order intake</p>
-          <p class="card-desc" data-i18n>Exam orders arrive here when the hospital RIS is down.</p>
-          <p class="card-why" data-i18n>Orders arrive as HL7 messages or are typed in by hand, and close themselves when the matching study arrives. Turn it on when the RIS feed is down and orders must keep flowing.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <p class="card-port" id="portRs"></p>
-        <!-- What to type into the other side, built from status (every IP when there are several). -->
-        <p class="card-connect" id="rsConnect"><span class="cc-k"><span data-i18n>Point the RIS at</span>:</span> <span class="cc-v"><span class="cc-ip" id="rsIps">—</span> · <span class="cc-port" id="rsCPort">—</span></span> <span class="cc-off" id="rsOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="rsConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
-        <dl class="kv">
-          <div><dt data-i18n>Open orders</dt><dd id="rsOpen">0</dd></div>
-          <div><dt data-i18n>Received</dt><dd id="rsRecv">0</dd></div>
-          <div><dt data-i18n>Errors</dt><dd id="rsErr">0</dd></div>
-        </dl>
-        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
-        <p class="card-problem" id="rsProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="ris" data-cap="logs.read" data-i18n>See the log</button></p>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-test" id="rsTest" type="button" data-svc="ris" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgWorklist" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <p class="card-test-result" id="rsTestResult" role="status" hidden></p>
-        <div class="drop-hint" data-i18n>orders appear under 📋 Orders — match by accession</div>
-      </article>
-
-      <article class="card" id="mwlCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="mwDot"></span> <span data-i18n>Worklist</span></div>
-          <button class="btn toggle" id="mwToggle" data-on="false" data-i18n>Start</button>
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickMw" data-svc="mwl" /> <span data-i18n>Use this</span></label>
-        </header>
-        <div class="card-lede" data-i18n-title="The tech picks the patient on the scanner instead of typing name and accession; only open orders are served. Turn it on when the RIS worklist is down, or for a room with no RIS.">
-          <p class="card-tag" data-i18n>MWL SCP</p>
-          <p class="card-desc" data-i18n>Modalities pull their patient list from this PC.</p>
-          <p class="card-why" data-i18n>The tech picks the patient on the scanner instead of typing name and accession; only open orders are served. Turn it on when the RIS worklist is down, or for a room with no RIS.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <p class="card-port" id="portMw"></p>
-        <!-- What to type into the other side, built from status (every IP when there are several). -->
-        <p class="card-connect" id="mwConnect"><span class="cc-k"><span data-i18n>Point the modality at</span>:</span> <span class="cc-v"><b id="mwAet" class="cc-aet">—</b> · <span class="cc-ip" id="mwIps">—</span> · <span class="cc-port" id="mwCPort">—</span></span> <span class="cc-off" id="mwOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="mwConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
-        <dl class="kv">
-          <div><dt data-i18n>Queries</dt><dd id="mwQueries">0</dd></div>
-          <div><dt data-i18n>Matches</dt><dd id="mwMatches">0</dd></div>
-          <div id="mwTlsRow" hidden><dt data-i18n>Security</dt><dd id="mwTls">—</dd></div>
-        </dl>
-        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
-        <p class="card-problem" id="mwProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="mwl" data-cap="logs.read" data-i18n>See the log</button></p>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-test" id="mwTest" type="button" data-svc="mwl" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgWorklist" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <p class="card-test-result" id="mwTestResult" role="status" hidden></p>
-        <div class="drop-hint" data-i18n>point a modality here — it pulls open orders by C-FIND</div>
-      </article>
-
-      <!-- Query/Retrieve: always visible (a primary PACS service, not an emergency one). -->
-      <article class="card" id="qrCard">
-        <header class="card-head">
-          <div class="card-title"><span class="dot" id="qrDot"></span> <span data-i18n>Query/Retrieve</span></div>
-          <button class="btn toggle" id="qrToggle" data-on="false" data-i18n>Start</button>
-          <label class="card-pick"><input type="checkbox" class="pick-box" id="pickQr" data-svc="qr" /> <span data-i18n>Use this</span></label>
-        </header>
-        <div class="card-lede" data-i18n-title="A workstation searches this PC by C-FIND and pulls studies back with C-MOVE or C-GET, answered out of the instance index. Turn it on when other equipment must fetch studies from here instead of waiting to be sent them.">
-          <p class="card-tag" data-i18n>Q/R SCP</p>
-          <p class="card-desc" data-i18n>Workstations search this PC and pull studies back.</p>
-          <p class="card-why" data-i18n>A workstation searches this PC by C-FIND and pulls studies back with C-MOVE or C-GET, answered out of the instance index. Turn it on when other equipment must fetch studies from here instead of waiting to be sent them.</p>
-        </div>
-        <p class="card-warn" data-i18n>Enabled but not running — check the port and the log.</p>
-        <p class="card-port" id="portQr"></p>
-        <!-- What to type into the other side, built from status (every IP when there are several). -->
-        <p class="card-connect" id="qrConnect"><span class="cc-k"><span data-i18n>Point the workstation at</span>:</span> <span class="cc-v"><b id="qrAet" class="cc-aet">—</b> · <span class="cc-ip" id="qrIps">—</span> · <span class="cc-port" id="qrCPort">—</span></span> <span class="cc-off" id="qrOff" hidden data-i18n>not listening</span> <button class="btn ghost tiny cc-copy" type="button" data-copy="qrConnect" data-i18n-aria-label aria-label="Copy the address" data-i18n>Copy</button></p>
-        <dl class="kv">
-          <div><dt data-i18n>Queries</dt><dd id="qrQueries">0</dd></div>
-          <div><dt data-i18n>Matches</dt><dd id="qrMatches">0</dd></div>
-          <div><dt data-i18n>Sent</dt><dd id="qrSent">0</dd></div>
-          <div><dt data-i18n>Failed</dt><dd id="qrFailed">0</dd></div>
-          <div><dt data-i18n>Errors</dt><dd id="qrErr">0</dd></div>
-          <div id="qrTlsRow" hidden><dt data-i18n>Security</dt><dd id="qrTls">—</dd></div>
-        </dl>
-        <!-- Last refusal/failure of this listener (status last_problem), linked to the log filtered to it. -->
-        <p class="card-problem" id="qrProblem" hidden><span class="cp-text"></span> <button class="linkish cp-log" type="button" data-log-kind="qr" data-cap="logs.read" data-i18n>See the log</button></p>
-        <div class="card-tools">
-          <button class="btn ghost tiny card-test" id="qrTest" type="button" data-svc="qr" data-i18n-title title="Connect to this service from this PC and report whether it answers" data-i18n>Test</button>
-          <button class="btn ghost tiny card-cfg cap-btn" type="button" data-settings-group="sgQuery" data-cap="config.read" data-i18n>⚙ Settings</button>
-        </div>
-        <p class="card-test-result" id="qrTestResult" role="status" hidden></p>
-        <!-- The most common Q/R failure in the field. The AE title is filled from status (js/03-status.js),
-             because qr.aet is editable and a hard-coded one goes stale. -->
-        <div class="drop-hint" id="qrHint">—</div>
-      </article>
-            </section>
+            </details>
           </div>
           <!-- Asked only when Worklist or Order intake is picked: what this site can actually scan. -->
           <section class="setup-mods" id="setupMods" hidden>
@@ -402,7 +398,7 @@
         </header>
         <div class="modal-body">
           <details class="order-new" id="orderNew" data-cap="orders.write">
-            <summary data-i18n>➕ New order (manual entry)</summary>
+            <summary data-i18n>New order (manual entry)</summary>
             <p class="order-editing" id="ordEditing" hidden></p>
             <div class="order-form">
               <label><span data-i18n>Accession #</span>
@@ -464,7 +460,7 @@
                  Keyed on data-ostatus, not data-tab, so the generic .panel-tabs handlers ignore it;
                  js/10-orders.js owns its ARIA state. -->
             <div class="hist-tabs" role="tablist">
-              <button class="hist-tab active" id="tab_ordOpen" data-ostatus="open" role="tab" aria-selected="true" tabindex="0" aria-controls="ordersList" data-i18n>🟢 Open</button>
+              <button class="hist-tab active" id="tab_ordOpen" data-ostatus="open" role="tab" aria-selected="true" tabindex="0" aria-controls="ordersList" data-i18n>Open</button>
               <button class="hist-tab" id="tab_ordClosed" data-ostatus="closed" role="tab" aria-selected="false" tabindex="-1" aria-controls="ordersList" data-i18n>✓ Closed</button>
             </div>
             <input type="search" class="list-filter" id="ordFilter" data-i18n-placeholder placeholder="Search accession, patient, ID or exam" data-i18n-aria-label aria-label="Search orders" />
@@ -473,7 +469,7 @@
                    config.read. Label/title/aria-label ship empty (paintBeepBtn() writes them); aria-pressed = MUTED. -->
               <button class="btn ghost tiny" id="ordBeep" aria-pressed="false"></button>
               <button class="btn ghost tiny" id="ordRefresh" data-i18n-title title="Reload orders" data-i18n>↻ Refresh</button>
-              <button class="btn tiny danger" id="ordPurge" data-cap="orders.write" data-i18n-title title="Delete all closed orders" hidden data-i18n>🗑 Purge closed</button>
+              <button class="btn tiny danger" id="ordPurge" data-cap="orders.write" data-i18n-title title="Delete all closed orders" hidden data-i18n>Purge closed</button>
             </div>
           </div>
           <div class="hist-list" id="ordersList" role="tabpanel" tabindex="0" aria-labelledby="tab_ordOpen"></div>
@@ -506,22 +502,17 @@
         <div class="modal-body tabbed">
         <div class="hist-bar panel-tabs">
           <div class="hist-tabs" role="tablist">
-            <button class="hist-tab active" id="tab_history" data-tab="history" data-cap="studies.read" role="tab" aria-selected="true" tabindex="0" aria-controls="dlgHistory"><span data-i18n>History</span></button>
+            <!-- One row for every place a study can be. Received, Outgoing and Sent share the dlgHistory
+                 pane (histGroup picks the folder); Pending and Stuck have their own panes. -->
+            <button class="hist-tab active" id="tab_received" data-tab="received" data-cap="studies.read" role="tab" aria-selected="true" tabindex="0" aria-controls="dlgHistory"><span data-i18n>Received</span></button>
+            <button class="hist-tab" id="tab_outgoing" data-tab="outgoing" data-cap="studies.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgHistory"><span data-i18n>Outgoing</span></button>
+            <button class="hist-tab" id="tab_sent" data-tab="sent" data-cap="studies.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgHistory"><span data-i18n>Sent / Archived</span></button>
             <button class="hist-tab" id="tab_pending" data-tab="pending" data-cap="studies.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgPending"><span data-i18n>Pending</span></button>
             <button class="hist-tab" id="tab_stuck" data-tab="stuck" data-cap="studies.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgStuck"><span data-i18n>Stuck</span></button>
           </div>
         </div>
-        <section class="tabpane" id="dlgHistory" role="tabpanel" aria-labelledby="tab_history">
-          <p class="pane-lede" data-i18n-html>received &amp; sent studies</p>
+        <section class="tabpane" id="dlgHistory" role="tabpanel" aria-labelledby="tab_received">
           <div class="hist-bar">
-            <!-- A toggle, not tabs: aria-pressed is kept by js/09-studies.js loadHistory(). In the order a
-                 study lives: it arrives, waits in the outgoing folder while it is forwarded, then is archived
-                 (only under on_success "move" — under "keep" it stays in Outgoing for good). -->
-            <div class="hist-tabs sub">
-              <button class="hist-tab active" data-group="received" aria-pressed="true" data-i18n>📥 Received</button>
-              <button class="hist-tab" data-group="outgoing" aria-pressed="false" data-i18n>📤 Outgoing</button>
-              <button class="hist-tab" data-group="sent" aria-pressed="false" data-i18n>🗄 Sent / Archived</button>
-            </div>
             <input type="search" class="list-filter" id="histFilter" data-i18n-placeholder placeholder="Filter by patient, ID, accession or description" data-i18n-aria-label aria-label="Filter studies" />
             <div class="hist-tools">
               <button class="btn ghost tiny" id="histRefresh" data-i18n-title title="Rescan folder" data-i18n>↻ Refresh</button>
@@ -529,7 +520,7 @@
               <details class="row-menu">
                 <summary class="btn ghost tiny" data-i18n-title title="Maintenance" data-i18n-aria-label aria-label="Maintenance">⋯</summary>
                 <div class="row-menu-pop">
-                  <button class="danger" id="histDeleteAll" data-cap="studies.delete" data-i18n>🗑 Delete all</button>
+                  <button class="danger" id="histDeleteAll" data-cap="studies.delete" data-i18n>Delete all</button>
                 </div>
               </details>
             </div>
@@ -570,7 +561,7 @@
            holds the shutdown control and API token. -->
       <section class="panel workpanel" id="dlgConfig" hidden>
         <header class="modal-head">
-          <h2><span data-i18n>Configuration</span> <small class="tab-sub" id="configSub"></small></h2>
+          <h2><span data-i18n>Settings</span> <small class="tab-sub" id="configSub"></small></h2>
         </header>
         <div class="modal-body tabbed">
         <!-- 409 stale_config: another Save landed after this tab loaded the config. Persistent, because the
@@ -584,10 +575,10 @@
         <div class="hist-bar panel-tabs">
           <div class="hist-tabs" role="tablist">
             <button class="hist-tab active" id="tab_destinations" data-tab="destinations" data-cap="routing.read" role="tab" aria-selected="true" tabindex="0" aria-controls="dlgDests"><span data-i18n>Destinations</span></button>
-            <button class="hist-tab" id="tab_routing" data-tab="routing" data-cap="routing.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgRouting"><span data-i18n>Routing</span></button>
-            <button class="hist-tab" id="tab_settings" data-tab="settings" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgSettings"><span data-i18n>Settings</span></button>
-            <button class="hist-tab" id="tab_modalities" data-tab="modalities" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgModalities"><span data-i18n>Modalities</span></button>
+            <button class="hist-tab" id="tab_modalities" data-tab="modalities" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgModalities"><span data-i18n>Equipment</span></button>
+            <button class="hist-tab" id="tab_routing" data-tab="routing" data-cap="routing.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgRouting"><span data-i18n>Rules</span></button>
             <button class="hist-tab" id="tab_people" data-tab="people" data-cap="auth.manage" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgPeople"><span data-i18n>People</span></button>
+            <button class="hist-tab" id="tab_settings" data-tab="settings" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgSettings"><span data-i18n>Advanced</span></button>
           </div>
         </div>
         <section class="tabpane" id="dlgDests" role="tabpanel" aria-labelledby="tab_destinations">
@@ -596,7 +587,7 @@
             <div class="table-scroll">
               <table class="grid" id="destTable">
                 <thead>
-                  <tr><th data-i18n>On</th><th data-i18n>Name</th><th data-i18n>Host</th><th data-i18n>Port</th><th data-i18n>AE title</th><th>TLS</th><th data-i18n data-i18n-title title="This PACS has no RIS — Carino runs the worklist for it permanently">No RIS</th><th data-i18n-title title="Watch this node for emergency failover"><span aria-hidden="true">🚨</span> <span data-i18n>Failover</span></th><th></th></tr>
+                  <tr><th data-i18n>On</th><th data-i18n>Name</th><th data-i18n>Host</th><th data-i18n>Port</th><th data-i18n>AE title</th><th>TLS</th><th data-i18n data-i18n-title title="This PACS has no RIS — Carino runs the worklist for it permanently">No RIS</th><th data-i18n-title title="Watch this node for emergency failover"><span aria-hidden="true"></span> <span data-i18n>Failover</span></th><th></th></tr>
                 </thead>
                 <tbody id="destBody"></tbody>
               </table>
@@ -653,7 +644,8 @@
               <div class="settings">
               <fieldset>
                 <legend data-i18n>Receiver (SCP)</legend>
-                <label class="check"><input id="scpEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="scpEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>AE title</span> <input id="scpAet" maxlength="16" /></label>
                 <label><span data-i18n>Bind address</span> <input id="scpBind" /></label>
                 <label><span data-i18n>Port</span> <input id="scpPort" type="number" min="1" max="65535" required /></label>
@@ -675,7 +667,8 @@
               <div class="settings">
               <fieldset>
                 <legend data-i18n>Auto-send (SCU)</legend>
-                <label class="check"><input id="scuEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="scuEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>Calling AE title</span> <input id="scuAet" maxlength="16" /></label>
                 <label><span data-i18n>Watch folder</span> <input id="scuDir" /></label>
                 <label><span data-i18n>Poll interval (s)</span> <input id="scuPoll" type="number" min="1" step="1" /></label>
@@ -704,7 +697,8 @@
               </fieldset>
               <fieldset>
                 <legend data-i18n>Modality Worklist (MWL)</legend>
-                <label class="check"><input id="mwlEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="mwlEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>Worklist AE title</span> <input id="mwlAet" maxlength="16" /></label>
                 <label><span data-i18n>Bind address</span> <input id="mwlBind" /></label>
                 <label><span data-i18n>Port</span> <input id="mwlPort" type="number" min="1" max="65535" placeholder="11114" required /></label>
@@ -715,11 +709,12 @@
                   <label><span data-i18n>TLS private key (PEM)</span> <input id="mwlTlsKey" data-i18n-placeholder placeholder="path to server.key" /></label>
                   <label><span data-i18n>Client-cert CA — mutual TLS</span> <input id="mwlTlsCa" data-i18n-placeholder placeholder="blank = don't require client certs" /></label>
                 </div>
-                <p class="hint hint-t2" data-i18n-html>Point a modality at this AE / port as its <em>Modality Worklist</em> source. It pulls every <em>open</em> order (from 📋 Orders) by C-FIND; set an order's <em>Target modality AE</em> to steer it to one station. The order's Study UID is burned into the exam, so the returned study reconciles exactly.</p>
+                <p class="hint hint-t2" data-i18n-html>Point a modality at this AE / port as its <em>Modality Worklist</em> source. It pulls every <em>open</em> order (from Orders) by C-FIND; set an order's <em>Target modality AE</em> to steer it to one station. The order's Study UID is burned into the exam, so the returned study reconciles exactly.</p>
               </fieldset>
               <fieldset>
                 <legend data-i18n>Emergency RIS</legend>
-                <label class="check"><input id="risEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="risEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>Bind address</span> <input id="risBind" /></label>
                 <label><span data-i18n>Port</span> <input id="risPort" type="number" min="1" max="65535" placeholder="2575" required /></label>
                 <label><span data-i18n>Order store folder</span> <input id="risDir" data-i18n-placeholder placeholder="where orders.json is kept" /></label>
@@ -731,7 +726,7 @@
                 </label>
                 <label class="check"><input id="risAutoClose" type="checkbox" /> <span data-i18n>Auto-close a matched order when its study arrives</span></label>
                 <label><span data-i18n>Accept HL7 only from these hosts</span> <input id="risHosts" data-i18n-placeholder placeholder="comma-separated IPs, blank = any" /></label>
-                <p class="hint hint-t2" data-i18n-html>Point a RIS (or an HL7 test sender) at this host:port over MLLP to feed <code>ORM^O01</code> orders, or hand-key them in <em>📋 Orders</em>. Tell the tech to type the <em>Accession #</em> into the modality — that's what matches the study back to its order. Image delivery is never blocked by a missing match.</p>
+                <p class="hint hint-t2" data-i18n-html>Point a RIS (or an HL7 test sender) at this host:port over MLLP to feed <code>ORM^O01</code> orders, or hand-key them in <em>Orders</em>. Tell the tech to type the <em>Accession #</em> into the modality — that's what matches the study back to its order. Image delivery is never blocked by a missing match.</p>
               </fieldset>
               <!-- Another RIS's worklist: not a service this appliance runs, an address it queries on demand
                    when diagnosing a modality that doesn't see its schedule. -->
@@ -750,7 +745,8 @@
               <div class="settings">
               <fieldset>
                 <legend data-i18n>Print receiver</legend>
-                <label class="check"><input id="prnEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="prnEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>Printer AE title</span> <input id="prnAet" maxlength="16" /></label>
                 <label><span data-i18n>Bind address</span> <input id="prnBind" /></label>
                 <label><span data-i18n>Port</span> <input id="prnPort" type="number" min="1" max="65535" required /></label>
@@ -771,7 +767,7 @@
                 </div>
                 <!-- The address a modality engineer types in, from status (same line as the Services card). -->
                 <p class="hint hint-t2 set-connect" id="prnConnect"></p>
-                <p class="hint hint-t2" data-i18n-html>Point a print-only modality at this AE / port as its DICOM printer. Each captured film is queued in <em>📎 Pending</em> for you to identify, then Approve to convert to DICOM and forward.</p>
+                <p class="hint hint-t2" data-i18n-html>Point a print-only modality at this AE / port as its DICOM printer. Each captured film is queued in <em>Pending</em> for you to identify, then Approve to convert to DICOM and forward.</p>
               </fieldset>
               </div>
             </details>
@@ -780,7 +776,8 @@
               <div class="settings">
               <fieldset>
                 <legend data-i18n>Query/Retrieve (Q/R SCP)</legend>
-                <label class="check"><input id="qrEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
+                <!-- On/off is the Start/Stop on Home; this box is kept, out of sight, because Save writes it. -->
+                <label class="check run-flag"><input id="qrEnabled" type="checkbox" /> <span data-i18n>Run this service (also at startup)</span></label>
                 <label><span data-i18n>Q/R AE title</span> <input id="qrAetIn" maxlength="16" placeholder="CARINOQR" /></label>
                 <label><span data-i18n>Bind address</span> <input id="qrBind" /></label>
                 <label><span data-i18n>Port</span> <input id="qrPort" type="number" min="1" max="65535" placeholder="11115" required /></label>
@@ -831,13 +828,13 @@
               <div class="settings">
               <fieldset>
                 <legend data-i18n>Emergency failover</legend>
-                <label class="check"><input id="emgArmed" type="checkbox" /> <span data-i18n>Arm failover — monitor the 🚨 destinations and prompt if one goes offline</span></label>
+                <label class="check"><input id="emgArmed" type="checkbox" /> <span data-i18n>Arm failover — monitor the destinations and prompt if one goes offline</span></label>
                 <label><span data-i18n>Probe interval (s)</span> <input id="emgProbe" type="number" min="1" step="1" placeholder="30" /></label>
                 <label><span data-i18n>Offline after (s)</span> <input id="emgThreshold" type="number" min="0" step="1" placeholder="120" /></label>
                 <label><span data-i18n>Recovery — good probes to declare back</span> <input id="emgRecovery" type="number" min="1" step="1" placeholder="2" /></label>
                 <label class="check"><input id="emgAuto" type="checkbox" /> <span data-i18n>Activate automatically (skip the prompt)</span></label>
                 <label class="check"><input id="emgHold" type="checkbox" /> <span data-i18n-html>Hold &amp; forward — queue received studies for the primary while active</span></label>
-                <p class="hint hint-t2" data-i18n-html>Tick a destination's 🚨 box (in <em>Destinations</em>) to mark it a primary. When it's unreachable past the threshold you get a pop-up to activate the emergency worklist; studies received meanwhile are held and back-filled when it returns.</p>
+                <p class="hint hint-t2" data-i18n-html>Tick a destination's box (in <em>Destinations</em>) to mark it a primary. When it's unreachable past the threshold you get a pop-up to activate the emergency worklist; studies received meanwhile are held and back-filled when it returns.</p>
               </fieldset>
               </div>
             </details>
@@ -979,23 +976,22 @@
            Not named "Records": clinicians read that as medical records. -->
       <section class="panel workpanel" id="dlgActivity" hidden>
         <header class="modal-head">
-          <h2><span data-i18n>Activity</span> <small class="tab-sub" id="activitySub"></small></h2>
+          <h2><span data-i18n>Log</span> <small class="tab-sub" id="activitySub"></small></h2>
         </header>
         <div class="modal-body tabbed">
         <div class="hist-bar panel-tabs">
           <div class="hist-tabs" role="tablist">
-            <button class="hist-tab active" id="tab_logs" data-tab="logs" data-cap="logs.read" role="tab" aria-selected="true" tabindex="0" aria-controls="dlgLogs"><span data-i18n>Logs</span></button>
-            <button class="hist-tab" id="tab_connections" data-tab="connections" data-cap="logs.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgConnections"><span data-i18n>Connections</span></button>
+            <button class="hist-tab active" id="tab_logs" data-tab="logs" data-cap="logs.read" role="tab" aria-selected="true" tabindex="0" aria-controls="dlgLogs"><span data-i18n>Log</span></button>
             <button class="hist-tab" id="tab_audit" data-tab="audit" data-cap="audit.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgAudit"><span data-i18n>Audit</span></button>
-            <button class="hist-tab" id="tab_caught" data-tab="caught" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgCaught"><span data-i18n>Worklist probes</span></button>
-            <button class="hist-tab" id="tab_asks" data-tab="asks" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgAsks"><span data-i18n>Worklist queries</span></button>
+            <!-- Connections, worklist probes and worklist queries: diagnostics, one pane, each part gated on its own. -->
+            <button class="hist-tab" id="tab_trouble" data-tab="trouble" data-cap="logs.read config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgTrouble"><span data-i18n>Troubleshooting</span></button>
           </div>
         </div>
         <section class="tabpane" id="dlgLogs" role="tabpanel" aria-labelledby="tab_logs">
           <!-- Filters work on the lines already drawn (the whole engine ring, see pollLog), so they are
                instant; the day's file covers anything older. #activity/logs?kind=print presets the chip. -->
           <div class="log-bar">
-            <div class="log-kinds" id="logKinds" role="group" data-i18n-aria-label aria-label="Show one service"></div>
+            <select class="log-kinds" id="logKinds" data-i18n-aria-label aria-label="Show one service"></select>
             <label class="check log-errs"><input type="checkbox" id="logErrOnly" /> <span data-i18n>Errors and warnings only</span></label>
             <input class="log-q" id="logQuery" type="search" data-i18n-placeholder placeholder="Filter the lines" data-i18n-aria-label aria-label="Filter the lines" />
           </div>
@@ -1008,44 +1004,50 @@
             <button class="btn ghost tiny" id="clearLog" type="button" data-i18n>Clear view</button>
           </div>
         </section>
-        <!-- Recent DICOM associations both ways, each with the reason it failed and the fix (pacs/connections.py).
-             In memory only: the last few hundred distinct situations, folded with a count. -->
-        <section class="tabpane" id="dlgConnections" role="tabpanel" aria-labelledby="tab_connections" hidden>
-          <p class="pane-lede" data-i18n>why a transfer worked or did not</p>
-          <div class="hist-bar">
-            <p class="hint hint-flush hint-70ch" data-i18n>Every recent connection to and from this PC: who called whom, what was offered, what was accepted, and — when it failed — what to change and on which machine. Identical attempts are shown once, with a count.</p>
-            <div class="hist-tools">
-              <input class="log-q" id="connPeer" type="search" data-i18n-placeholder placeholder="AE title, address or destination" data-i18n-aria-label aria-label="Show one peer" />
-              <button class="btn ghost tiny" id="connRefresh" data-i18n>↻ Refresh</button>
+        <section class="tabpane" id="dlgTrouble" role="tabpanel" aria-labelledby="tab_trouble" hidden>
+          <!-- Recent DICOM associations both ways, each with the reason it failed and the fix (pacs/connections.py).
+               In memory only: the last few hundred distinct situations, folded with a count. -->
+          <section class="trouble-part" id="dlgConnections" data-cap="logs.read">
+            <h3 class="trouble-h" data-i18n>Connections</h3>
+            <p class="pane-lede" data-i18n>why a transfer worked or did not</p>
+            <div class="hist-bar">
+              <p class="hint hint-flush hint-70ch" data-i18n>Every recent connection to and from this PC: who called whom, what was offered, what was accepted, and — when it failed — what to change and on which machine. Identical attempts are shown once, with a count.</p>
+              <div class="hist-tools">
+                <input class="log-q" id="connPeer" type="search" data-i18n-placeholder placeholder="AE title, address or destination" data-i18n-aria-label aria-label="Show one peer" />
+                <button class="btn ghost tiny" id="connRefresh" data-i18n>↻ Refresh</button>
+              </div>
             </div>
-          </div>
-          <div class="hist-list" id="connList"></div>
-        </section>
-        <!-- What another RIS answered when queried as one of our modalities. A record, never a queue; see
-             pacs/caught.py. -->
-        <section class="tabpane" id="dlgCaught" role="tabpanel" aria-labelledby="tab_caught" hidden>
-          <p class="pane-lede" data-i18n>what another RIS answered</p>
-          <div class="hist-bar">
-            <p class="hint hint-flush hint-70ch" data-i18n-html>Take the modality off the network, then use <em>Test worklist</em> on its row under Configuration → Modalities. This asks the other RIS five questions using that modality's own AE title, relaxing one key at a time; the differences between the answers are what locate the fault.</p>
-            <div class="hist-tools">
-              <button class="btn ghost tiny" id="caughtRefresh" data-i18n>↻ Refresh</button>
-              <button class="btn tiny danger" id="caughtClear" data-i18n>🗑 Clear</button>
+            <div class="hist-list" id="connList"></div>
+          </section>
+          <!-- What another RIS answered when queried as one of our modalities. A record, never a queue; see
+               pacs/caught.py. -->
+          <section class="trouble-part" id="dlgCaught" data-cap="config.read">
+            <h3 class="trouble-h" data-i18n>Worklist probes</h3>
+            <p class="pane-lede" data-i18n>what another RIS answered</p>
+            <div class="hist-bar">
+              <p class="hint hint-flush hint-70ch" data-i18n-html>Take the modality off the network, then use <em>Test worklist</em> on its row under Settings → Equipment. This asks the other RIS five questions using that modality's own AE title, relaxing one key at a time; the differences between the answers are what locate the fault.</p>
+              <div class="hist-tools">
+                <button class="btn ghost tiny" id="caughtRefresh" data-i18n>↻ Refresh</button>
+                <button class="btn tiny danger" id="caughtClear" data-i18n>Clear</button>
+              </div>
             </div>
-          </div>
-          <div class="hist-list" id="caughtList"></div>
-        </section>
-        <!-- Every attribute each modality's worklist query asks for, and how our answer carried it.
-             Tag names and counts only, never values; see pacs/mwlasks.py. -->
-        <section class="tabpane" id="dlgAsks" role="tabpanel" aria-labelledby="tab_asks" hidden>
-          <p class="pane-lede" data-i18n>what each modality asks the worklist for</p>
-          <div class="hist-bar">
-            <p class="hint hint-flush hint-70ch" data-i18n>Each time a modality pulls its worklist, its query lists the attributes it wants: the ones it filled in are filters, the empty ones are what it wants filled. Missing ones are what its screen shows blank. Only attribute names are kept, never patient values.</p>
-            <div class="hist-tools">
-              <button class="btn ghost tiny" id="asksRefresh" data-i18n>↻ Refresh</button>
-              <button class="btn tiny danger" id="asksClear" data-i18n>🗑 Clear</button>
+            <div class="hist-list" id="caughtList"></div>
+          </section>
+          <!-- Every attribute each modality's worklist query asks for, and how our answer carried it.
+               Tag names and counts only, never values; see pacs/mwlasks.py. -->
+          <section class="trouble-part" id="dlgAsks" data-cap="config.read">
+            <h3 class="trouble-h" data-i18n>Worklist queries</h3>
+            <p class="pane-lede" data-i18n>what each modality asks the worklist for</p>
+            <div class="hist-bar">
+              <p class="hint hint-flush hint-70ch" data-i18n>Each time a modality pulls its worklist, its query lists the attributes it wants: the ones it filled in are filters, the empty ones are what it wants filled. Missing ones are what its screen shows blank. Only attribute names are kept, never patient values.</p>
+              <div class="hist-tools">
+                <button class="btn ghost tiny" id="asksRefresh" data-i18n>↻ Refresh</button>
+                <button class="btn tiny danger" id="asksClear" data-i18n>Clear</button>
+              </div>
             </div>
-          </div>
-          <div class="hist-list" id="asksList"></div>
+            <div class="hist-list" id="asksList"></div>
+          </section>
+
         </section>
 
         <section class="tabpane" id="dlgAudit" role="tabpanel" aria-labelledby="tab_audit" hidden>
@@ -1086,7 +1088,7 @@
               <button class="btn ghost tiny" id="dpOpenDests" hidden data-i18n>Open Destinations</button>
               <button class="btn tiny" id="dpCreate" data-i18n-title title="Start a second archive on this machine and point a destination at it" data-i18n>Create peer</button>
               <!-- Hidden until the first render says a peer exists (a dead offer reads as broken). -->
-              <button class="btn tiny danger" id="dpDiscard" hidden data-i18n-title title="Stop the peer and delete everything it stored" data-i18n>🗑 Discard</button>
+              <button class="btn tiny danger" id="dpDiscard" hidden data-i18n-title title="Stop the peer and delete everything it stored" data-i18n>Discard</button>
             </div>
           </div>
           <div class="hist-list" id="dpState"></div>
@@ -1189,7 +1191,7 @@
         <details class="row-menu">
           <summary class="btn tiny ghost" data-i18n-title title="More actions">⋯</summary>
           <div class="row-menu-pop">
-            <button class="hist-attach" data-cap="studies.send" data-i18n-title title="Add a PDF/image to this study as a new series" data-i18n>📎 Add PDF/image</button>
+            <button class="hist-attach" data-cap="studies.send" data-i18n-title title="Add a PDF/image to this study as a new series" data-i18n>Add PDF/image</button>
             <button class="hist-edit" data-cap="studies.read" data-i18n-title title="Open this study in Carino DICOM Editor" hidden data-i18n>✎ Edit tags</button>
             <button class="hist-copy" data-cap="studies.read" data-i18n>Copy path</button>
             <button class="hist-open" data-cap="studies.read" data-i18n-title title="Opens the folder on the machine running Carino DICOM" hidden data-i18n>Open folder</button>
@@ -1280,8 +1282,8 @@
         <div class="order-sub"></div>
       </div>
       <div class="hist-actions">
-        <button class="btn tiny order-capture" data-cap="orders.write" data-i18n-title title="Add an exported PDF/image to this order — it is sent as a study and the order is closed" data-i18n>📎 Add PDF/image</button>
-        <button class="btn tiny order-eye" data-cap="orders.write" hidden data-i18n-title title="Make eye photos for this order in the editor (Ophthalmic Photography) — they are sent as its study and the order is closed" data-i18n>👁 Add eye photos</button>
+        <button class="btn tiny order-capture" data-cap="orders.write" data-i18n-title title="Add an exported PDF/image to this order — it is sent as a study and the order is closed" data-i18n>Add PDF/image</button>
+        <button class="btn tiny order-eye" data-cap="orders.write" hidden data-i18n-title title="Make eye photos for this order in the editor (Ophthalmic Photography) — they are sent as its study and the order is closed" data-i18n>Add eye photos</button>
         <button class="btn tiny ghost order-edit" data-cap="orders.write" data-i18n>✎ Edit</button>
         <button class="btn tiny danger order-cancel" data-cap="orders.write" data-i18n-title title="Cancel this order (it moves to Closed)" data-i18n>Cancel</button>
         <button class="btn tiny ghost order-del" data-cap="orders.write" data-i18n-title title="Delete permanently" data-i18n>Delete</button>

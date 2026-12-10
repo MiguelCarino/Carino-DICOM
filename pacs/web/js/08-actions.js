@@ -419,7 +419,7 @@ async function selfTest(service, btn, print) {
     if (out) {
       out.className = "card-test-result " + (r.ok ? "ok" : "bad");
       out.textContent = (r.ok ? "✓ " : "✗ ") + (r.message || "") + (r.ms != null ? " (" + r.ms + " ms)" : "")
-        + (print && r.ok ? " " + T("The test sheet lands in 📎 Pending — discard it there.") : "");
+        + (print && r.ok ? " " + T("The test sheet lands in Pending — discard it there.") : "");
     }
   } catch (e) {
     if (out) { out.className = "card-test-result bad"; out.textContent = "✗ " + e.message; }

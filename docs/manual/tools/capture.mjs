@@ -3,14 +3,14 @@
  *   node capture.mjs <lang> <outDir> [baseUrl] [token] [mode]
  *
  * mode: "panels" (default) — every figure the dashboard holds, and the bundled
- *                            editor. The dashboard is six nav rows now, and
+ *                            editor. The dashboard is five nav rows now, and
  *                            most of these figures are a tab inside one of
  *                            them, so a figure is a row click and then a tab
  *                            click (see open() below).
  *       "setup"            — the token gate and the first-run service chooser,
  *                            which only exist on an appliance that has never
  *                            been set up (see README.md)
- *       "people"           — the People tab of Configuration and the profile
+ *       "people"           — the People tab of Settings and the profile
  *                            picker, which only exist on one that has. Run this
  *                            LAST: it is the one that leaves the instance
  *                            changed.
@@ -108,12 +108,18 @@ const signIn = async () => evaluate(`(async () => {
 })()`).then(hidden => { if (!hidden) throw new Error('sign-in did not dismiss the gate'); });
 
 /* Put a figure on screen: click the nav ROW that owns it, then the TAB inside
- * that row's panel. The sidebar is six rows now, and most of what the manual
- * photographs no longer has a nav button of its own: History, Pending and Stuck
- * are tabs of Studies; Destinations, Routing, Settings and People are tabs of
- * Configuration, with Modalities; Logs, Audit and Worklist probes are tabs of
- * Activity. The old one-click form
- * looked for buttons that eight of these figures no longer have.
+ * that row's panel. The sidebar is five rows now — Home, Studies, Orders,
+ * Settings, Log — and most of what the manual photographs is a tab: Received,
+ * Outgoing, Sent / Archived, Pending and Stuck are tabs of Studies;
+ * Destinations, Equipment, Rules, People and Advanced are tabs of Settings; Log,
+ * Audit and Troubleshooting are tabs of Log. The panels and the tabs keep their
+ * old element ids and data-tab values (Home is still dlgServices, Settings is
+ * dlgConfig, Log is dlgActivity, Advanced is data-tab="settings"), which is
+ * what this file clicks; the labels a reader sees are the new ones.
+ *
+ * `scrollTo`, when given, is an element id inside the pane to scroll to the top
+ * of the view before the picture is taken: the Troubleshooting tab stacks three
+ * parts, and the manual's figure is of the second one.
  *
  * Both the panel and the pane are checked, because a pane's `hidden` no longer
  * says anything about whether its panel is open: the tab strips are reconciled
@@ -125,7 +131,7 @@ const signIn = async () => evaluate(`(async () => {
  * kept here, so a tab that is renamed or moved to another panel is followed
  * automatically instead of silently capturing the wrong pane.
  */
-const open = (panel, tab) => evaluate(`(async () => {
+const open = (panel, tab, scrollTo) => evaluate(`(async () => {
   const row = document.querySelector('.navbtn[data-panel="${panel}"]');
   if (!row) return 'no nav row';
   if (row.hidden) return 'nav row hidden for this profile';
@@ -142,6 +148,10 @@ ${tab ? `  const t = ${JSON.stringify([].concat(tab))}
   await new Promise(r => setTimeout(r, 1600));
   const pane = document.getElementById(t.getAttribute('aria-controls'));
   if (!pane || pane.hidden) return 'pane stayed hidden';
+` : ''}${scrollTo ? `  const s = document.getElementById(${JSON.stringify(scrollTo)});
+  if (!s || s.hidden || s.offsetParent === null) return 'nothing to scroll to';
+  s.scrollIntoView({ block: 'start' });
+  await new Promise(r => setTimeout(r, 600));
 ` : ''}  return 'ok';
 })()`);
 
@@ -162,7 +172,7 @@ if (MODE === 'setup') {
   await shot('gate-people');
   await signIn();
   await sleep(2000);
-  // People is the last tab of Configuration (after Modalities). Thrown rather than named: this
+  // People is a tab of Settings (after Rules). Thrown rather than named: this
   // mode captures one figure, so there is nothing left to salvage by going on,
   // and 'tab hidden for this profile' here means the token this run signed in
   // with does not hold auth.manage.
@@ -175,14 +185,18 @@ if (MODE === 'setup') {
   await signIn();
   await sleep(2500);
 
-  // Nav row, tab within it, figure name. The names are what every manual
-  // references, so they stay as they are however the dashboard is rearranged —
-  // only the route to each one moves. Overview, Services and Orders have no tab
-  // strip and take null.
+  // Nav row, tab within it, figure name, and optionally a part of the pane to
+  // scroll to. The names are what every manual references, so they stay as
+  // they are however the dashboard is rearranged — only the route to each one
+  // moves: `services` is Home, `history` is the Received tab of Studies,
+  // `settings` is the Advanced tab of Settings, `modalities` is its Equipment
+  // tab, `routing` its Rules tab, and `probes` is the Worklist probes part of
+  // the Troubleshooting tab of Log. Home and Orders have no tab strip and take
+  // null. There is no `overview` any more: Overview was folded into Home, and
+  // its figure with it.
   const FIGURES = [
-    ['dlgOverview', null,           'overview'],
     ['dlgServices', null,           'services'],
-    ['dlgStudies',  'history',      'history'],
+    ['dlgStudies',  'received',     'history'],
     ['dlgOrders',   null,           'orders'],
     ['dlgStudies',  'pending',      'pending'],
     ['dlgStudies',  'stuck',        'stuck'],
@@ -192,12 +206,10 @@ if (MODE === 'setup') {
     ['dlgConfig',   'modalities',   'modalities'],
     ['dlgActivity', 'logs',         'logs'],
     ['dlgActivity', 'audit',        'audit'],
-    // The tab is labelled "Worklist probes"; its data-tab may still be the
-    // older "caught", so both are tried (see open()).
-    ['dlgActivity', ['probes', 'caught'], 'probes'],
+    ['dlgActivity', 'trouble',      'probes', 'dlgCaught'],
   ];
-  for (const [panel, tab, name] of FIGURES) {
-    const ok = await open(panel, tab);
+  for (const [panel, tab, name, scrollTo] of FIGURES) {
+    const ok = await open(panel, tab, scrollTo);
     // Named rather than thrown: one figure that would not open should not cost
     // the others, and a silent gap in the output is how a missing figure
     // gets shipped.

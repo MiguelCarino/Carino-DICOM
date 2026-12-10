@@ -428,7 +428,7 @@ none are quoted here to go stale:
 node pacs/web/tests/i18n-parity.mjs               # four locales at parity
 node pacs/web/tests/dashboard-auth.e2e.mjs        # the login flow, in a real DOM
 node pacs/web/tests/stuck-panel.e2e.mjs
-node pacs/web/tests/connections-panel.e2e.mjs  # Activity → Connections, real refusals
+node pacs/web/tests/connections-panel.e2e.mjs  # Log → Troubleshooting, real refusals
 node pacs/web/tests/eye-photos.e2e.mjs         # order → editor Create → photos filed back
 node pacs/web/tests/order-form-layout.e2e.mjs  # the New order form fits its panel, 10 widths × 5 languages
 node pacs/web/tests/list-rows-layout.e2e.mjs   # Orders and Studies rows keep their buttons inside the panel

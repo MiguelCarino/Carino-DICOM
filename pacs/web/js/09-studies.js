@@ -165,9 +165,6 @@ let histReq = 0;
 
 async function loadHistory() {
   const list = $("histList");
-  // Received/Outgoing/Sent is a toggle: aria-pressed follows whichever group is loading.
-  document.querySelectorAll("#dlgHistory .hist-tab[data-group]").forEach((t) =>
-    t.setAttribute("aria-pressed", t.dataset.group === histGroup ? "true" : "false"));
   capGate($("dlgHistory"));
   // An empty maintenance menu is not offered.
   const delAll = $("histDeleteAll");
@@ -252,7 +249,7 @@ function histEmptyText() {
    record the Stuck tab reads. The worst file decides a chip; the ones that need an operator open Stuck. */
 const DEST_STATE = {
   sent:     { icon: "✓", label: () => T("sent") },
-  sending:  { icon: "⏳", label: (d) => TF("sending {sent}/{n}", { sent: d.sent, n: d.files }) },
+  sending:  { icon: "", label: (d) => TF("sending {sent}/{n}", { sent: d.sent, n: d.files }) },
   retrying: { icon: "⚠", label: (d) => TF("failed, retrying {sent}/{n}", { sent: d.sent, n: d.files }) },
   stuck:    { icon: "⛔", label: () => T("stuck") },
   held:     { icon: "⏸", label: () => T("held") },
@@ -984,7 +981,7 @@ function pendingRow(it) {
       inp.classList.add("locked");
       const lock = document.createElement("span");
       lock.className = "pf-lock";
-      lock.textContent = "🔒";
+      lock.textContent = "";
       lock.title = T("Hidden for your profile — kept exactly as it is");
       inp.parentElement.querySelector("span").appendChild(lock);
     } else {
@@ -1166,7 +1163,7 @@ async function approvePending(row, btn) {
   // One line naming who it becomes and where it goes; nothing can be taken back once it is sent.
   const shown = (key, fallback) => {
     const inp = row.querySelector(PEND_FIELDS.find((f) => f[1] === key)[0]);
-    return inp.dataset.locked ? "🔒" : (inp.value.trim() || fallback || "");
+    return inp.dataset.locked ? "" : (inp.value.trim() || fallback || "");
   };
   const who = [shown("patient", T("(no name)")),
                shown("patient_id") ? TF("ID {id}", { id: shown("patient_id") }) : "",

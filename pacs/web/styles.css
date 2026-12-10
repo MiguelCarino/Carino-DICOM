@@ -335,7 +335,7 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 }
 .navbtn:hover { border-color: var(--accent); color: var(--accent); }
 .navbtn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-faint); }
-.navbtn .nav-ico { width: 1.15em; text-align: center; flex-shrink: 0; }
+.navbtn .nav-ico { width: 1.15em; height: 1.15em; text-align: center; flex-shrink: 0; }
 /* Only the label may shrink, so a long word ellipsises instead of pushing the badges out. */
 .navbtn > span:not(.nav-ico) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .navrow .badge {
@@ -1327,7 +1327,9 @@ body.contact-lost .kv dd { opacity: .35; filter: grayscale(1); }
 
 /* Logs toolbar, kind tags, footer. */
 .log-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; flex: 0 0 auto; }
-.log-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+/* One drop-down of services (it was a row of eleven chips). */
+.log-kinds { background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 6px; padding: 6px 9px; font-family: var(--mono); font-size: .74rem; }
 .log-chip { font-family: var(--mono); font-size: .64rem; text-transform: uppercase; letter-spacing: .06em;
   padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
 .log-chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-faint); }
@@ -1422,3 +1424,37 @@ tr.dest-suspect .d-host, tr.dest-suspect .d-port { border-color: var(--warn); }
 .setup-mods h3 { margin: 0 0 4px; font-size: 1rem; }
 tr.mod-suspect .m-mod { border-color: var(--warn); }
 .settings fieldset.wide-set { grid-column: 1 / -1; }
+
+/* ---- Home: the old Overview on top of the service cards ----
+   Tiles first (no patient data), then the cards, then the patient-naming boxes in a closed
+   <details>. In the first-run chooser only the cards show. */
+.ov-home { margin-bottom: 18px; }
+#dlgServices.setup .ov-home, #dlgServices.setup .ov-more { display: none; }
+.ov-more { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 0 16px; }
+.ov-more > summary { cursor: pointer; padding: 12px 0; color: var(--muted); font-size: .82rem; }
+.ov-more > summary:hover { color: var(--accent); }
+.ov-more[open] { padding-bottom: 16px; }
+.ov-more .ov-grid { margin-top: 4px; }
+
+/* A service this PC does not use (no .chosen) folds to its name, one line and Start, and goes
+   after the ones in use; Start is quiet so the eye lands on what is running. */
+#dlgServices:not(.setup) .card:not(.chosen) { order: 1; padding-block: 14px; align-self: start; }
+#dlgServices:not(.setup) .card:not(.chosen) :is(.kv, .card-port, .card-connect, .card-problem, .card-tools,
+  .card-test-result, .card-since, .drop-hint, .card-tag) { display: none; }
+#dlgServices:not(.setup) .card:not(.chosen) .card-lede { margin-bottom: 0; }
+#dlgServices:not(.setup) .card:not(.chosen) .btn.toggle {
+  background: transparent; color: var(--muted); border: 1px solid var(--border); }
+#dlgServices:not(.setup) .card:not(.chosen) .btn.toggle:hover { color: var(--accent); border-color: var(--accent); }
+/* Folders are in Settings → Advanced and under "This machine"; on a card they were three lines of path. */
+#dlgServices:not(.setup) .card .kv > div:has(> dd.path) { display: none; }
+
+/* Settings → Advanced: on/off lives on Home's Start/Stop; the box stays in the form for Save. */
+.run-flag { display: none !important; }
+
+/* Log → Troubleshooting: three diagnostics stacked, each gated on its own capability. */
+.trouble-part + .trouble-part { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
+.trouble-part[hidden] { display: none; }
+.trouble-h { margin: 0 0 2px; font-size: .95rem; }
+
+/* The tab strip right under the title already names every tab; the title's echo of it was noise. */
+.modal-head .tab-sub { display: none; }

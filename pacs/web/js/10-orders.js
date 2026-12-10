@@ -463,7 +463,7 @@ function captureForOrder(o, btn) {
 /* Eye photos: the editor's Create → Eye photo opens on the order (a *.carino-create.json over the
    Carino Bridge, with the identity the worklist would serve a modality) and posts the files it
    makes back here, carrying the reply token made for that order. They are filed with this page's
-   own session by POST /api/ris/orders/photos (orders.write, as 📎 above), so the editor is given
+   own session by POST /api/ris/orders/photos (orders.write, as above), so the editor is given
    no credential and no CORS. Only the editor's origin is listened to, and a token names the one
    order its files may go to. */
 const eyeReplies = new Map();            // reply token → { order, origin, busy }

@@ -4,17 +4,22 @@
 // Overview leads the nav, but Services is the landing panel: an unattended screen must not show patient names.
 // dlgDevPeer is not in LANDING_ORDER: a bench tool is never a landing panel, and the hidden-nav
 // refusal in showPanel also blocks a #devpeer deep link on builds without the flag.
-const PANELS = ["dlgOverview", "dlgServices", "dlgStudies", "dlgOrders", "dlgConfig", "dlgActivity",
+// dlgOverview is no longer a panel: its content is the top of Home (dlgServices).
+const PANELS = ["dlgServices", "dlgStudies", "dlgOrders", "dlgConfig", "dlgActivity",
                 "dlgDevPeer"];
 // Absorbed panels survive as PANE ids so old #dlgStuck-style bookmarks and id-scoped CSS still resolve.
 const PANEL_TABS = {
-  dlgStudies:  { history: "dlgHistory", pending: "dlgPending", stuck: "dlgStuck" },
+  // Received, Outgoing and Sent are one pane (dlgHistory) showing three folders; HIST_GROUPS says which.
+  dlgStudies:  { received: "dlgHistory", outgoing: "dlgHistory", sent: "dlgHistory",
+                 pending: "dlgPending", stuck: "dlgStuck" },
   dlgConfig:   { destinations: "dlgDests", routing: "dlgRouting", settings: "dlgSettings",
                  modalities: "dlgModalities", people: "dlgPeople" },
-  dlgActivity: { logs: "dlgLogs", connections: "dlgConnections", audit: "dlgAudit", caught: "dlgCaught", asks: "dlgAsks" },
+  // Connections, worklist probes and worklist queries are one Troubleshooting pane (dlgTrouble).
+  dlgActivity: { logs: "dlgLogs", audit: "dlgAudit", trouble: "dlgTrouble" },
 };
+const HIST_GROUPS = ["received", "outgoing", "sent"];
 // Configuration opens on Destinations, not Settings (densest pane, holds the shutdown control).
-const DEFAULT_TAB = { dlgStudies: "history", dlgConfig: "destinations", dlgActivity: "logs" };
+const DEFAULT_TAB = { dlgStudies: "received", dlgConfig: "destinations", dlgActivity: "logs" };
 // Last tab per panel; written only by selectTab.
 const activeTab = Object.assign({}, DEFAULT_TAB);
 
@@ -43,21 +48,30 @@ const tabLoaders = {
   dlgLogs: loadLogDays,
   // No fetch: registry comes with the config; redraw in case another tab's Save rewrote it.
   dlgModalities: () => renderMods(loadedModalities),
-  dlgCaught: loadCaught,
-  dlgAsks: loadAsks,
-  dlgConnections: loadConnections,
+  // Each part keeps its own capability: connections need logs.read, the worklist parts config.read.
+  dlgTrouble: () => {
+    [["dlgConnections", loadConnections], ["dlgCaught", loadCaught], ["dlgAsks", loadAsks]].forEach(([id, load]) => {
+      const part = $(id);
+      if (!part) return;
+      part.hidden = !capAllowed(part);
+      if (!part.hidden) load();
+    });
+  },
 };
 let activePanel = "dlgServices";
 
 /* Landing panel by explicit order, not DOM order: Studies lists every patient's name/ID/DOB and
    Overview prints a patient name, so neither leads. Orders is early for front-desk intake. */
-const LANDING_ORDER = ["dlgServices", "dlgOrders", "dlgStudies", "dlgActivity", "dlgConfig", "dlgOverview"];
+const LANDING_ORDER = ["dlgServices", "dlgOrders", "dlgStudies", "dlgActivity", "dlgConfig"];
 function firstAllowedPanel() {
   for (const id of LANDING_ORDER) {
+    // Home is open to everyone, but it is where services are run: a profile that cannot start or
+    // stop one (Reception) lands on what it is for, and reaches Home from the sidebar.
+    if (id === "dlgServices" && !can("services.control")) continue;
     const b = document.querySelector('.navbtn[data-panel="' + id + '"]');
     if (b && !b.hidden) return id;
   }
-  return "dlgOverview";
+  return "dlgServices";
 }
 function tabStrip(panelId) {
   const p = $(panelId);
@@ -94,10 +108,13 @@ function selectTab(panelId, tabId, opts) {
       b.tabIndex = on ? 0 : -1;             // roving tabindex: one stop per strip
     });
   }
-  Object.entries(tabs).forEach(([tid, paneId]) => {
+  // Several tabs may share a pane, so compare panes, not tab ids.
+  const shown = tabs[tabId];
+  new Set(Object.values(tabs)).forEach((paneId) => {
     const pane = $(paneId);
-    if (pane) pane.hidden = tid !== tabId;
+    if (pane) pane.hidden = paneId !== shown;
   });
+  if (panelId === "dlgStudies" && HIST_GROUPS.includes(tabId)) histGroup = tabId;
   if (load) runActiveLoader();
 }
 
@@ -150,8 +167,8 @@ function showPanel(id, opts) {
     selectTab(id, (opts && opts.tab) || activeTab[id], { load: false });
   }
   runActiveLoader();
-  // Overview is drawn by the status poll; repaint from the last one instead of blank for up to 2s.
-  if (id === "dlgOverview" && lastStatus) renderOverview(lastStatus);
+  // Home's summary is drawn by the status poll; repaint from the last one instead of blank for up to 2s.
+  if (id === "dlgServices" && lastStatus) renderOverview(lastStatus);
   if (!(opts && opts.silent)) writeHash();
 }
 // The first-run chooser reaches Services before capabilities mean anything.
@@ -167,19 +184,7 @@ function goTo(panelId, tabId) {
     panelId = legacy[0];
     tabId = tabId || legacy[1] || null;
   }
-  if (tabId === "received" || tabId === "outgoing" || tabId === "sent") {
-    showPanel(panelId, { tab: "history", silent: true });
-    setHistGroup(tabId);
-    writeHash();
-    return;
-  }
+  if (tabId && TAB_ALIAS[tabId]) tabId = TAB_ALIAS[tabId];
   showPanel(panelId, { tab: tabId });
-}
-// The one writer of histGroup, so the strip and the list cannot disagree.
-function setHistGroup(group) {
-  histGroup = group;
-  document.querySelectorAll("#dlgHistory .hist-tab[data-group]").forEach((t) =>
-    t.classList.toggle("active", t.dataset.group === group));
-  loadHistory();
 }
 

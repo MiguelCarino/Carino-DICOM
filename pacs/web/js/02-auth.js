@@ -49,10 +49,10 @@ function applyCapabilities() {
     b.dataset.forbidden = capAllowed(b) ? "" : "1";
   });
   // Overview tiles/ticker pointing at forbidden panels become inert readouts, not dead clicks.
-  document.querySelectorAll("#dlgOverview [data-panel]").forEach((t) => {
+  document.querySelectorAll("#dlgOverview [data-panel], #ovMore [data-panel]").forEach((t) => {
     t.classList.toggle("ov-inert", !capAllowed(t));
   });
-  // The first-run chooser sits on the ungated Overview; only services.control may open it.
+  // The first-run chooser sits on the ungated Home; only services.control may open it.
   const ovSetup = $("ovSetupOpen");
   if (ovSetup) ovSetup.hidden = !can("services.control");
   // Permissions may have narrowed mid-session: repair tab strips, then leave a now-forbidden panel.
@@ -167,7 +167,7 @@ function renderPicker() {
     // Padlock: shows before the click whether a password will be asked.
     const lock = document.createElement("span");
     lock.className = "person-lock";
-    lock.textContent = p.locked ? "🔒" : "";
+    lock.textContent = p.locked ? "" : "";
     lock.title = p.locked ? T("Needs a password") : T("No password");
     b.appendChild(lock);
     b.addEventListener("click", () => choosePerson(p));

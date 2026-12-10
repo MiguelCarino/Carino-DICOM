@@ -202,11 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
 
   // History Received/Outgoing/Sent, inside the Studies History pane.
-  document.querySelectorAll("#dlgHistory .hist-tab[data-group]").forEach((tab) =>
-    tab.addEventListener("click", () => {
-      setHistGroup(tab.dataset.group);
-    }));
-  $("histKeepGo").addEventListener("click", () => setHistGroup("outgoing"));
+  $("histKeepGo").addEventListener("click", () => goTo("dlgStudies", "outgoing"));
   $("histRefresh").addEventListener("click", loadHistory);
   $("histDeleteAll").addEventListener("click", histDeleteAll);
   // RIS orders: Open/Closed sub-tabs + form + actions.
@@ -331,33 +327,41 @@ document.addEventListener("DOMContentLoaded", () => {
 // One writer (writeHash, via silent pushState), one form: #panel or #panel/tab, using button words
 // (readable over the phone). Legacy #dlgXxx ids still resolve for manuals and bookmarks.
 const HASH_NAME = {
-  dlgOverview: "overview", dlgServices: "services", dlgStudies: "studies",
-  dlgOrders: "orders", dlgConfig: "configuration", dlgActivity: "activity",
+  dlgServices: "home", dlgStudies: "studies",
+  dlgOrders: "orders", dlgConfig: "settings", dlgActivity: "log",
   dlgDevPeer: "devpeer",
 };
 const PANEL_BY_HASH = {};
 Object.entries(HASH_NAME).forEach(([id, name]) => { PANEL_BY_HASH[name] = id; });
+// The words the sidebar used before Home/Settings/Log, still in manuals and bookmarks.
+Object.assign(PANEL_BY_HASH, { overview: "dlgServices", services: "dlgServices",
+                               configuration: "dlgConfig", activity: "dlgActivity" });
+// Tabs that were merged into another: #studies/history, #activity/caught and the like.
+const TAB_ALIAS = { history: "received", connections: "trouble", caught: "trouble", asks: "trouble" };
 // Absorbed panel ids map to their panel/tab (e.g. #dlgStuck -> Studies/stuck).
-const LEGACY_HASH = { dlgOverview: ["dlgOverview"], dlgServices: ["dlgServices"], dlgOrders: ["dlgOrders"] };
+const LEGACY_HASH = { dlgOverview: ["dlgServices"], dlgServices: ["dlgServices"], dlgOrders: ["dlgOrders"] };
 Object.entries(PANEL_TABS).forEach(([panelId, tabs]) =>
-  Object.entries(tabs).forEach(([tabId, paneId]) => { LEGACY_HASH[paneId] = [panelId, tabId]; }));
+  Object.entries(tabs).forEach(([tabId, paneId]) => {
+    if (!LEGACY_HASH[paneId]) LEGACY_HASH[paneId] = [panelId, tabId];   // first tab of a shared pane
+  }));
+Object.assign(LEGACY_HASH, {
+  dlgConnections: ["dlgActivity", "trouble"], dlgCaught: ["dlgActivity", "trouble"],
+  dlgAsks: ["dlgActivity", "trouble"],
+});
 LEGACY_HASH.dlgStudies = ["dlgStudies"];
 LEGACY_HASH.dlgConfig = ["dlgConfig"];
 LEGACY_HASH.dlgActivity = ["dlgActivity"];
 
 let routing = false;              // re-entrancy guard for the resolver
 function currentHash() {
-  if (activePanel === "dlgOverview") return location.hash;   // never persisted, see below
   const name = HASH_NAME[activePanel];
   if (!name) return location.hash;
   const tab = PANEL_TABS[activePanel] ? activeTab[activePanel] : null;
   return "#" + name + (tab ? "/" + tab : "");
 }
-// Overview is deep-linkable but never written to the hash: it shows a patient name and accession,
-// and an unattended screen must not restore to it after a reload or kiosk recovery.
+// Home's patient-naming boxes sit in a closed <details>, so Home may be written to the hash.
 function writeHash() {
   if (routing) return;
-  if (activePanel === "dlgOverview") return;
   const want = currentHash();
   if (!want || want === location.hash) return;
   try { history.pushState(null, "", want); } catch (e) { /* file:// and friends */ }
@@ -370,7 +374,7 @@ function resolveHash(hash) {
   const [path, query] = raw.split("?");
   const [head, tail] = path.split("/");
   let panelId = PANEL_BY_HASH[head];
-  let tabId = tail || null;
+  let tabId = tail ? (TAB_ALIAS[tail] || tail) : null;
   if (query) {
     const q = new URLSearchParams(query);
     if (q.has("kind")) setLogFilter({ kind: q.get("kind") });

@@ -310,7 +310,7 @@ function flagModRow(tr) {
   const off = !!code && site.size > 0 && !site.has(code);
   tr.classList.toggle("mod-suspect", off);
   input.title = off
-    ? TF("{code} is not one of this site's modalities, so no order can be made for this room. Add it in Settings → Worklist and orders, or fix the code.", { code })
+    ? TF("{code} is not one of this site's modalities, so no order can be made for this room. Add it in Settings → Advanced → Worklist and orders, or fix the code.", { code })
     : T("CT, MR, US, CR… used to prefill an order aimed at this room");
 }
 // ---- Modality registry ----
@@ -348,8 +348,8 @@ async function probeModality(tr, btn) {
   try {
     const r = await post("/api/worklist/probe", { station_aet: aet });
     flashNote(r.message || (r.ok ? T("Probe done") : T("Probe failed")), r.ok !== false);
-    // The answer is a probe round in Activity → Worklist probes: go there and mark the new one.
-    if (r.ok) { goTo("dlgActivity", "caught"); loadCaught(true); }
+    // The answer is a probe round in Log → Troubleshooting: go there and mark the new one.
+    if (r.ok) { goTo("dlgActivity", "trouble"); loadCaught(true); }
   } catch (e) {
     flashNote(e.message, false);
   } finally {

@@ -210,13 +210,13 @@ function paintBeepBtn() {
   const ready = audioReady();
   let label, tip;
   if (!on) {
-    label = T("🔕 Muted");
+    label = T("Muted");
     tip = T("New orders are silent on this PC — click to unmute");
   } else if (ready) {
-    label = T("🔔 Sound");
+    label = T("Sound");
     tip = T("New orders beep on this PC — click to mute");
   } else {
-    label = T("🔔 Arm sound");
+    label = T("Arm sound");
     tip = audioFailed
       ? T("This PC cannot play sound — new orders still flash on screen")
       : T("Sound is not armed on this PC — click to enable the order beep");
