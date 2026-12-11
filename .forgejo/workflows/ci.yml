@@ -114,6 +114,10 @@ jobs:
       # the same reason the other two do: plain Node, no dependencies.
       - name: Check the new-order alert state machine
         run: node pacs/web/tests/alert-state.mjs
+      # A Save stored but not applied is answered 200; the dashboard has to say
+      # so in red, naming what failed, instead of a green "Saved.".
+      - name: Check what a Save says when it does not all apply
+        run: node pacs/web/tests/save-summary.mjs
 
   # ------------------------------------------------------------------ tests
   # Linux carries the full version sweep because it is the cheapest runner and
