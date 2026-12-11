@@ -303,6 +303,19 @@ async function main() {
   check(/[0-9]/.test(await cdp.eval("document.getElementById('idxInstances').textContent")),
         "the instance-index readout is populated from the status poll");
 
+  /* Home's service cards are small; each opens to its details, where the self-test lives. */
+  await cdp.eval("document.querySelector('.navbtn[data-panel=\"dlgServices\"]').click()");
+  const shown = (sel) => cdp.eval(`(function () { const e = document.querySelector(${JSON.stringify(sel)});
+    return !!(e && e.getClientRects().length); })()`);
+  check(!(await shown("#rxTest")), "a closed Receiver card hides its Test button");
+  await cdp.eval("document.querySelector('#receiverCard .card-more').click()");
+  check(await shown("#rxTest") && await shown("#rxConnect"),
+        "opening the Receiver card shows its Test button and where to point a modality");
+  check(await cdp.eval("document.querySelector('#receiverCard .card-more').getAttribute('aria-expanded')") === "true",
+        "the chevron says the card is open");
+  await cdp.eval("document.querySelector('#receiverCard .card-more').click()");
+  check(!(await shown("#rxTest")), "and closing it folds them again");
+
   /* the routing explain view */
   await cdp.eval(`(() => { document.getElementById('rtModality').value = 'CT';
                            document.getElementById('rtTest').click(); })()`);

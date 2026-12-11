@@ -12,7 +12,7 @@ for a technologist or an IT generalist, not a PACS engineer.
 
 **[dicom.carino.systems](https://dicom.carino.systems)** · [Manual](https://dicom.carino.systems/manual/)
 
-![The dashboard's Home: counters, then a card per service, with the ones not in use folded](docs/manual/img/en/services.webp)
+![The dashboard's Home: counters, This machine and Destinations, then a small card per service with Start and Stop](docs/manual/img/en/services.webp)
 
 > **Not a medical device, and not for primary diagnosis.** Read
 > [Regulatory and safety](#regulatory-and-safety) before deploying it anywhere
@@ -346,7 +346,7 @@ outbound connections are the DICOM and HL7 peers you configure.
 
 The one exception is an **opt-in version check**, off until you turn it on. An
 administrator can enable it from the button beside the version on Home, or
-in Settings → Advanced → Integrations (`web.update_check`); the desktop app asks once on
+in Settings → This host → Integrations (`web.update_check`); the desktop app asks once on
 first run. When it is on, the server asks GitHub once a day for the latest
 release number: one plain HTTPS GET with a User-Agent and nothing else. Home
 then shows whether this version is current, with an **Update** button that opens

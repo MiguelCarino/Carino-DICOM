@@ -17,6 +17,26 @@
   --on-accent: #050505;   /* text on gold/warn fills */
   --field: #0a0a0a;
   --inset: #070707;       /* input and result wells */
+  /* Values that were written inline for black; tokens so the Colourful theme can remap them. */
+  --card-end: #080808;    /* the foot of a card's gradient */
+  --dim: #9a9a9a;         /* card descriptions */
+  --dim-2: #7a7a7a;       /* hints quieter than --muted */
+  --soft: #cfcfcf;        /* body text one step under --text */
+  --soft-2: #b0b0b0;
+  --line: #1a1a1a;        /* row rules inside a card */
+  --line-hv: #3a3a3a;     /* a row's border under the pointer */
+  --chip-line: #333;
+  --dot-idle: #444;
+  --dot-off: #555;
+  --scroll: #1c1c1c;
+  --bad-text: #f87171;    /* red text on a dark fill */
+  --bad-soft: #f8a5a5;
+  --ok-text: #4ade80;
+  --accent-glow-2: rgba(234, 179, 8, .2);
+  --scrim: rgba(5, 5, 5, .75);
+  --scrim-2: rgba(5, 5, 5, .92);
+  --shadow-2: 0 12px 34px rgba(0, 0, 0, .55);
+  --shadow-3: 0 20px 60px rgba(0, 0, 0, .6);
 }
 * { box-sizing: border-box; }
 /* Screen-reader-only text (e.g. #ordAlertLive). clip-path keeps it laid out and announced. */
@@ -42,14 +62,14 @@ body {
 /* Fallback for browsers without min() in minmax(); auto-fit already gives one column here. */
 @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
 .card, .panel {
-  background: linear-gradient(180deg, var(--panel), #080808);
+  background: linear-gradient(180deg, var(--panel), var(--card-end));
   border: 1px solid var(--border); border-radius: 14px;
 }
 /* The card is its kv grid's query container: its width depends on the sidebar, not the viewport. */
 .card { padding: 18px 20px; position: relative; container-type: inline-size; }
 /* Always visible: hover-only guidance never reaches touch or keyboard users. Prose, so it wraps. */
-.drop-hint { margin-top: 10px; font-family: var(--mono); font-size: .6rem; color: #777; text-align: center; pointer-events: none; word-break: normal; overflow-wrap: break-word; }
-.card.drop-active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(234,179,8,.22); }
+.drop-hint { margin-top: 10px; font-family: var(--mono); font-size: .6rem; color: var(--dim-2); text-align: center; pointer-events: none; word-break: normal; overflow-wrap: break-word; }
+.card.drop-active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 30px var(--accent-glow-2); }
 .card.drop-active .drop-hint { opacity: 1; color: var(--accent); }
 .card.drop-active * { pointer-events: none; }  /* let the drop land on the card, not children */
 /* The title may shrink (min-width:0 defeats the flex min-content floor); the toggle never does. */
@@ -63,13 +83,13 @@ body {
 .card-tag { margin: 0; font-family: var(--mono); font-size: .58rem; line-height: 1.25; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; word-break: normal; overflow-wrap: break-word; }
 /* Brighter than --muted: the tag is a label, the sentence is content. min-height reserves two lines
    (2 x 1.45) so cards in a row line up in every language (ru wraps). A floor, never a clamp. */
-.card-desc { margin: 3px 0 0; font-size: .72rem; line-height: 1.45; min-height: 2.9em; color: #9a9a9a; word-break: normal; overflow-wrap: break-word; hyphens: auto; }
+.card-desc { margin: 3px 0 0; font-size: .72rem; line-height: 1.45; min-height: 2.9em; color: var(--dim); word-break: normal; overflow-wrap: break-word; hyphens: auto; }
 /* Translation budget for .card-desc / data-i18n-title: short <= 78 chars (es/pt-BR), <= 84 (ru),
    <= 34 full-width (ja), never truncated. Long <= 235 / 250 / 110 full-width, two sentences:
    what it does, then when to turn it on (the wizard shows them as separate steps). */
-.dot { width: 10px; height: 10px; border-radius: 50%; background: #444; flex-shrink: 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dot-idle); flex-shrink: 0; }
 .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-.dot.off { background: #555; }
+.dot.off { background: var(--dot-off); }
 /* Activity blink, like an ethernet link/activity LED. */
 .dot.act { animation: dotAct .4s ease-in-out 2; }
 @keyframes dotAct {
@@ -112,7 +132,7 @@ html[lang="ru"] .card-tag, html[lang="ja"] .card-tag {
    The DOT means RUNNING (socket bound); the card HIGHLIGHT means ENROLLED (persisted enabled flag),
    so "enabled but failed to start" is visible. Distinct from .drop-active; the 2px top rule means
    the state never rests on colour alone. */
-.card.chosen { border-color: var(--accent); background: linear-gradient(180deg, rgba(234, 179, 8, .05), #080808); }
+.card.chosen { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-faint), var(--card-end)); }
 .card.chosen::before {
   content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 2px;
   border-radius: 14px 14px 0 0; background: var(--accent); pointer-events: none;
@@ -122,7 +142,7 @@ html[lang="ru"] .card-tag, html[lang="ja"] .card-tag {
 .card.stalled::before { background: var(--warn); }
 .card.stalled .card-warn { display: block; }
 /* Drag feedback must win over the stalled style. */
-.card.stalled.drop-active { box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(234,179,8,.22), inset 3px 0 0 var(--warn); }
+.card.stalled.drop-active { box-shadow: 0 0 0 2px var(--accent), 0 0 30px var(--accent-glow-2), inset 3px 0 0 var(--warn); }
 
 /* ---- Service chooser: #dlgServices.setup ----
    The same cards plus one class; the 2s poll keeps them live. These elements are revealed by the
@@ -134,7 +154,7 @@ html[lang="ru"] .card-tag, html[lang="ja"] .card-tag {
 .card-port { display: none; margin: 0 0 12px; padding-left: 20px; font-family: var(--mono); font-size: .68rem; color: var(--muted); word-break: normal; overflow-wrap: break-word; }
 .card-port.bad { color: var(--bad); }
 /* The long lede as visible copy; no min-height. */
-.card-why { display: none; margin: 3px 0 0; font-size: .74rem; line-height: 1.5; color: #9a9a9a; word-break: normal; overflow-wrap: break-word; hyphens: auto; }
+.card-why { display: none; margin: 3px 0 0; font-size: .74rem; line-height: 1.5; color: var(--dim); word-break: normal; overflow-wrap: break-word; hyphens: auto; }
 #dlgServices.setup .card-pick {
   display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; cursor: pointer;
   font-family: var(--mono); font-size: .66rem; font-weight: 700; letter-spacing: .06em;
@@ -203,7 +223,7 @@ html[lang="ru"] #dlgServices.setup .card-pick, html[lang="ja"] #dlgServices.setu
 .table-scroll { overflow-x: auto; }
 .grid { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .grid th { text-align: left; color: var(--muted); font-size: .62rem; text-transform: uppercase; letter-spacing: .1em; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-.grid td { padding: 5px 8px; border-bottom: 1px solid #1a1a1a; }
+.grid td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .grid td.cell-center { text-align: center; }
 .grid input[type="text"], .grid input:not([type]), .grid input[type="number"] {
   width: 100%; min-width: 80px; background: var(--panel-2); border: 1px solid var(--border);
@@ -248,7 +268,7 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 .log .warn { color: var(--warn); }
 .log .error { color: var(--bad); }
 .log::-webkit-scrollbar { width: 9px; }
-.log::-webkit-scrollbar-thumb { background: #1c1c1c; border-radius: 6px; }
+.log::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 6px; }
 
 /* ---- Network identity (top navbar) ---- */
 .net-info {
@@ -272,22 +292,22 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
   font-family: var(--mono); font-size: .6rem; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; line-height: 1;
   padding: 5px 9px; border-radius: 999px; -webkit-appearance: none; appearance: none;
-  color: #cfcfcf; background: var(--panel-2); border: 1px solid #333; transition: .18s;
+  color: var(--soft); background: var(--panel-2); border: 1px solid var(--chip-line); transition: .18s;
 }
-.svc-chip:hover { border-color: var(--muted); color: #fff; transform: translateY(-1px); }
+.svc-chip:hover { border-color: var(--muted); color: var(--text); transform: translateY(-1px); }
 /* display:inline-flex would otherwise beat the UA [hidden] rule. */
 .svc-chip[hidden] { display: none; }
 /* Without services.control the chip is an indicator: not dimmed (its state is just as true),
    only the affordance goes. */
 .svc-chip:disabled { cursor: default; }
-.svc-chip:disabled:hover { border-color: #333; color: #cfcfcf; transform: none; }
+.svc-chip:disabled:hover { border-color: var(--chip-line); color: var(--soft); transform: none; }
 /* Outranks .svc-chip.on:hover so a disabled running chip keeps its resting gold. */
 .svc-chip.on:disabled:hover { color: var(--accent); border-color: var(--accent); }
-.svc-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: #555; flex-shrink: 0; transition: .18s; }
+.svc-chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dot-off); flex-shrink: 0; transition: .18s; }
 /* Active → gold */
 .svc-chip.on {
   color: var(--accent); border-color: var(--accent);
-  background: var(--accent-faint); box-shadow: inset 0 0 0 1px rgba(234, 179, 8, .15);
+  background: var(--accent-faint); box-shadow: inset 0 0 0 1px var(--accent-glow-2);
 }
 .svc-chip.on .svc-chip-dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .svc-chip.on:hover { color: var(--amber); border-color: var(--amber); }
@@ -329,7 +349,7 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 .navbtn {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   font-family: var(--sans); font-size: .92rem; font-weight: 600; color: var(--text);
-  background: linear-gradient(180deg, var(--panel), #080808);
+  background: linear-gradient(180deg, var(--panel), var(--card-end));
   border: 1px solid var(--border); border-radius: 11px; padding: 13px 15px;
   cursor: pointer; transition: .15s; text-decoration: none;
 }
@@ -413,7 +433,7 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 .caught-head { font-family: var(--mono); font-size: .7rem; color: var(--accent);
   margin-bottom: 8px; word-break: normal; overflow-wrap: break-word; }
 .caught-probe { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
-  font-family: var(--mono); font-size: .74rem; padding: 3px 0; border-top: 1px solid #1a1a1a; }
+  font-family: var(--mono); font-size: .74rem; padding: 3px 0; border-top: 1px solid var(--line); }
 .caught-probe:first-of-type { border-top: 0; }
 .caught-q { color: var(--muted); min-width: 26ch; }
 .caught-a { color: var(--text); min-width: 0; }
@@ -535,7 +555,7 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
   z-index: 2147483647; font-family: var(--mono); font-size: .82rem; padding: 11px 18px;
   border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
-  box-shadow: 0 12px 34px rgba(0,0,0,.55); max-width: 92vw; }
+  box-shadow: var(--shadow-2); max-width: 92vw; }
 .toast.ok { border-color: var(--ok); color: var(--ok); }
 .toast.bad { border-color: var(--bad); color: var(--bad); }
 
@@ -557,7 +577,7 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
 
 .hist-list { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .hist-list::-webkit-scrollbar { width: 9px; }
-.hist-list::-webkit-scrollbar-thumb { background: #1c1c1c; border-radius: 6px; }
+.hist-list::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 6px; }
 .hist-empty { color: var(--muted); font-family: var(--mono); font-size: .82rem; text-align: center; padding: 30px 10px; }
 
 /* A row wraps from its own width, not the window's: beside the sidebar the panel is as narrow at
@@ -571,7 +591,7 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
 }
-.hist-row:hover { border-color: #3a3a3a; }
+.hist-row:hover { border-color: var(--line-hv); }
 /* max-width: a wrapping row (narrow screens) sizes its line to the longest nowrap meta line, which
    pushed every row past the list's edge; capped, the ellipsis on that line does its job. */
 .hist-main { min-width: 0; max-width: 100%; flex: 1 1 260px; }
@@ -667,13 +687,13 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
   padding: 12px 14px; display: flex; flex-direction: column; gap: 11px;
 }
-.pend-row:hover { border-color: #3a3a3a; }
+.pend-row:hover { border-color: var(--line-hv); }
 .pend-head { display: flex; align-items: center; gap: 10px; }
 .pend-kind {
   font-family: var(--mono); font-size: .58rem; font-weight: 700; letter-spacing: .08em;
   padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
 }
-.pend-kind.k-pdf { color: #f87171; border-color: #f87171; }
+.pend-kind.k-pdf { color: var(--bad-text); border-color: var(--bad-text); }
 .pend-kind.k-img { color: var(--accent); border-color: var(--accent); }
 .pend-file { font-weight: 700; font-size: .88rem; flex: 1; min-width: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -711,7 +731,7 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
   font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .order-form label.wide { grid-column: 1 / -1; }
 /* Style selects too, or they fall back to the UA's white control. */
-.order-form input, .order-form select { background: #0f0f0f; border: 1px solid var(--border); border-radius: 6px;
+.order-form input, .order-form select { background: var(--field); border: 1px solid var(--border); border-radius: 6px;
   padding: 7px 9px; color: var(--text); font-size: .82rem; font-family: inherit;
   min-width: 0; max-width: 100%; }
 /* dark option list, not white; a closed select narrower than its option ellipsises, as in Settings */
@@ -801,7 +821,7 @@ details.row-menu[hidden] { display: none; }
 .row-menu-pop {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 190px;
   display: flex; flex-direction: column; padding: 4px;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-2);
 }
 .row-menu-pop button {
   text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 7px 10px;
@@ -853,18 +873,18 @@ details.row-menu[hidden] { display: none; }
 .emg-banner .emg-text { min-width: 0; }
 .emg-banner .emg-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .emg-banner.triggered { background: rgba(234,179,8,.12); border-color: var(--warn); color: var(--warn); }
-.emg-banner.active { background: rgba(239,68,68,.14); border-color: var(--bad); color: #f87171;
+.emg-banner.active { background: rgba(239,68,68,.14); border-color: var(--bad); color: var(--bad-text);
   animation: emgpulse 2s ease-in-out infinite; }
-.emg-banner.recovering { background: rgba(34,197,94,.12); border-color: #22c55e; color: #4ade80; }
+.emg-banner.recovering { background: rgba(34,197,94,.12); border-color: var(--ok); color: var(--ok-text); }
 @keyframes emgpulse { 0%,100% { border-color: var(--bad); } 50% { border-color: #7f1d1d; } }
 
 .emg-modal { position: fixed; inset: 0; z-index: 2147483000; display: flex;
   align-items: center; justify-content: center; padding: 24px;
-  background: rgba(5,5,5,.75); backdrop-filter: blur(3px); }
+  background: var(--scrim); backdrop-filter: blur(3px); }
 .emg-modal[hidden] { display: none; }
 .emg-modal-card { max-width: 460px; background: var(--panel-2); border: 1px solid var(--bad);
-  border-radius: 12px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
-.emg-modal-card h2 { margin: 0 0 10px; color: #f87171; }
+  border-radius: 12px; padding: 22px 24px; box-shadow: var(--shadow-3); }
+.emg-modal-card h2 { margin: 0 0 10px; color: var(--bad-text); }
 .emg-modal-card p { margin: 0 0 12px; }
 .emg-modal-actions { display: flex; gap: 10px; margin-top: 18px; }
 
@@ -984,7 +1004,7 @@ html[lang="ru"] .ov-dest-state, html[lang="ja"] .ov-dest-state {
 /* Full-screen notice after the service is shut down */
 .stopped-overlay { position: fixed; inset: 0; z-index: 2147483647; display: flex;
   align-items: center; justify-content: center; text-align: center;
-  background: rgba(5,5,5,.92); backdrop-filter: blur(3px); padding: 24px; }
+  background: var(--scrim-2); backdrop-filter: blur(3px); padding: 24px; }
 .stopped-overlay h2 { margin: 0 0 10px; color: var(--accent); }
 .stopped-overlay p { margin: 0; color: var(--muted); max-width: 420px; }
 
@@ -1060,7 +1080,7 @@ html[lang="ru"] .ov-dest-state, html[lang="ja"] .ov-dest-state {
 .navbtn[hidden] { display: none; }
 
 /* ---- People panel ---- */
-.people-intro p { font-size: .84rem; line-height: 1.6; color: #cfcfcf; max-width: 66ch;
+.people-intro p { font-size: .84rem; line-height: 1.6; color: var(--soft); max-width: 66ch;
   word-break: normal; overflow-wrap: break-word; }
 .people-list { display: flex; flex-direction: column; gap: 14px; margin: 14px 0; }
 .person-card {
@@ -1083,7 +1103,7 @@ html[lang="ru"] .ov-dest-state, html[lang="ja"] .ov-dest-state {
 .person-section h4 { margin: 0 0 6px; font-size: .76rem; color: var(--muted);
   text-transform: uppercase; letter-spacing: .06em; }
 .person-caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; }
-.chk { display: flex; align-items: flex-start; gap: 7px; font-size: .8rem; color: #cfcfcf;
+.chk { display: flex; align-items: flex-start; gap: 7px; font-size: .8rem; color: var(--soft);
   cursor: pointer; word-break: normal; overflow-wrap: break-word; }
 .chk input { margin-top: 2px; flex-shrink: 0; }
 .person-pw { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
@@ -1115,7 +1135,7 @@ html[lang="ru"] .ov-dest-state, html[lang="ja"] .ov-dest-state {
 .audit-act { font-family: var(--mono); color: var(--accent); font-size: .72rem;
   overflow-wrap: anywhere; }
 /* PATHS: a target has no spaces to break at; the one class allowed to break mid-token. */
-.audit-target { color: #b0b0b0; overflow-wrap: anywhere; min-width: 0; }
+.audit-target { color: var(--soft-2); overflow-wrap: anywhere; min-width: 0; }
 @media (max-width: 780px) {
   .audit-row { grid-template-columns: 1fr 1fr; gap: 2px 10px; }
   .audit-target { grid-column: 1 / -1; }
@@ -1137,7 +1157,7 @@ html[lang="ru"] .ov-dest-state, html[lang="ja"] .ov-dest-state {
 /* `.settings label {display:flex}` outranks the UA [hidden] rule; needed so the token-proof field can hide. */
 .settings label[hidden] { display: none; }
 .auth-rotate label { margin-bottom: 8px; }
-.hint.bad-note { color: #f8a5a5; }
+.hint.bad-note { color: var(--bad-soft); }
 .hint.warn-note { color: var(--warn); }
 /* Site-key line in #deidState: a missing key makes pseudonyms reversible, so warn-coloured but not
    an alarm. Sets its own colour rather than inheriting #deidState's amber. */
@@ -1228,12 +1248,12 @@ html[lang="ru"] .rt-dests-h, html[lang="ja"] .rt-dests-h { text-transform: none;
 .rt-reason { margin: 4px 0 10px; color: var(--muted); font-family: var(--mono); font-size: .72rem;
   word-break: normal; overflow-wrap: break-word; }
 .rt-trace { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px;
-  padding: 6px 0; border-top: 1px solid #1a1a1a; font-size: .76rem; }
+  padding: 6px 0; border-top: 1px solid var(--line); font-size: .76rem; }
 .rt-trace-n { grid-area: 1 / 1 / 2 / 2; color: var(--accent); font-family: var(--mono); font-size: .72rem; }
 .rt-trace-name { grid-area: 1 / 2 / 2 / 3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rt-trace-act { grid-area: 2 / 2 / 3 / 3; min-width: 0; color: var(--muted); font-family: var(--mono); font-size: .7rem;
   word-break: normal; overflow-wrap: break-word; }
-.rt-trace-why { grid-area: 3 / 2 / 4 / 3; min-width: 0; color: #7a7a7a; font-family: var(--mono); font-size: .68rem;
+.rt-trace-why { grid-area: 3 / 2 / 4 / 3; min-width: 0; color: var(--dim-2); font-family: var(--mono); font-size: .68rem;
   word-break: normal; overflow-wrap: break-word; }
 .rt-trace-why:empty, .rt-trace-act:empty { display: none; }
 .rt-trace.hit .rt-trace-name { color: var(--ok); font-weight: 700; }
@@ -1291,7 +1311,7 @@ body.contact-lost .kv dd { opacity: .35; filter: grayscale(1); }
 
 /* Configuration: stale-save banner and read-only note. */
 .cfg-stale { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px;
-  padding: 10px 14px; border: 1px solid var(--bad); border-radius: 10px; color: #f8a5a5; font-size: .8rem; }
+  padding: 10px 14px; border: 1px solid var(--bad); border-radius: 10px; color: var(--bad-soft); font-size: .8rem; }
 .cfg-stale[hidden] { display: none; }
 .cfg-readonly[hidden] { display: none; }
 .cfg-readonly { margin: 0 0 10px; }
@@ -1349,7 +1369,7 @@ body.contact-lost .kv dd { opacity: .35; filter: grayscale(1); }
 .audit-bar .hist-tools { margin-left: auto; }
 .audit-row .audit-detail { grid-column: 1 / -1; }
 .audit-detail summary { cursor: pointer; font-size: .7rem; color: var(--muted); }
-.audit-detail pre { margin: 4px 0 0; font-size: .7rem; white-space: pre-wrap; overflow-wrap: anywhere; color: #b0b0b0; }
+.audit-detail pre { margin: 4px 0 0; font-size: .7rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--soft-2); }
 .audit-state .verify-ok { color: var(--ok); }
 .audit-state .verify-bad { color: var(--bad); }
 
@@ -1425,9 +1445,9 @@ tr.dest-suspect .d-host, tr.dest-suspect .d-port { border-color: var(--warn); }
 tr.mod-suspect .m-mod { border-color: var(--warn); }
 .settings fieldset.wide-set { grid-column: 1 / -1; }
 
-/* ---- Home: the old Overview on top of the service cards ----
-   Tiles first (no patient data), then the cards, then the patient-naming boxes in a closed
-   <details>. In the first-run chooser only the cards show. */
+/* ---- Home: tiles, This machine and Destinations, the services, then recent activity ----
+   Nothing above the services names a patient; the boxes that do sit in a closed <details>.
+   In the first-run chooser only the cards show. */
 .ov-home { margin-bottom: 18px; }
 #dlgServices.setup .ov-home, #dlgServices.setup .ov-more { display: none; }
 .ov-more { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 0 16px; }
@@ -1436,19 +1456,42 @@ tr.mod-suspect .m-mod { border-color: var(--warn); }
 .ov-more[open] { padding-bottom: 16px; }
 .ov-more .ov-grid { margin-top: 4px; }
 
-/* A service this PC does not use (no .chosen) folds to its name, one line and Start, and goes
-   after the ones in use; Start is quiet so the eye lands on what is running. */
-#dlgServices:not(.setup) .card:not(.chosen) { order: 1; padding-block: 14px; align-self: start; }
-#dlgServices:not(.setup) .card:not(.chosen) :is(.kv, .card-port, .card-connect, .card-problem, .card-tools,
-  .card-test-result, .card-since, .drop-hint, .card-tag) { display: none; }
-#dlgServices:not(.setup) .card:not(.chosen) .card-lede { margin-bottom: 0; }
+/* Home's services are small: a dot, the name and Start/Stop, the ones this PC uses first. What a card
+   used to carry lives elsewhere: the address under This machine, the counts in the tiles, the tests and
+   folders in Settings → This host. A problem (or a stalled service) still shows on the card, since
+   that is what someone at Home needs to see. The chooser (#dlgServices.setup) keeps the full cards. */
+.svc-h { margin: 22px 0 8px; color: var(--accent); font-family: var(--mono); font-size: .64rem; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; }
+html[lang="ru"] .svc-h, html[lang="ja"] .svc-h { letter-spacing: .04em; }
+#dlgServices.setup .svc-h, #dlgServices.setup .ov-host { display: none; }
+/* 280px: the longest name (Spanish "Consulta/Recuperación") fits beside its Start button on one line. */
+#dlgServices:not(.setup) .cards { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+#dlgServices:not(.setup) .card { padding: 10px 12px 10px 14px; border-radius: 10px; align-self: start; }
+#dlgServices:not(.setup) .card:not(.chosen) { order: 1; }
+#dlgServices:not(.setup) .card:not(.open) :is(.card-lede, .kv, .card-port, .card-connect, .card-tools,
+  .card-test-result, .card-since, .drop-hint) { display: none; }
+#dlgServices:not(.setup) .card.drop-active .drop-hint { display: block; }
+#dlgServices:not(.setup) .card-head { align-items: center; margin-bottom: 0; }
+/* A card opens to its details (the chevron, or its name): what it does, where to point the other
+   side, its counters, its self-tests and a link to its settings. js/14-boot.js keeps which are open. */
+#dlgServices:not(.setup) .card.open .card-head { margin-bottom: 10px; }
+#dlgServices:not(.setup) .card.open .card-lede { margin-top: 0; }
+#dlgServices:not(.setup) .card-title { cursor: pointer; }
+.card-more { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.card-more:hover, .card-more:focus-visible { color: var(--accent); border-color: var(--border); outline: none; }
+.card-more svg { width: 16px; height: 16px; transition: transform .15s; }
+.card.open .card-more svg { transform: rotate(180deg); }
+#dlgServices.setup .card-more { display: none; }
+#dlgServices:not(.setup) .card-title { font-size: .9rem; flex-wrap: nowrap; }
+#dlgServices:not(.setup) .card-title > span:not(.dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dlgServices:not(.setup) .card-head .btn.toggle { padding: 5px 10px; font-size: .64rem; }
+#dlgServices:not(.setup) .card :is(.card-problem, .card-warn) { margin: 6px 0 0; font-size: .72rem; }
 #dlgServices:not(.setup) .card:not(.chosen) .btn.toggle {
   background: transparent; color: var(--muted); border: 1px solid var(--border); }
 #dlgServices:not(.setup) .card:not(.chosen) .btn.toggle:hover { color: var(--accent); border-color: var(--accent); }
-/* Folders are in Settings → Advanced and under "This machine"; on a card they were three lines of path. */
-#dlgServices:not(.setup) .card .kv > div:has(> dd.path) { display: none; }
 
-/* Settings → Advanced: on/off lives on Home's Start/Stop; the box stays in the form for Save. */
+/* Settings → This host: on/off lives on Home's Start/Stop; the box stays in the form for Save. */
 .run-flag { display: none !important; }
 
 /* Log → Troubleshooting: three diagnostics stacked, each gated on its own capability. */
@@ -1458,3 +1501,34 @@ tr.mod-suspect .m-mod { border-color: var(--warn); }
 
 /* The tab strip right under the title already names every tab; the title's echo of it was noise. */
 .modal-head .tab-sub { display: none; }
+
+/* ---- Colourful theme (the gold C in the bar switches it; carino-theme.js/.css) ----
+   carino-theme.css remaps the shared tokens (--bg, --accent, --text, --border, --ok, --warn); these are
+   the dashboard's own, pointed at its values so the light theme and its dark variant both follow. */
+:root[data-carino-theme="color"] {
+  --panel: var(--bg-card); --panel-2: var(--bg-elev); --field: var(--bg-elev); --inset: var(--bg-elev);
+  --muted: var(--text-muted); --bad: var(--err); --amber: var(--accent); --on-accent: var(--ct-on-accent);
+  --card-end: var(--bg-card); --dim: var(--text-sec); --dim-2: var(--text-muted);
+  --soft: var(--text-sec); --soft-2: var(--text-sec);
+  --line: var(--border); --line-hv: var(--text-muted); --chip-line: var(--border);
+  --dot-idle: var(--ct-scroll); --dot-off: var(--ct-scroll); --scroll: var(--ct-scroll);
+  --bad-text: var(--ct-err-fg); --bad-soft: var(--ct-err-fg); --ok-text: var(--ct-ok-fg);
+  --accent-glow-2: var(--accent-glow);
+  --scrim: var(--ct-scrim); --scrim-2: var(--ct-glass);
+  --shadow-2: var(--ct-shadow-2); --shadow-3: var(--ct-shadow-3);
+}
+:root[data-carino-theme="color"] .card,
+:root[data-carino-theme="color"] .ov-box,
+:root[data-carino-theme="color"] .ov-tile { box-shadow: var(--ct-shadow-1); }
+
+/* ---- Settings → Language ---- */
+.lang-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; max-width: 760px; margin: 4px 0 12px; }
+.lang-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0;
+  padding: 11px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
+  color: var(--text); font-family: var(--sans); font-size: .9rem; text-align: left; cursor: pointer; transition: .15s; }
+.lang-opt small { font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+.lang-opt:hover, .lang-opt:focus-visible { border-color: var(--accent); outline: none; }
+.lang-opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-faint); color: var(--accent); }
+.lang-opt [lang="ru"] { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* The read-only note is about Destinations and Rules, not about the language. */
+#dlgConfig:has(#dlgLanguage:not([hidden])) #cfgReadOnly { display: none; }

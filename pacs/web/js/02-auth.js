@@ -49,7 +49,7 @@ function applyCapabilities() {
     b.dataset.forbidden = capAllowed(b) ? "" : "1";
   });
   // Overview tiles/ticker pointing at forbidden panels become inert readouts, not dead clicks.
-  document.querySelectorAll("#dlgOverview [data-panel], #ovMore [data-panel]").forEach((t) => {
+  document.querySelectorAll("#dlgOverview [data-panel], #ovHost [data-panel], #ovMore [data-panel]").forEach((t) => {
     t.classList.toggle("ov-inert", !capAllowed(t));
   });
   // The first-run chooser sits on the ungated Home; only services.control may open it.

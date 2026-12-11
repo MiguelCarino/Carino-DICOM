@@ -333,7 +333,7 @@ _TEXT = {
         "field, and {calling} goes in the remote (called) field."),
     "in_not_allowed": (
         "{calling} at {peer} was turned away: its AE title is not in the allowed list.",
-        "If {calling} should be able to connect, add it under Settings → Advanced → {group} → "
+        "If {calling} should be able to connect, add it under Settings → This host → {group} → "
         "Accept only these AEs."),
     "in_busy": (
         "{calling} at {peer} was turned away for now: too many connections at once.",
@@ -387,7 +387,7 @@ _TEXT = {
         "Check the address of {dest}, and that any firewall between the two allows port {port}."),
     "out_tls_failed": (
         "The TLS handshake with {dest} at {host}:{port} failed.",
-        "Check the certificates under Settings → Advanced → Sending, and that {dest} expects "
+        "Check the certificates under Settings → This host → Sending, and that {dest} expects "
         "TLS on port {port}. If it does not, untick TLS on its row under Destinations."),
     "out_maybe_tls": (
         "{dest} at {host}:{port} took the connection and dropped it without answering.",

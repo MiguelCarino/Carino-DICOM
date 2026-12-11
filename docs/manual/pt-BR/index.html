@@ -153,7 +153,7 @@
     <p>Na primeira execução ele pergunta, uma vez só, se pode consultar no GitHub se existe uma versão
       mais nova. Responder que não — ou fechar a pergunta — deixa desligado, que é como ele vem. Se
       estiver ligado, uma versão nova aparece como uma linha no menu da bandeja e ao lado da versão em
-      <em>Início</em> (na seção <em>Este PC, destinos e atividade recente</em>); clicar em qualquer uma das duas abre a página do release no seu navegador.
+      <em>Início</em>, no quadro <em>Este PC</em>; clicar em qualquer uma das duas abre a página do release no seu navegador.
       Nada é baixado e nada se instala sozinho. A opção <em>Procurar atualizações</em> no menu da
       bandeja liga e desliga isso quando você quiser, e só a versão de desktop tem essa função: as
       instalações em contêiner e com systemd não têm.</p>
@@ -219,7 +219,8 @@ journalctl -u carino-pacs -f</code></pre>
         hospital"</code> faz o mesmo. Se o echo não passa, o problema não é o Carino: é rede, firewall ou
         AE title.</li>
       <li><strong>Aponte um equipamento para cá</strong> usando a linha <em>Aponte o equipamento
-        para</em> do cartão do receptor, e envie um estudo de teste (veja
+        para</em> do cartão do receptor em <em>Início</em> (abra o cartão pela seta ao lado do
+        <em>Parar</em>, ou pelo nome), e envie um estudo de teste (veja
         <a href="#howto-store">Como faço para…</a>).</li>
       <li><strong>Olhe o <em>Registro</em>, na lateral.</strong> Se algo falhar, aparece
         ali, e também no cartão do serviço como <em>Último problema</em>; este software prefere gritar a
@@ -255,32 +256,35 @@ journalctl -u carino-pacs -f</code></pre>
     <ol>
       <li>Abra <em>Início</em>. Se o cartão <em>Receptor</em> disser que está parado, clique em
         <em>Iniciar</em>.</li>
-      <li>Leia a linha <em>Aponte o equipamento para</em> do cartão: um AE title, um endereço IP e uma porta
-        (por padrão <code>CARINODICOM</code> e <code>11112</code>). O botão de copiar ao lado copia os
-        três. Se a máquina tiver mais de um endereço, use o que está na rede da modalidade.</li>
+      <li>Abra o cartão — a seta ao lado de <em>Iniciar</em>/<em>Parar</em>, ou o nome dele — e leia a
+        linha <em>Aponte o equipamento para</em>: um AE title, um endereço IP e uma porta (por padrão
+        <code>CARINODICOM</code> e <code>11112</code>). O botão de copiar ao lado copia os três. Se a
+        máquina tiver mais de um endereço, use o que está na rede da modalidade.</li>
       <li>Na modalidade, cadastre um destino de armazenamento — cada fabricante chama de um jeito: nó
         DICOM, arquivo, «Enviar para», destino de «Store» — com esses três valores. O AE title da própria
         modalidade é o AE <em>chamador</em>; você não precisa digitá-lo aqui.</li>
-      <li>Se <em>Configurações</em> → <em>Avançado</em> → <em>Este PACS</em> tiver AE titles em
+      <li>Se <em>Configurações</em> → <em>Este host</em> → <em>Este PACS</em> tiver AE titles em
         <em>Aceitar apenas estes AEs</em>, inclua ali o AE title da modalidade, ou o receptor a recusa.</li>
       <li>Rode o teste de conexão da própria modalidade (costuma se chamar <em>Verify</em> ou
         <em>Echo</em>) e depois envie um estudo. Ele aparece em <em>Estudos</em> → <em>Recebidos</em>.</li>
     </ol>
     <p>O botão <em>Testar</em> do cartão verifica o receptor a partir desta própria máquina. Se o
       <em>Testar</em> passa e a modalidade continua falhando, o problema está entre os dois: endereço,
-      porta, firewall ou a lista de AEs permitidos.</p>
+      porta, firewall ou a lista de AEs permitidos. <em>Registro</em> → <em>Diagnóstico</em> →
+      <em>Conexões</em> separa esses casos: uma conexão recusada aparece ali com o motivo; uma que nunca
+      chegou, não.</p>
 
     <h3 id="howto-print">…apontar uma modalidade para cá para imprimir</h3>
     <p>Para equipamentos cuja única saída é o filme. O Carino finge ser a impressora de filme e captura
       cada folha para você identificar; nada é impresso em papel.</p>
     <ol>
       <li>Abra <em>Início</em> e clique em <em>Iniciar</em> no cartão <em>Impressão</em>.</li>
-      <li>Leia a linha <em>Aponte o equipamento para</em> do cartão (por padrão <code>CARINOPRINT</code>,
-        o IP desta máquina e a porta <code>11113</code>).</li>
+      <li>Abra o cartão (a seta, ou o nome dele) e leia a linha <em>Aponte o equipamento para</em> (por
+        padrão <code>CARINOPRINT</code>, o IP desta máquina e a porta <code>11113</code>).</li>
       <li>Na modalidade, cadastre uma impressora DICOM — às vezes chamada de impressora a laser ou
         impressora de filme — com esses três valores. Tons de cinza são sempre oferecidos; se a modalidade
         só imprime em cores, marque <em>Aceitar também trabalhos de impressão em cores</em> em
-        <em>Configurações</em> → <em>Avançado</em> → <em>Impressão</em>.</li>
+        <em>Configurações</em> → <em>Este host</em> → <em>Impressão</em>.</li>
       <li>Clique em <em>Enviar impressão de teste</em> no cartão. Em poucos segundos aparece em
         <em>Estudos</em> → <em>Pendentes</em> uma folha marcada
         <strong>TEST PRINT — safe to discard</strong> (impressão de teste, pode descartar). Isso prova que
@@ -303,9 +307,9 @@ journalctl -u carino-pacs -f</code></pre>
         (porta <code>2575</code>), ou alguém os digita em <em>Pedidos</em> → <em>Novo pedido</em>.</li>
       <li>Em <em>Configurações</em> → <em>Equipamentos</em>, registre a sala com o AE title exato da estação.
         O destino de um pedido passa a ser escolhido nessa lista em vez de digitado.</li>
-      <li>Abra <em>Início</em>, clique em <em>Iniciar</em> no cartão <em>Worklist</em> e leia a linha
-        <em>Aponte o equipamento para</em> (por padrão <code>CARINOMWL</code> e a porta
-        <code>11114</code>).</li>
+      <li>Abra <em>Início</em>, clique em <em>Iniciar</em> no cartão <em>Worklist</em>, abra o cartão (a
+        seta, ou o nome dele) e leia a linha <em>Aponte o equipamento para</em> (por padrão
+        <code>CARINOMWL</code> e a porta <code>11114</code>).</li>
       <li>Na modalidade, configure o provedor de worklist (MWL, «HIS/RIS» ou «servidor de worklist») com
         esses valores e faça a consulta.</li>
     </ol>
@@ -359,8 +363,9 @@ journalctl -u carino-pacs -f</code></pre>
         ou um accession number estreitam a busca rápido.</li>
       <li>Para passar o problema adiante, copie as linhas visíveis ou baixe o registro de um dia
         inteiro.</li>
-      <li>Clique em <em>Testar</em> no cartão. Se o teste passa a partir desta máquina e a modalidade
-        continua falhando, olhe a rede entre as duas.</li>
+      <li>Abra o cartão e clique em <em>Testar</em>. Se o teste passa a partir desta máquina e a
+        modalidade continua falhando, olhe a rede entre as duas: <em>Registro</em> →
+        <em>Diagnóstico</em> → <em>Conexões</em> mostra se a tentativa da modalidade chegou.</li>
       <li>Se uma configuração mudou e ninguém sabe quem mudou, <em>Registro</em> → <em>Auditoria</em>
         nomeia a pessoa e as seções que ela alterou.</li>
     </ol>
@@ -382,7 +387,8 @@ journalctl -u carino-pacs -f</code></pre>
             registro que começam com <code>Receiver: refused</code></td><td><code>its AE title is not in the
             allowed list</code>: inclua o AE da modalidade em <em>Aceitar apenas estes AEs</em>, ou esvazie a
             lista. Nada no registro: a conexão nunca chegou — confira IP e porta na modalidade, o firewall e
-            se o cartão está rodando. O <em>Testar</em> do cartão separa «esta máquina» de «a rede».</td></tr>
+            se o cartão está rodando. O <em>Testar</em> do cartão (abra-o antes) separa «esta máquina» de
+            «a rede».</td></tr>
           <tr><td>A modalidade enviou, mas o estudo não está em Recebidos</td><td>Registro, filtrado em
             <em>Receptor</em>; <em>Espaço livre</em> em Início</td><td><code>Refused C-STORE — low disk
             space</code>: libere espaço em disco ou diminua <code>scp.min_free_gb</code>. A modalidade pode
@@ -429,7 +435,8 @@ journalctl -u carino-pacs -f</code></pre>
     <h3 id="trouble-print">Impressão</h3>
     <p>Cada recusa e cada falha do receptor de impressão vira uma linha no registro (filtrado em
       <em>Impressão</em>), conta nos <em>Erros</em> do cartão e aparece como o seu <em>Último problema</em>.
-      Um trabalho bem-sucedido aparece como <em>Última impressão</em>.</p>
+      Um trabalho bem-sucedido aparece como <em>Última impressão</em>. Os contadores e a <em>Última
+      impressão</em> ficam nos detalhes do cartão: abra-o pela seta ou pelo nome.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Linha de registro ou sintoma</th><th>O que significa</th><th>Solução</th></tr></thead>
@@ -505,9 +512,10 @@ journalctl -u carino-pacs -f</code></pre>
       das permissões que as abas dela pedem, e depois cada aba é conferida por conta própria: um
       <em>Radiologista</em>, que tem <code>routing.read</code> e não tem <code>config.read</code>, abre
       <em>Configurações</em> e enxerga <em>Destinos</em> e <em>Regras</em>, mas nem
-      <em>Equipamentos</em> nem <em>Avançado</em>, que é onde ficam o token da API e o desligamento do
-      servidor. A <em>Recepção</em>, que não tem nenhuma das três permissões, não vê a linha
-      <em>Configurações</em>.</p>
+      <em>Equipamentos</em> nem <em>Este host</em>, que é onde ficam o token da API e o desligamento do
+      servidor. A <em>Recepção</em>, que não tem nenhuma das três permissões, encontra ali só
+      <em>Idioma</em> — a única aba que todo perfil tem, porque o idioma é do navegador, não do
+      servidor.</p>
 
     <figure class="shot">
       <img src="../img/pt-BR/gate-people.webp" width="1200" height="1080" loading="lazy" decoding="async"
@@ -617,7 +625,7 @@ openssl rand -base64 32</code></pre>
         requisição HTTPS por dia à lista de releases do GitHub, levando um User-Agent e nada mais — sem
         identificador, sem contador, sem configuração, sem dados de paciente —, de modo que o que o
         GitHub fica sabendo é o endereço IP desta máquina e mais ou menos quando o app foi aberto, e é
-        só isso. Nada é baixado e nada se instala sozinho. O painel oferece a mesma verificação a partir do próprio servidor, para instalações sem o app de desktop: fica desligada até que um administrador a ligue, pelo botão ao lado da versão em Início (em Este PC, destinos e atividade recente) ou em Configurações → Avançado → Integrações; envia exatamente essa requisição, do servidor e não do seu navegador; e Início passa a mostrar se esta versão está atualizada, com um botão Atualizar que abre este site. Uma mudança que enviasse mais do que isso, ou
+        só isso. Nada é baixado e nada se instala sozinho. O painel oferece a mesma verificação a partir do próprio servidor, para instalações sem o app de desktop: fica desligada até que um administrador a ligue, pelo botão ao lado da versão em Início (no quadro Este PC) ou em Configurações → Este host → Integrações; envia exatamente essa requisição, do servidor e não do seu navegador; e Início passa a mostrar se esta versão está atualizada, com um botão Atualizar que abre este site. Uma mudança que enviasse mais do que isso, ou
         que enviasse algo que ninguém tivesse aceitado, seria tratada como vulnerabilidade.</p>
     </div>
 
@@ -638,15 +646,26 @@ openssl rand -base64 32</code></pre>
     <p>Cada serviço tem um único interruptor, e ele fica no seu cartão em <em>Início</em>.
       <em>Iniciar</em> liga o serviço e o mantém ligado depois de um reinício; <em>Parar</em> pergunta
       antes, depois para o serviço e o mantém desligado. Não há um segundo interruptor em
-      <em>Configurações</em> → <em>Avançado</em>, que guarda como um serviço trabalha e não se ele roda,
-      então o cartão e a configuração nunca discordam. Um serviço que esta máquina não usa fica recolhido
-      em uma linha, com um <em>Iniciar</em> discreto, depois dos que ela usa. Salvar as configurações
+      <em>Configurações</em> → <em>Este host</em>, que guarda como um serviço trabalha e não se ele roda,
+      então o cartão e a configuração nunca discordam. Os serviços que esta máquina usa vêm primeiro; os
+      que ela não usa vêm depois, cada um com o seu <em>Iniciar</em>. Um cartão é uma linha só até você
+      abri-lo — pela seta ao lado de <em>Iniciar</em>/<em>Parar</em>, ou clicando no nome — para ver os
+      detalhes: o que o serviço faz, a linha <em>Aponte o equipamento para</em> com um botão de copiar,
+      os contadores, o botão <em>Testar</em> e um link <em>⚙ Configurações</em> para o grupo dele em
+      <em>Configurações</em> → <em>Este host</em>. Um cartão que você abre fica aberto naquele navegador,
+      mesmo depois de recarregar, até você fechá-lo do mesmo jeito. Salvar as configurações
       reinicia só os serviços cujas próprias configurações mudaram, e o painel diz quais.</p>
 
     <figure class="shot">
       <img src="../img/pt-BR/services.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="Início: uma fileira de blocos de contagem — 6 de 6 serviços rodando, recebidos, enviados, travados, pendentes, pedidos abertos e espaço livre — sobre um cartão por serviço: receptor, auto-envio e receptor de impressão, com RIS de emergência, worklist e Consulta/Recuperação começando abaixo deles. Cada cartão tem um ponto de estado, um botão de parar, uma descrição de uma linha, uma linha «Aponte o equipamento para» com AE title, endereço IP e porta e um botão Copiar, seus contadores e os botões Testar e Configurações; o cartão do receptor de impressão mostra também a linha Última impressão e um botão Enviar impressão de teste." />
-      <figcaption><em>Início</em> responde «esta máquina está funcionando?» em uma tela só. Os blocos no alto contam o que importa, e os que contam algo com casa são botões para o painel que governa o que eles contam — <em>Recebidos</em>, <em>Enviados</em>, <em>Travados</em> e <em>Pendentes</em> abrem a sua própria aba de <em>Estudos</em> —, então um número inesperado continua a um clique do seu detalhe. <em>Espaço livre</em> é o único que não é botão: não conta nada que tenha uma tela, e um botão que não faz nada é pior que uma leitura simples. Abaixo deles, cada serviço liga e desliga sozinho, e cada cartão traz o que um técnico precisa: o endereço para digitar na modalidade, um <em>Testar</em> que verifica o serviço a partir desta máquina, e os dois números que valem atenção — o que ele atendeu e o que falhou. Quando algo falha, <em>Último problema</em> diz o quê e leva ao registro. Sob os cartões, uma seção recolhida, <em>Este PC, destinos e atividade recente</em>, guarda o endereço desta máquina, seus caminhos de configuração e de armazenamento, se cada destino responde e o último estudo, envio e pedido; ela fica fechada para que uma tela sem ninguém na frente não mostre o nome de um paciente. O painel não é o motor: parar um serviço aqui para aquele listener, não o equipamento.</figcaption>
+        alt="Início: uma fileira de blocos de contagem — 6 de 6 serviços rodando, recebidos, enviados, travados, pendentes, pedidos abertos e espaço livre — com uma linha abaixo dizendo desde quando recebidos e enviados são contados. Mais abaixo, dois quadros abertos: Este PC, com o endereço, o AE title e a porta do receptor, o endereço DICOMweb com um botão Copiar, o failover, a versão com um botão Verificar atualizações e as pastas de configuração, de armazenamento e de registros; e Destinos, cada nó com o seu endereço e o seu estado, a clínica satélite marcada como Envios falhando, com 2 instâncias esperando. Sob um pequeno título Serviços, um cartão compacto por serviço — receptor, auto-envio, receptor de impressão, RIS de emergência, worklist e Consulta/Recuperação —, cada um só com um ponto de estado, o nome, uma seta e um botão Parar; o cartão de Consulta/Recuperação traz também um aviso de Último problema que termina num link Ver o registro." />
+      <figcaption><em>Início</em> responde «esta máquina está funcionando?» em uma tela só. Os blocos no alto contam o que importa, e os que contam algo com casa são botões para o painel que governa o que eles contam — <em>Recebidos</em>, <em>Enviados</em>, <em>Travados</em> e <em>Pendentes</em> abrem a sua própria aba de <em>Estudos</em> —, então um número inesperado continua a um clique do seu detalhe. <em>Espaço livre</em> é o único que não é botão: não conta nada que tenha uma tela, e um botão que não faz nada é pior que uma leitura simples. Abaixo deles, dois quadros ficam abertos: <em>Este PC</em> — o endereço e o AE title para digitar na modalidade, o DICOMweb, o failover, a versão e as pastas de configuração, de armazenamento e de registros — e <em>Destinos</em>, com o alcance de cada nó. Depois vêm os serviços, pequenos: um ponto, o nome, uma seta e <em>Iniciar</em> ou <em>Parar</em>, os que estão em uso primeiro. Um cartão fechado só cresce para dizer que algo está errado — <em>Último problema</em>, com um link para o registro, ou o aviso âmbar de um serviço ativado que não está rodando; a seta o abre para o resto (veja a figura seguinte). Por último, recolhida abaixo da captura, <em>Atividade recente</em> guarda o último estudo recebido, o último envio e o último pedido. Nada acima dos serviços nomeia um paciente, e essa seção é a única parte de <em>Início</em> que nomeia, então ela fica fechada e uma tela sem ninguém na frente não mostra o nome de um paciente. O painel não é o motor: parar um serviço aqui para aquele listener, não o equipamento.</figcaption>
+    </figure>
+
+    <figure class="shot">
+      <img src="../img/pt-BR/card-open.webp" width="1920" height="1200" loading="lazy" decoding="async"
+        alt="Início rolado até os serviços, com dois cartões abertos pelas setas, que agora apontam para cima. O cartão do receptor: Storage SCP e a descrição de uma linha, uma linha «Aponte o equipamento para» com CARINODICOM, um endereço IP e a porta 11112 e um botão Copiar, a pasta de armazenamento, os contadores Recebidos e Erros, e os botões Testar e Configurações sobre uma dica de arrastar. O cartão de impressão: a mesma linha para CARINOPRINT na porta 11113, o modo, os contadores Capturados e Erros, uma linha Última impressão com 1 filme de US_ROOM_2, o momento desde quando conta, e os botões Testar, Enviar impressão de teste e Configurações. Os outros quatro cartões ficam fechados; abaixo deles, a seção recolhida Atividade recente." />
+      <figcaption>Um cartão aberto nos seus detalhes. Aqui está o que digitar na modalidade — o botão de copiar leva os três valores de uma vez —, o que o serviço tratou e o que falhou desde que começou, os autotestes (<em>Testar</em> se conecta ao serviço a partir desta máquina; <em>Enviar impressão de teste</em> faz uma folha inteira passar pelo receptor de impressão até <em>Pendentes</em>) e <em>⚙ Configurações</em>, que abre o grupo daquele serviço em <em>Configurações</em> → <em>Este host</em>. Um cartão que você abre fica aberto neste navegador até você fechá-lo, então um técnico que acompanha um serviço o mantém à vista.</figcaption>
     </figure>
 
     <div class="svc-doc">
@@ -775,7 +794,7 @@ openssl rand -base64 32</code></pre>
             metades está impedindo a limpeza.</li>
         </ul>
         <p>Os dois lugares onde a retenção se solta ficam a um clique da própria linha: ela traz dois
-          botões, <em>Configurações de anonimização</em>, que abre a aba <em>Avançado</em> de
+          botões, <em>Configurações de anonimização</em>, que abre a aba <em>Este host</em> de
           <em>Configurações</em>, onde fica o perfil, e <em>A regra que pede isso</em>, que abre a aba
           <em>Regras</em>. Os dois abrem
           a aba e param aí: nenhum rola até a regra nem a destaca, então a regra você ainda procura na
@@ -787,7 +806,7 @@ openssl rand -base64 32</code></pre>
         <p>Nada se perde e nada disso é silencioso. Os estudos ficam na pasta de <strong>saída</strong>
           — nunca são arquivados nem apagados —, os <em>demais</em> destinos do mesmo estudo continuam
           recebendo, a aba <em>Registro</em> levanta um <em>erro</em> nomeando o estudo, o destino retido
-          e o motivo, o bloco de anonimização da aba <em>Avançado</em> de <em>Configurações</em> também o nomeia, e o contador
+          e o motivo, o bloco de anonimização da aba <em>Este host</em> de <em>Configurações</em> também o nomeia, e o contador
           ⚠ ao lado da linha <em>Estudos</em> inclui esses arquivos — e esse contador é um botão que abre
           a aba <em>Travados</em> direto. Nada libera uma retenção sozinho: nenhum temporizador a esgota
           e nada a tenta de novo.</p>
@@ -909,7 +928,7 @@ openssl rand -base64 32</code></pre>
         <dt>O que faz</dt>
         <dd>Responde “por que este aparelho não está vendo a lista dele?” sem encostar no aparelho. Dê um
           endereço ao RIS real do hospital — ou ao broker dele — em <em>Configurações</em> →
-          <em>Avançado</em> → <em>Worklist e pedidos</em> e aperte <em>Testar worklist</em> na linha de uma
+          <em>Este host</em> → <em>Worklist e pedidos</em> e aperte <em>Testar worklist</em> na linha de uma
           modalidade: o Carino faz àquele RIS a pergunta que aquela modalidade faria, usando o AE title dela
           mesma, e arquiva cada resposta em <em>Registro</em> → <em>Diagnóstico</em>, na parte <em>Sondas de
           worklist</em>. Uma execução faz a mesma pergunta cinco vezes, alargando uma chave por vez —
@@ -1026,16 +1045,17 @@ openssl rand -base64 32</code></pre>
         <dd>Quando você tiver uma modalidade que só sabe imprimir e quiser resgatar o resultado dela. Os
           passos estão em <a href="#howto-print">Como faço para… imprimir</a>.</dd>
         <dt>Configurações</dt>
-        <dd>Em <em>Configurações</em> → <em>Avançado</em> → <em>Impressão</em>: o AE title e a porta,
+        <dd>Em <em>Configurações</em> → <em>Este host</em> → <em>Impressão</em>: o AE title e a porta,
           <em>Aceitar apenas estes AEs</em> (as modalidades que podem imprimir; vazio quer dizer qualquer
           uma), <em>Aceitar também trabalhos de impressão em cores</em> e <em>Salvar cada filme capturado
           como</em> PDF ou Imagem. Escolha Imagem quando o PACS ou o visualizador de destino não mostrar PDF
           — muitos não mostram.</dd>
         <dt>Como saber que funciona</dt>
-        <dd><em>Enviar impressão de teste</em> no cartão faz uma impressão completa passar pelo receptor e
-          deixa em <em>Pendentes</em> uma folha marcada «TEST PRINT — safe to discard». Depois de um trabalho
-          real, o cartão mostra <em>Última impressão</em> (quantos filmes, de qual AE e endereço) e o
-          contador <em>Capturados</em>. Uma recusa ou falha aparece como <em>Último problema</em>; veja a
+        <dd><em>Enviar impressão de teste</em> no cartão, aberto, faz uma impressão completa passar pelo
+          receptor e deixa em <em>Pendentes</em> uma folha marcada «TEST PRINT — safe to discard». Depois
+          de um trabalho real, o cartão mostra <em>Última impressão</em> (quantos filmes, de qual AE e
+          endereço) e o contador <em>Capturados</em>. Uma recusa ou falha aparece como <em>Último
+          problema</em>, mesmo com o cartão fechado; veja a
           <a href="#trouble-print">tabela de problemas de impressão</a>.</dd>
         <dt>O que ele tolera</dt>
         <dd>Modalidades que deixam para a impressora a numeração da sessão de filme e da caixa de filme,
@@ -1059,12 +1079,12 @@ openssl rand -base64 32</code></pre>
         <dt>Como se navega</dt>
         <dd>A lateral tem cinco linhas: <em>Início</em>, <em>Estudos</em>, <em>Pedidos</em>,
           <em>Configurações</em> e <em>Registro</em> — e uma sexta, <em>Nó de teste</em>, só em um processo
-          iniciado com <code>--dev-peer</code>. <em>Início</em> são os blocos de contagem e os cartões dos
-          serviços. Cada lugar onde um estudo pode estar é uma aba de <em>Estudos</em>, numa fileira só —
+          iniciado com <code>--dev-peer</code>. <em>Início</em> são os blocos de contagem, este PC e os seus
+          destinos, e os serviços. Cada lugar onde um estudo pode estar é uma aba de <em>Estudos</em>, numa fileira só —
           <em>Recebidos</em>, <em>Saída</em>, <em>Arquivados</em>, <em>Pendentes</em> e <em>Travados</em>;
           o que se ajusta ao comissionar o equipamento são as abas de <em>Configurações</em> —
-          <em>Destinos</em>, <em>Equipamentos</em>, <em>Regras</em>, <em>Pessoas</em> e <em>Avançado</em>,
-          e ela abre em <em>Destinos</em>, não em <em>Avançado</em>; e os registros são as abas de
+          <em>Destinos</em>, <em>Equipamentos</em>, <em>Regras</em>, <em>Pessoas</em> e <em>Este host</em>,
+          com <em>Idioma</em> por último, e ela abre em <em>Destinos</em>, não em <em>Este host</em>; e os registros são as abas de
           <em>Registro</em> — <em>Registro</em>, <em>Auditoria</em> e <em>Diagnóstico</em>.
           <em>Diagnóstico</em> empilha três partes: <em>Conexões</em> lista as conexões DICOM recentes nos
           dois sentidos e diz por que uma falhou e o que mudar, e em qual máquina; <em>Sondas de
@@ -1082,7 +1102,8 @@ openssl rand -base64 32</code></pre>
           endereços são palavras e não ids de elemento; o botão «voltar» do navegador funciona e os
           endereços antigos — <code>#dlgStuck</code>, <code>#overview</code>,
           <code>#configuration/routing</code>, <code>#activity/logs</code>, <code>#studies/history</code> —
-          continuam resolvendo. <em>Início</em> é onde o painel abre, e a parte dele que imprime o nome de
+          continuam resolvendo, e <em>Este host</em> mantém o seu endereço antigo,
+          <code>#settings/settings</code>. <em>Início</em> é onde o painel abre, e a parte dele que imprime o nome de
           um paciente fica recolhida, então uma tela sem ninguém na frente não volta para um nome depois de
           um recarregamento.</dd>
         <dt>Os chips do cabeçalho</dt>
@@ -1090,13 +1111,22 @@ openssl rand -base64 32</code></pre>
           perfil que não pode continua enxergando-os como indicadores, mas desabilitados: o estado de um
           serviço não é informação privilegiada, e a recepção precisa ver um receptor morto sem receber um
           interruptor que o servidor recusaria.</dd>
+        <dt>Idioma e tema</dt>
+        <dd>O idioma do painel se escolhe em <em>Configurações</em> → <em>Idioma</em>, a única aba que todo
+          perfil tem: <em>Automático</em> segue o idioma do navegador, ou escolha um dos cinco. A escolha
+          fica só naquele navegador — outras pessoas e outros computadores mantêm a sua — e não muda nada
+          no servidor. O C dourado à esquerda da barra superior é o seletor de tema: clique nele para
+          alternar entre <em>Dourado e preto</em>, o padrão, e <em>Colorido</em>, um tema claro com
+          destaque azul que fica escuro quando o computador está no modo escuro. O navegador também lembra
+          essa escolha; acrescentar <code>?theme=color</code> ao endereço do painel mostra o
+          <em>Colorido</em> só naquela visita, sem guardá-lo.</dd>
         <dt>Quando tirar do loopback</dt>
         <dd>Só com um motivo concreto — e então com token obrigatório e HTTPS na frente. Veja a regra do
           token.</dd>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/settings.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Avançado de Configurações, aberta no primeiro grupo, Este PACS, marcado com o receptor em execução: o AE title do receptor, endereço de escuta, porta, pasta de armazenamento, a caixa de organizar por paciente, estudo e série, o mínimo de espaço livre, a lista de AEs permitidos e a caixa de servir DICOM por TLS. Os outros grupos ficam mais abaixo, e no canto inferior direito estão os botões Escolher serviços de novo e Salvar configuração." />
+          alt="A aba Este host de Configurações — a quinta das suas seis abas: Destinos, Equipamentos, Regras, Pessoas, Este host e Idioma —, aberta no primeiro grupo, Este PACS, marcado com o receptor em execução: o AE title do receptor, endereço de escuta, porta, pasta de armazenamento, a caixa de organizar por paciente, estudo e série, o mínimo de espaço livre, a lista de AEs permitidos e a caixa de servir DICOM por TLS. Os outros grupos ficam mais abaixo, e no canto inferior direito estão os botões Escolher serviços de novo e Salvar configuração." />
         <figcaption>Tudo o que está em <code>config.json</code>, em um formulário, agrupado por tarefa: abra o grupo de que precisa e deixe o resto dobrado. O arquivo continua sendo a fonte da verdade: editar aqui o escreve, e uma configuração que o painel se recusaria a salvar é recusada com o motivo e o campo a que se refere, não reescrita em silêncio. Os grupos são seções recolhíveis — aqui <em>Este PACS</em> aberto, e <em>Envio</em>, <em>Worklist e pedidos</em>, <em>Impressão</em> e os demais recolhidos abaixo —, e <em>Desligar o serviço</em> fica sozinho no último, <em>Zona de perigo</em>. <em>Escolher serviços de novo</em> e <em>Salvar configuração</em> são os botões do rodapé, sempre à vista. Se um serviço roda ou não, não se decide aqui: é o <em>Iniciar</em> e o <em>Parar</em> do cartão dele em <em>Início</em>.</figcaption>
       </figure>
 

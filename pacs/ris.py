@@ -652,7 +652,7 @@ class OrderStore:
             self.log.warn(
                 f"RIS order {order.get('id') or '?'} is for {mod}, which is not one of this "
                 f"site's modalities ({', '.join(allowed)}). It is queued anyway, but no room "
-                f"here should be asking for it — check the order or Settings → Advanced → Worklist and orders",
+                f"here should be asking for it — check the order or Settings → This host → Worklist and orders",
                 kind="ris",
             )
 

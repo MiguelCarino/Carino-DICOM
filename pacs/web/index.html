@@ -8,20 +8,33 @@
   <!-- Self-hosted fleet fonts (shared with the bundled editor — no CDN) -->
   <link rel="stylesheet" href="fonts/carino-fonts.css" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- Theme before first paint, so neither theme flashes the other:
+       ?theme=gold|color (review links; not stored) > carino-theme cookie > localStorage > Gold & Black.
+       The same snippet as the bundled editor's; the switch is the gold C (carino-theme.js). -->
+  <meta name="theme-color" content="#050505" id="carinoThemeColor">
+  <script>
+  (function () {
+    var d = document.documentElement, t = null;
+    function pick(v) { return v === 'gold' ? 'gold' : (v === 'color' || v === 'colour') ? 'color' : null; }
+    try { t = pick(new URLSearchParams(location.search).get('theme')); } catch (e) {}
+    if (!t) { try { var m = document.cookie.match(/(?:^|;\s*)carino-theme=([^;]*)/); if (m) t = pick(decodeURIComponent(m[1])); } catch (e) {} }
+    if (!t) { try { t = pick(localStorage.getItem('carino-theme')); } catch (e) {} }
+    t = t || 'gold';
+    d.setAttribute('data-carino-theme', t);
+    var dark = d.getAttribute('data-theme') !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    var meta = document.getElementById('carinoThemeColor');
+    if (meta) meta.content = t === 'gold' ? '#050505' : (dark ? '#0e1420' : '#eef3fc');
+  })();
+  </script>
+  <!-- Colourful theme; nothing applies until data-carino-theme="color". -->
+  <link rel="stylesheet" href="carino-theme.css" />
 </head>
 <body>
-<!-- Key words: the navbar shows them, translated, under its Language tab. -->
-<ul data-carino-words hidden>
-  <li>Received</li>
-  <li>Outgoing</li>
-  <li>Destinations</li>
-  <li>This machine</li>
-  <li>De-identification settings</li>
-  <li>Test a study</li>
-</ul>
 
   <!-- Carino navbar self-injects at the top of <body>; #netInfo relocates into it -->
   <script src="carino-navbar.js" data-app="DICOM" data-repo="Carino-DICOM" data-license="AGPL-3.0-or-later" data-mark="logo.svg" defer></script>
+  <!-- The gold C left of "Carino" is the theme switch: Gold & Black or Colourful. -->
+  <script src="carino-theme.js" data-mark="logo.svg" data-mark-color="logo-color.svg" defer></script>
   <!-- Deferred, in this order: i18n.js reads window.CarinoLang. -->
   <script src="carino-lang.js" defer></script>
   <script src="i18n.js" defer></script>
@@ -59,7 +72,7 @@
           <button class="badge" id="ordersBadge" data-panel="dlgOrders" data-cap="orders.read" hidden>0</button>
         </div>
         <div class="navrow">
-          <button class="navbtn" data-panel="dlgConfig" data-cap="config.read routing.read auth.manage"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg> <span data-i18n>Settings</span></button>
+          <button class="navbtn" data-panel="dlgConfig"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg> <span data-i18n>Settings</span></button>
         </div>
         <div class="navrow">
           <button class="navbtn" data-panel="dlgActivity" data-cap="logs.read audit.read config.read"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg> <span data-i18n>Log</span></button>
@@ -127,6 +140,33 @@
               <button class="btn ghost tiny" id="ovSetupOpen" data-i18n>⚙ Choose services</button>
             </p>
             </div>
+            <!-- This machine and where it sends: open on Home, since they name no patient. The boxes that do
+                 (last received, transfer, order) stay folded in #ovMore below the services. -->
+            <div class="ov-grid ov-host" id="ovHost">
+              <section class="ov-box">
+                <h3 class="ov-box-h" data-i18n>This machine</h3>
+                <dl class="ov-list">
+                  <div><dt data-i18n>Address</dt><dd id="ovIp" class="ov-atomic">—</dd></div>
+                  <div><dt data-i18n>Receiver</dt><dd id="ovAetPort" class="ov-atomic">—</dd></div>
+                  <!-- Compact readouts of two things that otherwise live only in Settings: whether a viewer
+                       can reach DICOMweb, and whether anything is watching the primary archive. -->
+                  <div><dt>DICOMweb</dt><dd id="ovDicomweb" class="ov-copyrow">—</dd></div>
+                  <div><dt data-i18n>Failover</dt><dd id="ovFailover">—</dd></div>
+                  <!-- The desktop shell appends "· 1.2.0 available ↗" here (window.carinoDesktop feature test). A
+                       SIBLING of the value, because the poll rewrites the value via textContent. Hidden as served. -->
+                  <div><dt data-i18n>Version</dt><dd id="ovVersion"><span id="ovVersionV">—</span><a id="ovVersionUpd" class="ov-upd" hidden target="_blank" rel="noopener" href="https://github.com/MiguelCarino/Carino-DICOM/releases/latest"></a><span id="ovUpdBox" class="ov-upd-box" hidden></span></dd></div>
+                  <div class="ov-wide"><dt data-i18n>Config file</dt><dd id="ovConfigPath" class="ov-path">—</dd></div>
+                  <div class="ov-wide"><dt data-i18n>Storage folder</dt><dd id="ovStorageDir" class="ov-path">—</dd></div>
+                  <div class="ov-wide"><dt data-i18n>Log folder</dt><dd id="ovLogsDir" class="ov-path">—</dd></div>
+                </dl>
+              </section>
+              <section class="ov-box">
+                <h3 class="ov-box-h" data-i18n>Destinations</h3>
+                <div class="ov-dests" id="ovDestList"></div>
+                <p class="ov-empty" id="ovDestEmpty" hidden data-i18n>No destinations configured yet.</p>
+              </section>
+            </div>
+            <h3 class="svc-h" data-i18n>Services</h3>
             <section class="cards">
       <article class="card" id="receiverCard">
         <header class="card-head">
@@ -321,30 +361,8 @@
       </article>
             </section>
             <details class="ov-more" id="ovMore">
-              <summary data-i18n>This machine, destinations and recent activity</summary>
+              <summary data-i18n>Recent activity</summary>
             <div class="ov-grid">
-              <section class="ov-box">
-                <h3 class="ov-box-h" data-i18n>This machine</h3>
-                <dl class="ov-list">
-                  <div><dt data-i18n>Address</dt><dd id="ovIp" class="ov-atomic">—</dd></div>
-                  <div><dt data-i18n>Receiver</dt><dd id="ovAetPort" class="ov-atomic">—</dd></div>
-                  <!-- Compact readouts of two things that otherwise live only in Settings: whether a viewer
-                       can reach DICOMweb, and whether anything is watching the primary archive. -->
-                  <div><dt>DICOMweb</dt><dd id="ovDicomweb" class="ov-copyrow">—</dd></div>
-                  <div><dt data-i18n>Failover</dt><dd id="ovFailover">—</dd></div>
-                  <!-- The desktop shell appends "· 1.2.0 available ↗" here (window.carinoDesktop feature test). A
-                       SIBLING of the value, because the poll rewrites the value via textContent. Hidden as served. -->
-                  <div><dt data-i18n>Version</dt><dd id="ovVersion"><span id="ovVersionV">—</span><a id="ovVersionUpd" class="ov-upd" hidden target="_blank" rel="noopener" href="https://github.com/MiguelCarino/Carino-DICOM/releases/latest"></a><span id="ovUpdBox" class="ov-upd-box" hidden></span></dd></div>
-                  <div class="ov-wide"><dt data-i18n>Config file</dt><dd id="ovConfigPath" class="ov-path">—</dd></div>
-                  <div class="ov-wide"><dt data-i18n>Storage folder</dt><dd id="ovStorageDir" class="ov-path">—</dd></div>
-                  <div class="ov-wide"><dt data-i18n>Log folder</dt><dd id="ovLogsDir" class="ov-path">—</dd></div>
-                </dl>
-              </section>
-              <section class="ov-box">
-                <h3 class="ov-box-h" data-i18n>Destinations</h3>
-                <div class="ov-dests" id="ovDestList"></div>
-                <p class="ov-empty" id="ovDestEmpty" hidden data-i18n>No destinations configured yet.</p>
-              </section>
               <section class="ov-box">
                 <h3 class="ov-box-h" data-i18n>Last received</h3>
                 <div class="ov-line ov-strong" id="ovRxPatient"></div>
@@ -578,7 +596,9 @@
             <button class="hist-tab" id="tab_modalities" data-tab="modalities" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgModalities"><span data-i18n>Equipment</span></button>
             <button class="hist-tab" id="tab_routing" data-tab="routing" data-cap="routing.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgRouting"><span data-i18n>Rules</span></button>
             <button class="hist-tab" id="tab_people" data-tab="people" data-cap="auth.manage" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgPeople"><span data-i18n>People</span></button>
-            <button class="hist-tab" id="tab_settings" data-tab="settings" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgSettings"><span data-i18n>Advanced</span></button>
+            <button class="hist-tab" id="tab_settings" data-tab="settings" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgSettings"><span data-i18n>This host</span></button>
+            <!-- Open to every profile, so Settings is too: the language is this browser's, not the server's. -->
+            <button class="hist-tab" id="tab_language" data-tab="language" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgLanguage"><span data-i18n>Language</span></button>
           </div>
         </div>
         <section class="tabpane" id="dlgDests" role="tabpanel" aria-labelledby="tab_destinations">
@@ -968,6 +988,15 @@
           <footer class="modal-foot">
             <button class="btn" id="peopleAdd" data-i18n>Add someone</button>
           </footer>
+        </section>
+
+        <!-- The dashboard's language, for this browser only (carino-lang.js keeps it in a cookie and
+             localStorage). The navbar's About window has the same list; js/14-boot.js hides that copy. -->
+        <section class="tabpane" id="dlgLanguage" role="tabpanel" aria-labelledby="tab_language" hidden>
+          <div class="pane-scroll">
+            <div class="lang-pick" id="langPick" role="radiogroup" aria-labelledby="tab_language"></div>
+            <p class="hint" data-i18n>Auto follows this browser's language. The choice is kept in this browser only; other people and other computers keep their own.</p>
+          </div>
         </section>
         </div>
       </section>

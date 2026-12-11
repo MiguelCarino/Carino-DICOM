@@ -335,7 +335,7 @@ function renderOvUpdate(u) {
 }
 
 async function setUpdateCheck(on) {
-  if (on && !confirm(T("Check for new versions? Once a day this server asks GitHub for the number of the latest release. Nothing about this machine, its studies or its users is sent, and nothing is downloaded. You can turn it off in Settings → Advanced → Integrations."))) return;
+  if (on && !confirm(T("Check for new versions? Once a day this server asks GitHub for the number of the latest release. Nothing about this machine, its studies or its users is sent, and nothing is downloaded. You can turn it off in Settings → This host → Integrations."))) return;
   try {
     const r = await post("/api/update-check", { action: on ? "enable" : "disable" });
     // Mirror into the Settings form and its snapshot, or the next Settings save would undo this.

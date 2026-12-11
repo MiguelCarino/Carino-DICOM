@@ -13,7 +13,7 @@ const PANEL_TABS = {
   dlgStudies:  { received: "dlgHistory", outgoing: "dlgHistory", sent: "dlgHistory",
                  pending: "dlgPending", stuck: "dlgStuck" },
   dlgConfig:   { destinations: "dlgDests", routing: "dlgRouting", settings: "dlgSettings",
-                 modalities: "dlgModalities", people: "dlgPeople" },
+                 modalities: "dlgModalities", people: "dlgPeople", language: "dlgLanguage" },
   // Connections, worklist probes and worklist queries are one Troubleshooting pane (dlgTrouble).
   dlgActivity: { logs: "dlgLogs", audit: "dlgAudit", trouble: "dlgTrouble" },
 };
@@ -22,6 +22,38 @@ const HIST_GROUPS = ["received", "outgoing", "sent"];
 const DEFAULT_TAB = { dlgStudies: "received", dlgConfig: "destinations", dlgActivity: "logs" };
 // Last tab per panel; written only by selectTab.
 const activeTab = Object.assign({}, DEFAULT_TAB);
+
+// Settings → Language: Auto plus the five languages, the same list as the navbar's About window
+// (whose copy js/14-boot.js hides). carino-lang.js owns the choice; its carino:langchange redraws this.
+const LANGS = [["en", "English"], ["es", "Español"], ["pt-BR", "Português"], ["ja", "日本語"], ["ru", "Русский"]];
+function renderLangPick() {
+  const box = $("langPick");
+  const CL = window.CarinoLang;
+  if (!box || !CL) return;
+  const auto = CL.mode === "auto";
+  const rows = [["auto", T("Auto")]].concat(LANGS);
+  box.textContent = "";
+  rows.forEach(([code, name]) => {
+    const on = code === "auto" ? auto : (!auto && CL.current === code);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lang-opt";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    const n = document.createElement("span");
+    n.textContent = name;
+    if (code !== "auto") n.lang = code;
+    b.appendChild(n);
+    if (code === "auto") {
+      const now = LANGS.find(([c]) => c === CL.current);
+      const sm = document.createElement("small");
+      sm.textContent = now ? now[1] : CL.current;
+      b.appendChild(sm);
+    }
+    b.addEventListener("click", () => { CL.set(code); renderLangPick(); });
+    box.appendChild(b);
+  });
+}
 
 // Panels without tabs. Keyed by panel id.
 const loaders = {
@@ -43,6 +75,7 @@ const tabLoaders = {
     renderSettingsStates(lastStatus, hostIps(lastStatus));
   },
   dlgPeople: loadPeople,
+  dlgLanguage: renderLangPick,
   dlgAudit: loadAudit,
   // Lines arrive by the log poll; opening the tab only refreshes which day files can be downloaded.
   dlgLogs: loadLogDays,
@@ -68,6 +101,8 @@ function firstAllowedPanel() {
     // Home is open to everyone, but it is where services are run: a profile that cannot start or
     // stop one (Reception) lands on what it is for, and reaches Home from the sidebar.
     if (id === "dlgServices" && !can("services.control")) continue;
+    // Settings is open to everyone for its Language tab; that alone is no place to land.
+    if (id === "dlgConfig" && firstAllowedTab(id) === "language") continue;
     const b = document.querySelector('.navbtn[data-panel="' + id + '"]');
     if (b && !b.hidden) return id;
   }

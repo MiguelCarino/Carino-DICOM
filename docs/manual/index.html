@@ -138,8 +138,7 @@
       exact steps to open it anyway.</p>
     <p>On first run it asks, once, whether it may check GitHub for a newer version. Answering no — or
       closing the question — leaves it off, which is the default. If it is on, a newer release shows up
-      as a line in the tray menu and beside the version on <em>Home</em> (under <em>This machine, destinations
-      and recent activity</em>); clicking either
+      as a line in the tray menu and beside the version on <em>Home</em>, in its <em>This machine</em> box; clicking either
       opens the release page in your browser. Nothing is downloaded and nothing installs itself. The tray
       menu's <em>Check for updates</em> tick turns it on or off whenever you like, and only this desktop
       build has it at all — the container and systemd deployments do not.</p>
@@ -206,7 +205,8 @@ journalctl -u carino-pacs -f</code></pre>
         PACS"</code> does the same. If the echo fails, the problem is not Carino — it is the network, the
         firewall or the AE title.</li>
       <li><strong>Point one device at it</strong> using the <em>Point the modality at</em> line on the
-        receiver's card, and send a test study (see <a href="#howto-store">How do I…</a>).</li>
+        receiver's card on <em>Home</em> (open the card with the chevron beside its <em>Stop</em>, or by
+        its name), and send a test study (see <a href="#howto-store">How do I…</a>).</li>
       <li><strong>Watch the activity log</strong>, on the <em>Log</em> row of the sidebar. If
         something fails it shows up there, and on the service's card as <em>Last problem</em>; this
         software would rather shout than fail quietly.</li>
@@ -240,31 +240,34 @@ journalctl -u carino-pacs -f</code></pre>
     <h3 id="howto-store">…point a modality at it to store images</h3>
     <ol>
       <li>Open <em>Home</em>. If the <em>Receiver</em> card says it is stopped, press <em>Start</em>.</li>
-      <li>Read the card's line <em>Point the modality at</em>: an AE title, an IP address and a port
-        (by default <code>CARINODICOM</code> and <code>11112</code>). The copy button beside it copies
-        all three. If the machine has more than one address, use the one on the modality's network.</li>
+      <li>Open the card — the chevron beside <em>Start</em>/<em>Stop</em>, or its name — and read its line
+        <em>Point the modality at</em>: an AE title, an IP address and a port (by default
+        <code>CARINODICOM</code> and <code>11112</code>). The copy button beside it copies all three. If
+        the machine has more than one address, use the one on the modality's network.</li>
       <li>On the modality, add a storage destination — vendors call it a DICOM node, an archive, a
         "Send to" or a "Store" target — with those three values. The modality's own AE title is the
         <em>calling</em> AE; you do not have to enter it here.</li>
-      <li>If <em>Settings</em> → <em>Advanced</em> → <em>This PACS</em> lists AE titles under
+      <li>If <em>Settings</em> → <em>This host</em> → <em>This PACS</em> lists AE titles under
         <em>Accept only these AEs</em>, add the modality's AE title there, or the receiver refuses it.</li>
       <li>Run the modality's own connection test (often <em>Verify</em> or <em>Echo</em>), then send
         one study. It appears in <em>Studies</em> → <em>Received</em>.</li>
     </ol>
     <p>The card's <em>Test</em> button checks the receiver from this machine itself. If <em>Test</em>
       passes and the modality still fails, the problem is between the two: address, port, firewall or
-      the AE allow-list.</p>
+      the AE allow-list. <em>Log</em> → <em>Troubleshooting</em> → <em>Connections</em> tells those
+      apart: a connection that was refused is listed there with the reason, one that never arrived is
+      not.</p>
 
     <h3 id="howto-print">…point a modality at it to print</h3>
     <p>For equipment whose only output is film. Carino pretends to be the film printer and captures each
       sheet for you to identify; nothing is printed on paper.</p>
     <ol>
       <li>Open <em>Home</em> and press <em>Start</em> on the <em>Print receiver</em> card.</li>
-      <li>Read its line <em>Point the modality at</em> (by default <code>CARINOPRINT</code>, this
-        machine's IP and port <code>11113</code>).</li>
+      <li>Open the card (the chevron, or its name) and read its line <em>Point the modality at</em> (by
+        default <code>CARINOPRINT</code>, this machine's IP and port <code>11113</code>).</li>
       <li>On the modality, add a DICOM printer — sometimes called a laser imager or film printer — with
         those three values. Grayscale is always offered; if the modality only prints in colour, tick
-        <em>Also accept color print jobs</em> under <em>Settings</em> → <em>Advanced</em> →
+        <em>Also accept color print jobs</em> under <em>Settings</em> → <em>This host</em> →
         <em>Printing</em>.</li>
       <li>Press <em>Send a test print</em> on the card. A sheet marked
         <strong>TEST PRINT — safe to discard</strong> appears in <em>Studies</em> → <em>Pending</em>
@@ -288,8 +291,9 @@ journalctl -u carino-pacs -f</code></pre>
         order</em>.</li>
       <li>Under <em>Settings</em> → <em>Equipment</em>, register the room with its exact station AE
         title. An order's target is then picked from that list instead of typed.</li>
-      <li>Open <em>Home</em>, press <em>Start</em> on the <em>Worklist</em> card and read its line
-        <em>Point the modality at</em> (by default <code>CARINOMWL</code> and port <code>11114</code>).</li>
+      <li>Open <em>Home</em>, press <em>Start</em> on the <em>Worklist</em> card, open the card (the
+        chevron, or its name) and read its line <em>Point the modality at</em> (by default
+        <code>CARINOMWL</code> and port <code>11114</code>).</li>
       <li>On the modality, set the worklist provider (MWL, "HIS/RIS" or "worklist server") to those
         values and query it.</li>
     </ol>
@@ -341,8 +345,9 @@ journalctl -u carino-pacs -f</code></pre>
         it fast.</li>
       <li>To hand the problem to someone else, copy the visible lines, or download a whole day's
         log.</li>
-      <li>Press <em>Test</em> on the card. If the test passes from this machine but the modality still
-        fails, look at the network between them.</li>
+      <li>Open the card and press <em>Test</em>. If the test passes from this machine but the modality
+        still fails, look at the network between them: <em>Log</em> → <em>Troubleshooting</em> →
+        <em>Connections</em> shows whether the modality's attempt arrived at all.</li>
       <li>If a setting changed and nobody knows who changed it, <em>Log</em> → <em>Audit</em> names
         the person and the sections they changed.</li>
     </ol>
@@ -362,8 +367,8 @@ journalctl -u carino-pacs -f</code></pre>
             <code>Receiver: refused</code></td><td><code>its AE title is not in the allowed list</code>:
             add the modality's AE under <em>Accept only these AEs</em>, or clear the list. Nothing in the
             log: the connection never arrived — check the IP and port on the modality, the firewall, and
-            that the card is running. <em>Test</em> on the card separates "this machine" from "the
-            network".</td></tr>
+            that the card is running. <em>Test</em> on the card (open it first) separates "this machine"
+            from "the network".</td></tr>
           <tr><td>The modality sent, but the study is not in Received</td><td>Log, filtered to
             <em>Receiver</em>; <em>Free space</em> on Home</td><td><code>Refused C-STORE — low disk space</code>: free disk
             space or lower <code>scp.min_free_gb</code>. The modality can resend once there is room.</td></tr>
@@ -406,7 +411,8 @@ journalctl -u carino-pacs -f</code></pre>
     <h3 id="trouble-print">Printing</h3>
     <p>Every refusal and failure of the print receiver is a line in the log (filtered to <em>Printing</em>),
       counts in the card's <em>Errors</em>, and shows as its <em>Last problem</em>. A successful job shows
-      as <em>Last print</em>.</p>
+      as <em>Last print</em>. The counters and <em>Last print</em> are in the card's details: open it
+      with the chevron or its name.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Log line or symptom</th><th>What it means</th><th>Fix</th></tr></thead>
@@ -479,8 +485,9 @@ journalctl -u carino-pacs -f</code></pre>
     <p>Permissions also decide what the dashboard draws. A profile sees only the sidebar rows, and only
       the tabs inside them, that its capabilities pay for: a Radiologist who holds
       <code>routing.read</code> but not <code>config.read</code> gets <em>Settings</em> with
-      <em>Destinations</em> and <em>Rules</em> and neither <em>Equipment</em> nor <em>Advanced</em>, and
-      Reception, holding none of the three, has no <em>Settings</em> row at all. The service chips in the top
+      <em>Destinations</em> and <em>Rules</em> and neither <em>Equipment</em> nor <em>This host</em>, and
+      Reception, holding none of the three, finds only <em>Language</em> there — the one tab every
+      profile has, because the language belongs to the browser, not to the server. The service chips in the top
       header are the deliberate exception — see <em>Web dashboard</em> below.</p>
 
     <figure class="shot">
@@ -588,7 +595,7 @@ openssl rand -base64 32</code></pre>
         day to GitHub's list of releases, carrying a User-Agent that names the app and nothing else — no
         identifier, no counter, no configuration, no patient data — so what GitHub learns is this
         machine's IP address and roughly when the app was started, and that is the whole of it. Nothing
-        is downloaded and nothing installs itself. The dashboard offers the same check from the server itself, for deployments without the desktop app: it is off until an administrator turns it on, from the button beside the version on Home (under This machine, destinations and recent activity) or from Settings → Advanced → Integrations; it sends exactly that request, from the server rather than from your browser; and Home then shows whether this version is current, with an Update button that opens this website. A change that sent more than that, or that sent
+        is downloaded and nothing installs itself. The dashboard offers the same check from the server itself, for deployments without the desktop app: it is off until an administrator turns it on, from the button beside the version on Home (in its This machine box) or from Settings → This host → Integrations; it sends exactly that request, from the server rather than from your browser; and Home then shows whether this version is current, with an Update button that opens this website. A change that sent more than that, or that sent
         anything nobody had agreed to, would be treated as a vulnerability.</p>
     </div>
 
@@ -608,15 +615,26 @@ openssl rand -base64 32</code></pre>
 
     <p>Each service has one switch, and it is on its card on <em>Home</em>. <em>Start</em> starts it and
       keeps it on after a restart; <em>Stop</em> asks first, then stops it and keeps it off. There is no
-      second switch in <em>Settings</em> → <em>Advanced</em>, which holds how a service works, not whether
-      it runs, so the card and the settings can never disagree. A service this machine does not use is
-      folded to one line with a quiet <em>Start</em>, after the ones it does. Saving settings restarts
+      second switch in <em>Settings</em> → <em>This host</em>, which holds how a service works, not whether
+      it runs, so the card and the settings can never disagree. The services this machine uses come
+      first; the ones it does not follow them, each with its <em>Start</em>. A card is one line until
+      you open it — with the chevron beside <em>Start</em>/<em>Stop</em>, or by clicking its name — to
+      its details: what the service does, the <em>Point the modality at</em> line with a copy button,
+      its counters, its <em>Test</em> button and a <em>⚙ Settings</em> link to its group under
+      <em>Settings</em> → <em>This host</em>. A card you open stays open in that browser, across
+      reloads, until you close it the same way. Saving settings restarts
       only the services whose own settings changed, and the dashboard says which.</p>
 
     <figure class="shot">
       <img src="img/en/services.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="Home: a row of counting tiles — 6 of 6 services running, received, sent, stuck, pending, open orders and free space — over a card per service: receiver, auto-send and print receiver, with emergency RIS, worklist and Query/Retrieve starting below them. Each card has a status dot, a Stop button, a one-line description, a “Point the modality at” line giving AE title, IP address and port with a Copy button, its counters, and Test and Settings buttons; the print receiver's card also shows its Last print line and a Send a test print button." />
-      <figcaption><em>Home</em> answers "is this machine working" in one screen. The tiles on top count what matters, and every tile that counts something with a home is a button onto the panel that owns it — <em>Received</em>, <em>Sent</em>, <em>Stuck</em> and <em>Pending</em> open their own tab of <em>Studies</em> — so a number you did not expect is one click from its detail. <em>Free space</em> is the exception: it leads nowhere, so it stays a plain readout rather than a button that would do nothing. Below them, each service starts and stops on its own, and each card carries what a technologist needs: the address to type into the modality, a <em>Test</em> that checks the service from this machine, and the two numbers worth watching — what it has handled and what it has failed. When something fails, <em>Last problem</em> says what and links to the log. Under the cards, a folded section, <em>This machine, destinations and recent activity</em>, holds this machine's address, its config and storage paths, the reachability of each destination and the last study, transfer and order; it stays closed so an unattended screen shows no patient's name. The dashboard is not the engine — stopping a service here stops that listener, not the appliance.</figcaption>
+        alt="Home: a row of counting tiles — 6 of 6 services running, received, sent, stuck, pending, open orders and free space — with a line under them saying since when received and sent are counted. Below, two open boxes: This machine, with its address, the receiver's AE title and port, the DICOMweb address with a Copy button, failover, the version with a Check for updates button, and the config, storage and log folders; and Destinations, each node with its address and its state, the satellite clinic marked as failing with 2 instances waiting. Under a small Services heading, a compact card per service — receiver, auto-send, print receiver, emergency RIS, worklist and Query/Retrieve — each only a status dot, its name, a chevron and a Stop button; the Query/Retrieve card also carries a Last problem warning ending in a See the log link." />
+      <figcaption><em>Home</em> answers "is this machine working" in one screen. The tiles on top count what matters, and every tile that counts something with a home is a button onto the panel that owns it — <em>Received</em>, <em>Sent</em>, <em>Stuck</em> and <em>Pending</em> open their own tab of <em>Studies</em> — so a number you did not expect is one click from its detail. <em>Free space</em> is the exception: it leads nowhere, so it stays a plain readout rather than a button that would do nothing. Below them two boxes stand open: <em>This machine</em> — the address and AE title to type into a modality, DICOMweb, failover, the version and the config, storage and log folders — and <em>Destinations</em>, with the reachability of each node. Then the services, kept small: a dot, the name, a chevron and <em>Start</em> or <em>Stop</em>, the ones in use first. A closed card grows only to say that something is wrong — <em>Last problem</em>, with a link to the log, or the amber warning of a service that is enabled but not running; the chevron opens it to the rest (see the next figure). Last, folded shut below the screenshot, <em>Recent activity</em> holds the last study received, the last transfer and the last order. Nothing above the services names a patient, and that section is the one part of <em>Home</em> that does, so it stays closed and an unattended screen shows no patient's name. The dashboard is not the engine — stopping a service here stops that listener, not the appliance.</figcaption>
+    </figure>
+
+    <figure class="shot">
+      <img src="img/en/card-open.webp" width="1920" height="1200" loading="lazy" decoding="async"
+        alt="Home scrolled down to its services, with two cards opened by their chevrons, which now point up. The receiver's card: Storage SCP and its one-line description, a “Point the modality at” line reading CARINODICOM, an IP address and port 11112 with a Copy button, its storage folder, Received and Errors counters, and Test and Settings buttons over a drop hint. The print receiver's card: the same line for CARINOPRINT on port 11113, its mode, Captured and Errors counters, a Last print line naming 1 film from US_ROOM_2, the time it counts from, and Test, Send a test print and Settings buttons. The other four cards stay closed; under them, the folded Recent activity section." />
+      <figcaption>A card opened to its details. Here is what to type into the modality — the copy button takes all three values at once — what the service has handled and failed since it started, the self-tests (<em>Test</em> connects to the service from this machine; <em>Send a test print</em> pushes a whole sheet through the print receiver into <em>Pending</em>), and <em>⚙ Settings</em>, which opens that service's group under <em>Settings</em> → <em>This host</em>. A card you open stays open in this browser until you close it, so a technologist who watches one service keeps it in view.</figcaption>
     </figure>
 
     <div class="svc-doc">
@@ -734,7 +752,7 @@ openssl rand -base64 32</code></pre>
           edit only if that destination is genuinely no longer meant to receive scrubbed data.</p>
         <p>Whichever of these edits is the right one, it is a click from the row that reports the hold.
           Each held row carries a <em>De-identification settings</em> button that opens the
-          <em>Advanced</em> tab of <em>Settings</em>, and a <em>The rule that asks for it</em>
+          <em>This host</em> tab of <em>Settings</em>, and a <em>The rule that asks for it</em>
           button that opens the <em>Rules</em> tab. Both open the tab and nothing more: neither
           scrolls down to the rule that asks for the scrub, and neither highlights it. Even so, the row
           that names the problem is the way to both places it is fixed, so this repair is shorter than
@@ -743,7 +761,7 @@ openssl rand -base64 32</code></pre>
           <strong>outgoing</strong> folder — never archived, never deleted — every <em>other</em>
           destination on the same study still receives them, the <em>Log</em>
           raises an <em>error</em> naming the study, the withheld destination and the cause, the
-          de-identification fieldset on the <em>Advanced</em> tab of <em>Settings</em> names it too, and the ⚠ badge beside
+          de-identification fieldset on the <em>This host</em> tab of <em>Settings</em> names it too, and the ⚠ badge beside
           <em>Studies</em> counts those files — and that badge is itself a button, which opens the
           <em>Stuck</em> tab. Nothing releases a hold on its own: no timer runs it down and nothing
           retries it.</p>
@@ -862,7 +880,7 @@ openssl rand -base64 32</code></pre>
       <dl>
         <dt>What it does</dt>
         <dd>Answers “why is this scanner not seeing its list?” without touching the scanner. Give the
-          hospital's real RIS or its broker an address under <em>Settings</em> → <em>Advanced</em> →
+          hospital's real RIS or its broker an address under <em>Settings</em> → <em>This host</em> →
           <em>Worklist and orders</em>, then press <em>Test worklist</em> on a modality's row: Carino asks
           that RIS the question that modality would ask, using that modality's own AE title, and files
           every answer under <em>Log</em> → <em>Troubleshooting</em>, in its <em>Worklist probes</em>
@@ -979,15 +997,15 @@ openssl rand -base64 32</code></pre>
         <dd>You have a print-only modality whose output you want to rescue. The steps are under
           <a href="#howto-print">How do I… print</a>.</dd>
         <dt>Settings</dt>
-        <dd>Under <em>Settings</em> → <em>Advanced</em> → <em>Printing</em>: the AE title and port,
+        <dd>Under <em>Settings</em> → <em>This host</em> → <em>Printing</em>: the AE title and port,
           <em>Accept only these AEs</em> (the modalities allowed to print; empty means any), <em>Also accept
           color print jobs</em>, and <em>Store each captured film as</em> PDF or Image. Pick Image when the
           receiving PACS or viewer does not display PDFs — many do not.</dd>
         <dt>How you know it works</dt>
-        <dd><em>Send a test print</em> on the card runs a whole print through the receiver and drops a sheet
-          marked "TEST PRINT — safe to discard" into <em>Pending</em>. After a real job the card shows
+        <dd><em>Send a test print</em> on the card, opened, runs a whole print through the receiver and drops
+          a sheet marked "TEST PRINT — safe to discard" into <em>Pending</em>. After a real job the card shows
           <em>Last print</em> (how many films, from which AE and address) and the <em>Captured</em> counter.
-          A refusal or failure shows as <em>Last problem</em>; see the
+          A refusal or failure shows as <em>Last problem</em>, even on a closed card; see the
           <a href="#trouble-print">print troubleshooting table</a>.</dd>
         <dt>What it tolerates</dt>
         <dd>Modalities that leave the film session and film box numbers to the printer, a Presentation LUT
@@ -1011,12 +1029,12 @@ openssl rand -base64 32</code></pre>
         <dt>Getting around</dt>
         <dd>The sidebar has five rows: <em>Home</em>, <em>Studies</em>, <em>Orders</em>,
           <em>Settings</em> and <em>Log</em> — and a sixth, <em>Dev peer</em>, only in a process started
-          with <code>--dev-peer</code>. <em>Home</em> is the counting tiles and the service cards. Every
+          with <code>--dev-peer</code>. <em>Home</em> is the counting tiles, this machine and its destinations, and the services. Every
           place a study can be is a tab of <em>Studies</em>, in one row — <em>Received</em>,
           <em>Outgoing</em>, <em>Sent / Archived</em>, <em>Pending</em> and <em>Stuck</em>; what you set
           when commissioning the machine are the tabs of <em>Settings</em> — <em>Destinations</em>,
-          <em>Equipment</em>, <em>Rules</em>, <em>People</em> and <em>Advanced</em>, and it opens on
-          <em>Destinations</em>, not on <em>Advanced</em>; and the records are the tabs of <em>Log</em> —
+          <em>Equipment</em>, <em>Rules</em>, <em>People</em> and <em>This host</em>, with <em>Language</em>
+          last, and it opens on <em>Destinations</em>, not on <em>This host</em>; and the records are the tabs of <em>Log</em> —
           <em>Log</em>, <em>Audit</em> and <em>Troubleshooting</em>. <em>Troubleshooting</em> stacks three
           parts: <em>Connections</em> lists recent DICOM connections both ways and says why one failed and
           what to change, on which machine; <em>Worklist probes</em> is what another RIS answered when this
@@ -1033,7 +1051,8 @@ openssl rand -base64 32</code></pre>
           in the dashboard can be bookmarked, read out over a phone during an outage, and left with the
           browser's Back button; older links — <code>#dlgStuck</code>, <code>#overview</code>,
           <code>#configuration/routing</code>, <code>#activity/logs</code>, <code>#studies/history</code>
-          — still resolve. <em>Home</em> is where the dashboard opens, and the part of it that prints a
+          — still resolve, and <em>This host</em> keeps its old address,
+          <code>#settings/settings</code>. <em>Home</em> is where the dashboard opens, and the part of it that prints a
           patient's name is folded shut, so an unattended screen does not come back to a name after a
           reload.</dd>
         <dt>The chips in the header</dt>
@@ -1041,13 +1060,22 @@ openssl rand -base64 32</code></pre>
           A profile without <code>services.control</code> still sees them, as indicators, but they are
           disabled: service state is not privileged — the front desk has to be able to see that the
           receiver is dead — and a switch the server would refuse is not worth offering.</dd>
+        <dt>Language and theme</dt>
+        <dd>The dashboard's language is chosen under <em>Settings</em> → <em>Language</em>, the one tab
+          every profile has: <em>Auto</em> follows the browser's language, or pick one of the five. The
+          choice is kept in that browser only — other people and other computers keep their own — and
+          changes nothing on the server. The gold C at the left of the top bar is the theme switch: click
+          it to change between <em>Gold &amp; Black</em>, the default, and <em>Colourful</em>, a light
+          theme with a blue accent that turns dark when the computer is set to dark mode. The browser
+          remembers that choice too; adding <code>?theme=color</code> to the dashboard's address shows
+          <em>Colourful</em> for that one visit without keeping it.</dd>
         <dt>Move it off loopback when</dt>
         <dd>Only with a concrete reason — and then with a token (mandatory) and HTTPS in front. See the
           token rule.</dd>
       </dl>
       <figure class="shot">
         <img src="img/en/settings.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="The Advanced tab of Settings, opened on its first group, This PACS, marked Receiver: running: the receiver's AE title, bind address, port, storage folder, an Organize by Patient / Study / Series box, the free-space floor, the AE allow-list and a Serve DICOM over TLS box. The other groups are further down, and Re-run service setup and Save configuration buttons sit at the bottom right." />
+          alt="The This host tab of Settings — the fifth of its six tabs: Destinations, Equipment, Rules, People, This host and Language — opened on its first group, This PACS, marked Receiver: running: the receiver's AE title, bind address, port, storage folder, an Organize by Patient / Study / Series box, the free-space floor, the AE allow-list and a Serve DICOM over TLS box. The other groups are further down, and Re-run service setup and Save configuration buttons sit at the bottom right." />
         <figcaption>Everything in <code>config.json</code>, in a form, grouped by job: open the group you need and leave the rest folded. The file stays the source of truth — an edit here writes it, and a config the dashboard would refuse to save is refused with the reason and the field it is about, not silently rewritten. The groups are collapsible sections — <em>This PACS</em> open here, <em>Sending</em>, <em>Worklist and orders</em>, <em>Printing</em> and the rest folded below it — and <em>Shut down service</em> sits alone in the last one, <em>Danger zone</em>. <em>Re-run service setup</em> and <em>Save configuration</em> are the footer buttons, always in view. Whether a service runs is not set here: that is <em>Start</em> and <em>Stop</em> on its card on <em>Home</em>.</figcaption>
       </figure>
 

@@ -317,11 +317,71 @@ document.addEventListener("DOMContentLoaded", () => {
     resolveHash(location.hash);
   });
   retitleWatcherWarn();
+  hideNavLanguageTab();
+  setupCardDetails();
   // Independent of auth: reads nothing from the engine.
   initDesktopShell();
   // Auth first: GET /api/auth is public; every other /api route may 401.
   boot();
 });
+
+// Home's service cards are small: a dot, the name and Start/Stop. Each opens to its details (what it
+// does, where to point the other side, its counters, its self-tests, its settings) by a chevron or a
+// click on its name. Which ones are open is kept in this browser, so a reload does not fold them.
+const OPEN_CARDS_KEY = "carino-dicom-open-cards";
+function setupCardDetails() {
+  let open = [];
+  try { open = JSON.parse(localStorage.getItem(OPEN_CARDS_KEY) || "[]"); } catch (e) { open = []; }
+  const save = () => {
+    const ids = [...document.querySelectorAll("#dlgServices .card.open")].map((c) => c.id);
+    try { localStorage.setItem(OPEN_CARDS_KEY, JSON.stringify(ids)); } catch (e) { /* private mode */ }
+  };
+  document.querySelectorAll("#dlgServices .card").forEach((card) => {
+    const head = card.querySelector(".card-head");
+    if (!head || head.querySelector(".card-more")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "card-more";
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    const label = () => {
+      const name = (card.querySelector(".card-title [data-i18n]") || {}).textContent || "";
+      btn.setAttribute("aria-label", T("Details") + (name ? " — " + name.trim() : ""));
+      btn.title = T("Details");
+    };
+    const set = (on) => {
+      card.classList.toggle("open", on);
+      btn.setAttribute("aria-expanded", on ? "true" : "false");
+    };
+    const flip = () => { set(!card.classList.contains("open")); save(); };
+    btn.addEventListener("click", flip);
+    const title = card.querySelector(".card-title");
+    if (title) title.addEventListener("click", () => { if (!$("dlgServices").classList.contains("setup")) flip(); });
+    // Before Start/Stop, so the button sits between the name and the switch.
+    const toggle = head.querySelector(".btn.toggle");
+    head.insertBefore(btn, toggle || null);
+    set(open.includes(card.id));
+    label();
+    window.addEventListener("carino:langchange", () => setTimeout(label, 0));
+  });
+}
+
+// The language is picked under Settings → Language. The shared navbar's About window carries the same
+// list; hide that tab (its own code skips hidden tabs, swipes included) so there is one place for it.
+// The navbar is built at DOMContentLoaded too, possibly after this handler, so wait for it.
+function hideNavLanguageTab() {
+  const hide = () => {
+    const tab = document.getElementById("cnTab-language");
+    if (!tab) return false;
+    tab.hidden = true;
+    return true;
+  };
+  if (hide()) return;
+  const mo = new MutationObserver(() => { if (hide()) mo.disconnect(); });
+  mo.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => mo.disconnect(), 10000);
+}
+// A language picked anywhere (this tab, another tab of the browser) redraws the list.
+window.addEventListener("carino:langchange", () => setTimeout(renderLangPick, 0));
 
 // ---- Address bar router ----
 // One writer (writeHash, via silent pushState), one form: #panel or #panel/tab, using button words

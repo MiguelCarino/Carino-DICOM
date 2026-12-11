@@ -6,7 +6,13 @@ function fmtLogTs(ms, isoFallback) {
   if (window.CarinoClock && typeof window.CarinoClock.format === "function" && !isNaN(ms)) {
     return window.CarinoClock.format(ms);
   }
-  return String(isoFallback || "").replace("T", " ").replace(/(\+00:00|Z)$/, "");
+  if (isoFallback) return String(isoFallback).replace("T", " ").replace(/(\+00:00|Z)$/, "");
+  // The shared clock no longer exposes format(); without a server string, write this PC's local time
+  // ("Received and sent counted since …" passes only the epoch, and was left blank).
+  if (!ms || isNaN(ms)) return "";
+  const d = new Date(ms), p2 = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " +
+    p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
 }
 // Re-render already-drawn log lines when the clock mode changes.
 document.addEventListener("carino-clock-change", () => {
@@ -217,7 +223,7 @@ const CONN_TEXT = {
     "The two AE titles are swapped on that device: its own AE title goes in the local (calling) field, and {calling} goes in the remote (called) field."],
   in_not_allowed: [
     "{calling} at {peer} was turned away: its AE title is not in the allowed list.",
-    "If {calling} should be able to connect, add it under Settings → Advanced → {group} → Accept only these AEs."],
+    "If {calling} should be able to connect, add it under Settings → This host → {group} → Accept only these AEs."],
   in_busy: [
     "{calling} at {peer} was turned away for now: too many connections at once.",
     "Nothing to change if it is rare — the sender retries. If it keeps happening, the sender may be leaving connections open."],
@@ -262,7 +268,7 @@ const CONN_TEXT = {
     "Check the address of {dest}, and that any firewall between the two allows port {port}."],
   out_tls_failed: [
     "The TLS handshake with {dest} at {host}:{port} failed.",
-    "Check the certificates under Settings → Advanced → Sending, and that {dest} expects TLS on port {port}. If it does not, untick TLS on its row under Destinations."],
+    "Check the certificates under Settings → This host → Sending, and that {dest} expects TLS on port {port}. If it does not, untick TLS on its row under Destinations."],
   out_maybe_tls: [
     "{dest} at {host}:{port} took the connection and dropped it without answering.",
     "That is what a TLS-only port does with a plain connection. If {dest} uses DICOM-TLS, tick TLS on its row under Settings → Destinations."],

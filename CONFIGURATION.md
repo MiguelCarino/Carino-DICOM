@@ -2541,7 +2541,7 @@ the latest stable tag at most once a day (one HTTPS GET, User-Agent
 `Carino-DICOM/<version>`, nothing else), and Home (under *This machine*) shows *up to date* or the newer
 version with an **Update** button that opens the website. Nothing is downloaded or
 installed. Set it from the button beside the version on Home or from Settings →
-Advanced → Integrations; both need `config.write`, and `POST /api/update-check`
+This host → Integrations; both need `config.write`, and `POST /api/update-check`
 (`{"action": "enable" | "disable" | "check"}`) is the API behind them. A failed check is
 shown on Home and is not logged. Anything but `true` or `false` is refused.
 

@@ -402,10 +402,12 @@ async function main() {
   const rec = await cdp.eval(SNAP);
   check(rec.who.indexOf("Reception") === 0, "signed in as Reception: " + JSON.stringify(rec.who));
   check(rec.nav.indexOf("dlgOrders") >= 0, "Reception has the Orders panel");
-  // Reception holds none of config.read / routing.read / auth.manage, so the
-  // whole Configuration row is absent — the OR-list must not let one of the
-  // four tabs drag the row into view.
-  check(rec.nav.indexOf("dlgConfig") < 0, "Reception has no Configuration row at all");
+  // Reception holds none of config.read / routing.read / auth.manage. Settings is
+  // still in the sidebar, for its Language tab (the language is this browser's),
+  // but none of the configuration tabs may come along with it.
+  check(rec.nav.indexOf("dlgConfig") >= 0, "Reception has the Settings row, for the language");
+  check(rec.tabs.dlgConfig.join() === "language",
+        "…with the Language tab and nothing else: " + JSON.stringify(rec.tabs.dlgConfig));
   check(rec.nav.indexOf("dlgActivity") < 0, "…and no Activity row (neither logs.read nor audit.read)");
   // Home (dlgServices) is open to everyone, like the Overview it absorbed; what services.control
   // guards is the Start/Stop and Test buttons on it.
@@ -438,8 +440,8 @@ async function main() {
   await signInAs("IT");
   const it = await cdp.eval(SNAP);
   check(it.nav.indexOf("dlgConfig") >= 0, "IT has the Configuration row");
-  check(it.tabs.dlgConfig.join() === "destinations,modalities,routing,settings",
-        "…with Destinations, Equipment, Rules and Advanced: " + JSON.stringify(it.tabs.dlgConfig));
+  check(it.tabs.dlgConfig.join() === "destinations,modalities,routing,settings,language",
+        "…with Destinations, Equipment, Rules, This host and Language: " + JSON.stringify(it.tabs.dlgConfig));
   check(it.tabs.dlgConfig.indexOf("people") < 0, "…and no People tab — IT cannot manage profiles");
   check(!(await reachedByHash("#configuration/people", "dlgPeople")),
         "…which #configuration/people cannot get around either");
@@ -520,8 +522,8 @@ async function main() {
   const rad = await cdp.eval(SNAP);
   check(rad.nav.indexOf("dlgConfig") >= 0,
         "the Radiologist does get the Configuration row — they hold routing.read");
-  check(rad.tabs.dlgConfig.join() === "destinations,routing",
-        "…but only the two tabs routing.read pays for: " + JSON.stringify(rad.tabs.dlgConfig));
+  check(rad.tabs.dlgConfig.join() === "destinations,routing,language",
+        "…but only the two tabs routing.read pays for, and Language: " + JSON.stringify(rad.tabs.dlgConfig));
   // The modality registry is config, so it follows config.read like Settings.
   // A Radiologist reads which nodes exist and which rules run; they do not
   // decide what a scanner is called.
@@ -646,7 +648,14 @@ async function main() {
       .filter((e) => !e.classList.contains('nav-ico'))[0];
     return b ? b.textContent.trim() : "";
   })()`);
-  check(row === "Configuração", "the Configuration row translates to pt-BR: " + JSON.stringify(row));
+  check(row === "Configurações", "the Settings row translates to pt-BR: " + JSON.stringify(row));
+  // One place for the language (Settings → Language), and the gold C is the theme switch.
+  const chrome2 = await cdp.eval(`(function () {
+    const t = document.getElementById('cnTab-language');
+    return { navLangHidden: !!(t && t.hidden), themeSwitch: !!document.getElementById('ctSwitch') };
+  })()`);
+  check(chrome2.navLangHidden, "the About window's Language tab is hidden: the list lives in Settings");
+  check(chrome2.themeSwitch, "the mark in the bar is the theme switch");
 
   check(cdp.errors.length === 0,
         "no uncaught page exceptions" + (cdp.errors.length ? ": " + cdp.errors[0] : ""));

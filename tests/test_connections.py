@@ -276,7 +276,7 @@ def test_a_modality_not_in_the_allowed_list():
         (f,) = C.diagnose(e, srv._here())
         assert f["code"] == "in_not_allowed"
         assert f["fix"] == ("If US_ROOM2 should be able to connect, add it under Settings → "
-                            "Advanced → This PACS → Accept only these AEs."), f["fix"]
+                            "This host → This PACS → Accept only these AEs."), f["fix"]
     finally:
         _done(srv, tmp)
 

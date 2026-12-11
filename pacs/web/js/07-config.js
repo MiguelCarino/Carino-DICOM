@@ -310,7 +310,7 @@ function flagModRow(tr) {
   const off = !!code && site.size > 0 && !site.has(code);
   tr.classList.toggle("mod-suspect", off);
   input.title = off
-    ? TF("{code} is not one of this site's modalities, so no order can be made for this room. Add it in Settings → Advanced → Worklist and orders, or fix the code.", { code })
+    ? TF("{code} is not one of this site's modalities, so no order can be made for this room. Add it in Settings → This host → Worklist and orders, or fix the code.", { code })
     : T("CT, MR, US, CR… used to prefill an order aimed at this room");
 }
 // ---- Modality registry ----

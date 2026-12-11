@@ -103,7 +103,7 @@ figures need:
   one: the engine records two causes for a hold — this one (`profile-off`) and a
   profile that is on with no de-identifier buildable from the de-identification
   settings (`no-deidentifier`) — and the row template carries the same two jump
-  buttons either way, to the Advanced tab and the Rules tab, the two places the
+  buttons either way, to the This host tab and the Rules tab, the two places the
   hold is released. This cause is one config key; the other takes a broken
   de-identifier to arrange. The manual now tells the reader to use those buttons,
   so without this combination the `stuck` figure does not show the repair its own
@@ -195,7 +195,8 @@ last-minute edit in the dashboard before this step, not after.
 The sidebar is five rows — Home, Studies, Orders, Settings, Log — and most
 figures are a tab inside one of them, so each capture clicks the nav row and
 then the tab — `stuck` is Studies then Stuck, `routing` is Settings then Rules,
-`settings` is Settings then Advanced, and `probes` is Log then Troubleshooting,
+`settings` is Settings then This host (the tab once named Advanced, still
+`data-tab="settings"` and `#settings/settings`), and `probes` is Log then Troubleshooting,
 scrolled down to its Worklist probes part. Capture signs in with the API token,
 which is an administrator and therefore sees every tab; a run signed in as one
 of the seeded profiles would find some of the strip missing, because a tab a
@@ -204,7 +205,9 @@ come out as `! name: tab hidden for this profile` lines — or `! name: nav row
 hidden for this profile`, when the whole row is gone — rather than files. Read
 the run's output either way: `panels` mode prints the twelve dashboard names
 (`services` first, which is Home; there is no `overview` any more, it was folded
-into Home) and then `editor` and `editor-tags`, and every `!` line in place of
+into Home), then `card-open` — Home again, scrolled to its services, with the
+receiver's and the print receiver's cards opened by their chevrons — and then
+`editor` and `editor-tags`, and every `!` line in place of
 one of them is a figure that will be missing from every manual.
 
 **Running it in a container.** The capture can run from any image with node 22

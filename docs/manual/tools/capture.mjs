@@ -111,11 +111,12 @@ const signIn = async () => evaluate(`(async () => {
  * that row's panel. The sidebar is five rows now — Home, Studies, Orders,
  * Settings, Log — and most of what the manual photographs is a tab: Received,
  * Outgoing, Sent / Archived, Pending and Stuck are tabs of Studies;
- * Destinations, Equipment, Rules, People and Advanced are tabs of Settings; Log,
- * Audit and Troubleshooting are tabs of Log. The panels and the tabs keep their
- * old element ids and data-tab values (Home is still dlgServices, Settings is
- * dlgConfig, Log is dlgActivity, Advanced is data-tab="settings"), which is
- * what this file clicks; the labels a reader sees are the new ones.
+ * Destinations, Equipment, Rules, People, This host and Language are tabs of
+ * Settings; Log, Audit and Troubleshooting are tabs of Log. The panels and the
+ * tabs keep their old element ids and data-tab values (Home is still
+ * dlgServices, Settings is dlgConfig, Log is dlgActivity, This host — once
+ * Advanced — is data-tab="settings"), which is what this file clicks; the
+ * labels a reader sees are the new ones.
  *
  * `scrollTo`, when given, is an element id inside the pane to scroll to the top
  * of the view before the picture is taken: the Troubleshooting tab stacks three
@@ -189,11 +190,16 @@ if (MODE === 'setup') {
   // scroll to. The names are what every manual references, so they stay as
   // they are however the dashboard is rearranged — only the route to each one
   // moves: `services` is Home, `history` is the Received tab of Studies,
-  // `settings` is the Advanced tab of Settings, `modalities` is its Equipment
+  // `settings` is the This host tab of Settings, `modalities` is its Equipment
   // tab, `routing` its Rules tab, and `probes` is the Worklist probes part of
   // the Troubleshooting tab of Log. Home and Orders have no tab strip and take
   // null. There is no `overview` any more: Overview was folded into Home, and
-  // its figure with it.
+  // its figure with it. Home is photographed as it opens: tiles, This machine
+  // and Destinations open, the compact service cards, and Recent activity —
+  // the part that names a patient — left folded, below the window, and every
+  // service card closed (a fresh profile has none open). `card-open`, after
+  // this loop, is the same screen with two cards opened. There is no figure
+  // of Settings → Language: it is a list of five names.
   const FIGURES = [
     ['dlgServices', null,           'services'],
     ['dlgStudies',  'received',     'history'],
@@ -215,6 +221,31 @@ if (MODE === 'setup') {
     // gets shipped.
     if (ok !== 'ok') { console.log(`  ! ${name}: ${ok}`); continue; }
     await shot(name);
+  }
+
+  // `card-open`: Home again, scrolled to its services, with the receiver's and
+  // the print receiver's cards opened to their details by their chevrons — the
+  // address to point a modality at, the counters, Test, Send a test print and
+  // ⚙ Settings. Taken after the loop because the open cards are remembered in
+  // the browser, and `services` has to show them closed.
+  {
+    let ok = await open('dlgServices', null);
+    if (ok === 'ok') ok = await evaluate(`(async () => {
+      for (const id of ['receiverCard', 'printerCard']) {
+        const c = document.getElementById(id);
+        const b = c && c.querySelector('.card-more');
+        if (!b || b.offsetParent === null) return 'no chevron on ' + id;
+        if (!c.classList.contains('open')) b.click();
+      }
+      await new Promise(r => setTimeout(r, 800));
+      const h = document.querySelector('#dlgServices .svc-h');
+      if (!h || h.offsetParent === null) return 'no Services heading';
+      h.scrollIntoView({ block: 'start' });
+      await new Promise(r => setTimeout(r, 600));
+      return 'ok';
+    })()`);
+    if (ok !== 'ok') console.log(`  ! card-open: ${ok}`);
+    else await shot('card-open');
   }
 
   // The editor, with its own synthetic phantoms — the one set of images in this
