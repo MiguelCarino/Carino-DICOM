@@ -335,8 +335,13 @@ and AE/host allow-lists.
 
 Plain HTTP on `127.0.0.1` keeps working as before. A dashboard with a token,
 served over plain HTTP on a non-loopback address, logs a warning at every start.
-Without a token, the dashboard answers only to a loopback `Host` (or a name in
-`web.allowed_hosts`), which is what stops a DNS-rebinding web page from driving it.
+While getting in needs no secret, the dashboard answers only to a loopback `Host`
+(or a name in `web.allowed_hosts`), which is what stops a DNS-rebinding web page
+from driving it. "No secret" is no token and no profiles, or, on a loopback bind,
+any enabled profile without a password, token or not. A proxied install
+(`web.behind_proxy`) is treated as reachable from the network instead: the check
+steps aside once a token or profiles are in force, and an open profile there may
+only read, as on a LAN bind.
 
 ## No telemetry
 

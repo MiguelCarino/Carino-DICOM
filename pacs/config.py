@@ -349,6 +349,20 @@ def web_host_of(web: Any) -> str:
     return host.strip()
 
 
+def web_published(web: Any) -> bool:
+    """True when people off this machine reach the dashboard: a bind that is
+    not loopback, or a loopback bind behind the reverse proxy in deploy/
+    (web.behind_proxy). The proxy is the whole point of that setup, so the
+    loopback address says nothing about who is on the other end of it, and
+    every rule that asks "is this reachable from the network?" about PEOPLE
+    (open profiles, the Host check, seeding open presets) has to ask this.
+    The token rule still asks is_loopback_host(): it is about the socket.
+    """
+    if not is_loopback_host(web_host_of(web)):
+        return True
+    return isinstance(web, dict) and web.get("behind_proxy") is True
+
+
 def auth_token_of(web: Any) -> str:
     """The configured dashboard token, or "" when there is none.
 
@@ -1663,7 +1677,10 @@ def validate(data: dict, base_dir: Optional[str] = None) -> None:
     # no password — is a defensible thing on loopback and an unauthenticated
     # stranger with write access off-box, and only the host knows which of those
     # this appliance is. An empty profile list is legal and means token-only.
-    _users.validate_profiles(data.get("users", {}), network_reachable=reachable)
+    # A loopback bind behind the proxy in deploy/ counts as off-box here: the
+    # proxy hands the dashboard to whoever can reach the proxy.
+    _users.validate_profiles(data.get("users", {}),
+                             network_reachable=web_published(data["web"]))
 
     ws = data.get("worklist_source")
     if ws is not None:

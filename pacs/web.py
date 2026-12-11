@@ -29,7 +29,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from . import APP_NAME, __version__, audit, auth, users
 from .config import (DEFAULTS, auth_token_of, deid_secret_of, is_loopback_host,
-                     notify_secrets_of, web_host_of)
+                     notify_secrets_of, web_host_of, web_published)
 from .server import PacsServer
 
 # The bundled editor's JPEG 2000 and JPEG-LS decoders are WebAssembly, and a
@@ -191,7 +191,11 @@ def create_app(server: PacsServer) -> Flask:
     # nothing, and the check steps aside. A network bind is left alone: validation
     # already refuses an open profile that can change anything there, and a
     # read-only one (the waiting-room screen) is meant to be reachable by
-    # whatever name the LAN uses.
+    # whatever name the LAN uses. A loopback bind behind the proxy in deploy/
+    # is the same case, not the loopback one: the proxy forwards the public
+    # name as the Host, validation holds its open profiles to the network rule
+    # (web_published), and gating it here answered 421 to every request the
+    # proxy passed on, the token holder's included.
     def _credential_free() -> bool:
         try:
             required = guard.required
@@ -199,7 +203,7 @@ def create_app(server: PacsServer) -> Flask:
             return True
         if not required:
             return True
-        if not is_loopback_host(web_host_of(server.cfg.web)):
+        if web_published(server.cfg.web):
             return False
         try:
             return any(not p.locked for p in users.enabled_profiles(server.cfg.users))
@@ -2635,7 +2639,7 @@ def create_app(server: PacsServer) -> Flask:
             return jsonify(ok=False, field="admin_password",
                            error=f"the administrator password must be at least "
                                  f"{_MIN_PASSWORD} characters"), 400
-        reachable = not is_loopback_host(web_host_of(server.cfg.web))
+        reachable = web_published(server.cfg.web)
         with server.cfg.mutate():
             if users.profiles_of(server.cfg.users):
                 return jsonify(ok=False,

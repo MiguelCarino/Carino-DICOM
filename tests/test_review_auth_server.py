@@ -139,6 +139,80 @@ def test_an_open_read_only_profile_on_a_network_bind_answers_any_name():
     assert c.get("/api/profiles", base_url="http://pacs.lan:8042").status_code == 200
 
 
+def _proxied(app):
+    """The app as `serve` hands it out with web.behind_proxy on."""
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+    return app
+
+
+PUBLIC = {"X-Forwarded-Host": "pacs.example.org", "X-Forwarded-Proto": "https",
+          "X-Forwarded-For": "203.0.113.7"}
+
+
+def test_the_documented_proxy_setup_answers_its_public_name():
+    """deploy/: loopback bind, behind_proxy, a token, and an open read-only
+    waiting-room profile beside a locked Administrator. The proxy forwards the
+    public name as the Host; answering it 421 locked out the whole site, the
+    token holder included. Behind the proxy this is a network bind."""
+    admin = _row("Admin", [], password="long-enough-pass", admin=True)
+    screen = _row("Screen", ["studies.read"])
+    srv, app, ids = _with_profiles([admin, screen], presets=False,
+                                   web__auth_token=TOKEN, web__behind_proxy=True)
+    _proxied(app)
+    c = app.test_client()
+    assert c.get("/api/status", headers=PUBLIC).status_code != 421
+    assert c.get("/api/auth", headers=PUBLIC).status_code == 200
+    r = c.get("/dicom-web/studies", headers={**PUBLIC, "Authorization": "Bearer " + TOKEN})
+    assert r.status_code != 421, r.get_data(as_text=True)
+    r = c.post("/api/login", json={"profile": ids["Admin"], "password": "long-enough-pass"},
+               headers={**WRITE, **PUBLIC})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert c.get("/api/config", headers=PUBLIC).status_code == 200
+    s = app.test_client()
+    r = s.post("/api/login", json={"profile": ids["Screen"]}, headers={**WRITE, **PUBLIC})
+    assert r.status_code == 200, r.get_data(as_text=True)
+
+
+def test_a_plain_loopback_install_keeps_the_host_check_without_behind_proxy():
+    """The same profiles without behind_proxy are the loopback case the check
+    exists for: a rebound name is still refused."""
+    admin = _row("Admin", [], password="long-enough-pass", admin=True)
+    screen = _row("Screen", ["studies.read"])
+    srv, app, ids = _with_profiles([admin, screen], presets=False, web__auth_token=TOKEN)
+    c = app.test_client()
+    assert c.get("/api/status", base_url=REBOUND).status_code == 421
+
+
+def test_validation_holds_a_proxied_install_to_the_network_rule_for_open_profiles():
+    """An open profile that can change anything is an unauthenticated stranger
+    with that authority once a proxy publishes the loopback bind."""
+    from pacs.config import DEFAULTS, validate
+    data = copy.deepcopy(DEFAULTS)
+    data["web"].update(host="127.0.0.1", auth_token=TOKEN)
+    data["users"] = {"profiles": U.preset_profiles()}
+    validate(data)                                  # plain loopback: open presets are fine
+    data["web"]["behind_proxy"] = True
+    with pytest.raises(ValueError, match="behind_proxy"):
+        validate(data)
+    admin = _row("Admin", [], password="long-enough-pass", admin=True)
+    data["users"] = {"profiles": [admin, _row("Screen", ["studies.read"])]}
+    validate(data)                                  # an open read-only screen is allowed
+
+
+def test_seeding_open_presets_behind_the_proxy_needs_an_admin_password():
+    srv, app, _ = _with_profiles([], presets=False, web__auth_token=TOKEN,
+                                 web__behind_proxy=True)
+    c = app.test_client()
+    h = {**WRITE, "Authorization": "Bearer " + TOKEN}
+    r = c.post("/api/profiles/seed", json={}, headers=h)
+    assert r.status_code == 400 and r.get_json().get("field") == "admin_password"
+    r = c.post("/api/profiles/seed", json={"admin_password": "long-enough-pass"}, headers=h)
+    assert r.status_code == 200, r.get_data(as_text=True)
+    for p in U.profiles_of(srv.cfg.users):
+        assert p.locked or not p.enabled or not any(U._is_write(c) for c in p.capabilities())
+
+
 # ------------------------------------------------------------- logout
 def test_logout_does_not_record_a_forged_cookie():
     srv, app, c = make(_tmp(), token=TOKEN)

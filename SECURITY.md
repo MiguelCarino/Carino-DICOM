@@ -115,10 +115,13 @@ The Flask app serves the dashboard, `/api/*`, and DICOMweb under `/dicom-web`.
   moment the operator points it at the network.
 - **…and it answers only to its own name.** "Only a process on this machine" is
   not true of a *browser* on this machine: a page whose DNS name rebinds to
-  127.0.0.1 is same-origin to itself and can set any header. So while no
-  credential is required, a request whose `Host` is not a loopback name, the bind
-  address or a `web.allowed_hosts` entry is refused with 421 — before
-  authentication, for `/api` and `/dicom-web` alike. A browser `Origin` on a
+  127.0.0.1 is same-origin to itself and can set any header. So while getting in
+  needs no secret (no token and no profiles, or on a loopback bind any enabled
+  profile without a password, token or not), a request whose `Host` is not a
+  loopback name, the bind address or a `web.allowed_hosts` entry is refused with
+  421 — before authentication, for `/api` and `/dicom-web` alike. A loopback bind
+  with `web.behind_proxy` on counts as a network bind here, as it does for open
+  profiles: those may only read, and the proxy's public name is answered. A browser `Origin` on a
   `/dicom-web` write must also be this server or a `dicomweb.cors_origins` entry.
 - **Session cookies do not contain the token.** The cookie carries an HMAC over
   a secret generated at startup and held only in memory, plus a keyed
