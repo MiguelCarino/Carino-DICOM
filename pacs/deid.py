@@ -59,7 +59,10 @@ for one) keeps its items and every item is profiled like any other dataset — s
 attributes the table names are cleaned inside it — and the free-text values in
 those items (TextValue) are replaced outright, because narrative text in a
 report is not read for identifiers. Coded and numeric content survives. Do not forward SR objects to an untrusted
-recipient on the strength of this module alone. An object whose Type 1 payload
+recipient on the strength of this module alone. Two exceptions keep staff
+identity out: a sequence whose action is X/D (OperatorIdentificationSequence) is
+removed, and a code that names a person (PersonIdentificationCodeSequence) is
+replaced with a dummy code. An object whose Type 1 payload
 the table says to replace and that cannot be cleaned (EncapsulatedDocument) is
 refused with DeidError rather than forwarded empty.
 
@@ -235,6 +238,27 @@ _TABLE = """
 40080114:X 40080115:X 40080118:X 40080119:X 4008011A:X 40080200:X 40080202:X 40080300:X
 40084000:X FFFAFFFA:X FFFCFFFC:X
 """
+
+
+# D-action sequences whose items are codes naming a person (Table E.1-1 has
+# (0040,1101) PersonIdentificationCodeSequence, the code inside every Person
+# Identification Macro: operators, requesting and performing physicians). The
+# recursion only cleans attributes the table lists and CodeValue/CodeMeaning are
+# not among them, so these get a dummy code rather than their own items.
+_PERSON_CODE_SEQUENCES = frozenset({
+    0x00401101,  # PersonIdentificationCodeSequence
+})
+
+
+def _dummy_code() -> Dataset:
+    # A Type 1 code sequence keeps an item, so the item stays well formed: the
+    # three Type 1 code attributes, with "99" marking a private coding scheme
+    # as PS3.3 8.2 asks. Nothing else of the original code is carried over.
+    item = Dataset()
+    item.CodeValue = "ANONYMIZED"
+    item.CodingSchemeDesignator = "99ANON"
+    item.CodeMeaning = "ANONYMIZED"
+    return item
 
 
 def _parse_table(blob: str) -> dict:
@@ -634,9 +658,15 @@ class Deidentifier:
         # The salt keeps the pre-rename spelling on purpose: it is mixed into
         # every pseudonym, so changing it hands the same patient a second
         # identity and severs the longitudinal linkage the profile exists for.
+        # The key is the trimmed value, the same one config.deid_secret_of, the
+        # dashboard and POST /api/deid/secret treat as the key. Hashing the raw
+        # string made a hand-edited "key\n" a different key from "key", and the
+        # first dashboard Save (which writes the trimmed value back) then
+        # re-pseudonymised every patient without a word.
+        secret = str(secret or "").strip()
         self._key = hashlib.sha256(b"carino-pacs/deid/v1\x00" + secret.encode("utf-8")).digest()
         # No site key = the public key above = a mapping anyone can reverse.
-        self.has_secret = bool(str(secret or "").strip())
+        self.has_secret = bool(secret)
         # Opt-in so existing pseudonyms keep lining up: with it, two patients
         # sharing an MRN under different issuers stop being merged into one.
         self.issuer_in_identity = bool(issuer_in_identity)
@@ -806,8 +836,23 @@ class Deidentifier:
             if action == "X":
                 del ds[elem.tag]
                 removed = True
+            elif action == "X/D" and vr == "SQ":
+                # "Remove" is one of the allowed choices and the only one that
+                # is safe for a sequence: kept, its items hand over whatever the
+                # table does not list. OperatorIdentificationSequence kept the
+                # operator's staff code and name that way (in its nested
+                # PersonIdentificationCodeSequence) under every profile.
+                del ds[elem.tag]
+                removed = True
             elif action in ("D", "X/D"):
-                if vr == "SQ":
+                if vr == "SQ" and tag in _PERSON_CODE_SEQUENCES:
+                    # A code that names a person: its value IS the identifier
+                    # (an NPI, an employee number) and its meaning is often the
+                    # name itself. Code attributes are not in the table, so the
+                    # recursion below would pass them through; the item is
+                    # replaced with a dummy code instead.
+                    elem.value = [_dummy_code() for _ in (elem.value or [])]
+                elif vr == "SQ":
                     pass                    # items kept; profiled by the recursion below
                 elif vr == "UI":
                     v = elem.value
