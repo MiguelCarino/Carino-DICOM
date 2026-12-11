@@ -109,6 +109,50 @@ function ensureFolders(base) {
   });
 }
 
+/* Whether the recorded data folder is really there. Existing is not enough: an
+   unmounted volume usually leaves its mount point behind as an empty folder,
+   and ensureFolders() would then build a fresh tree on the wrong disk, start
+   the engine as a never-configured install and, once the volume mounted, hide
+   whatever it stored underneath it. Every folder this shell has ever started
+   on holds config.json or the folders ensureFolders() makes, so an empty one
+   is not ours, or not mounted yet. */
+function dataDirPresent(dir) {
+  try {
+    if (!fs.statSync(dir).isDirectory()) return false;
+    return ["config.json", "received", "logs"].some((n) => fs.existsSync(path.join(dir, n)));
+  } catch (e) { return false; }
+}
+
+// The saved folder is missing: wait for it, let the user pick another, or quit.
+// Never quietly start on an empty one in its place. null means Quit.
+async function missingDataDir(dir) {
+  for (;;) {
+    const r = await dialog.showMessageBox({
+      type: "warning",
+      title: t("Carino DICOM — data folder not found"),
+      message: t("The Carino DICOM data folder is not available."),
+      detail: t("Carino DICOM keeps its data here:\n\n{dir}\n\nIf it is on a drive that is not connected or not mounted, connect it and choose Try again. Carino DICOM will not start an empty archive in its place.", { dir }),
+      buttons: [t("Try again"), t("Choose another…"), t("Quit")],
+      defaultId: 0, cancelId: 2, noLink: true,
+    });
+    if (r.response === 2) return null;
+    if (r.response === 0) {
+      if (dataDirPresent(dir)) return dir;
+      continue;
+    }
+    const pick = await dialog.showOpenDialog({
+      title: t("Choose the Carino DICOM data folder"),
+      defaultPath: os.homedir(),
+      properties: ["openDirectory", "createDirectory"],
+      buttonLabel: t("Use this folder"),
+    });
+    if (!pick.canceled && pick.filePaths[0]) {
+      saveDataDir(pick.filePaths[0]);
+      return pick.filePaths[0];
+    }
+  }
+}
+
 // First-run: show the default folder, let the user keep or change it, create it.
 async function firstRunSetup() {
   const def = defaultDataDir();
@@ -182,7 +226,8 @@ function engineCommand(host, port) {
   // would silently undo every "off" the user picks in the setup chooser.
   // --host only when the config names one; otherwise the engine binds what
   // its own config (or its default, 127.0.0.1) says.
-  const common = ["--config", configPath(), "serve",
+  // --exit-with-stdin: stopEngine() closes the pipe to stop it (see there).
+  const common = ["--config", configPath(), "serve", "--exit-with-stdin",
                   ...(host ? ["--host", host] : []), "--port", String(port)];
   if (app.isPackaged) {
     const bin = path.join(process.resourcesPath, "engine", "pacs-engine", isWin ? "pacs-engine.exe" : "pacs-engine");
@@ -223,13 +268,22 @@ function startEngine() {
   }
   py.stdout.on("data", write);
   py.stderr.on("data", write);
+  // Nothing is written to stdin; stopEngine() only closes it, and an engine
+  // that is already gone must not turn that into an uncaught EPIPE.
+  py.stdin.on("error", () => {});
   py.on("exit", (code) => {
     py = null;
     if (app.isQuitting) return;
     if (code === 0) { app.isQuitting = true; app.quit(); return; }   // clean shutdown → quit
     showError("The DICOM engine stopped unexpectedly (exit code " + code + ").");
   });
-  py.on("error", (err) => showError("Could not launch the engine:\n" + cmd + "\n\n" + err.message));
+  const child = py;
+  py.on("error", (err) => {
+    // A child that never started never sends "exit", and stopEngine() would
+    // wait its whole timeout on it at Quit.
+    if (py === child && !child.pid) py = null;
+    showError("Could not launch the engine:\n" + cmd + "\n\n" + err.message);
+  });
 }
 
 // Probes /api/auth, not /api/status: status needs a signed-in profile, so once
@@ -480,8 +534,9 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => {
     // The bundled editor opens in its OWN Electron window (not the system
     // browser). action:"allow" keeps window.opener wired, so the PACS→editor
-    // postMessage bridge still delivers the study. Everything else (GitHub,
-    // LinkedIn, …) opens in the user's browser.
+    // postMessage bridge still delivers the study. The engine's own /api/
+    // links open in-app too (see below). Everything else (GitHub, LinkedIn,
+    // the manual, …) opens in the user's browser.
     try {
       const u = new URL(url);
       // Segment test, not a prefix test, and it must stay identical to the one
@@ -511,6 +566,25 @@ function createWindow() {
               // preload.js refuses to publish the bridge on /editor as well.
               preload: undefined,
             },
+          },
+        };
+      }
+      // The engine's own API (today: Studies > Pending > Preview, a PDF or an
+      // image) answers only to the signed-in session, and that cookie lives in
+      // this Electron session. Handed to the system browser, which has no
+      // cookie, the link came back as a "not permitted" refusal on every
+      // install with profiles. So it opens in a plain in-app window instead:
+      // no preload (nothing there needs the bridge), and did-create-window
+      // below gives it the same link and navigation guards as the editor.
+      // Pages outside /api/ (the manual) still go to the user's browser.
+      if (local && /^\/api\//.test(u.pathname)) {
+        return {
+          action: "allow",
+          overrideBrowserWindowOptions: {
+            width: 1000, height: 800,
+            title: "Carino DICOM", icon: path.join(ASSETS, "icon.png"),
+            backgroundColor: "#050505", autoHideMenuBar: true,
+            webPreferences: { contextIsolation: true, nodeIntegration: false, preload: undefined },
           },
         };
       }
@@ -546,7 +620,10 @@ function createWindow() {
       if (!e.isMainFrame) stayHome(e, e.url);
     });
   });
-  win.on("close", (e) => { if (!app.isQuitting) { e.preventDefault(); win.hide(); } });
+  // The window that is closing, not whatever `win` points at by then: hiding
+  // the global from here is how one window's X used to hide another.
+  const self = win;
+  self.on("close", (e) => { if (!app.isQuitting) { e.preventDefault(); self.hide(); } });
 }
 
 /* Every URL this shell hands to the operating system goes through here.
@@ -583,7 +660,16 @@ function showError(msg) {
   }
 }
 
-function showWindow() { if (!win) createWindow(); win.show(); win.focus(); }
+/* Never creates the window: startup does that, once, after the data folder is
+   known. second-instance and the macOS dock's activate are live during the
+   first-run folder question too, and creating a window from them then left an
+   orphan stuck on loading.html once startup made the real one. Until startup
+   has run, there is simply nothing to show yet. */
+function showWindow() {
+  if (!win || win.isDestroyed()) return;
+  win.show();
+  win.focus();
+}
 
 /* Built from a live array rather than a constant, because two of these rows
    describe state that changes while the app runs. Every caller goes through
@@ -630,8 +716,29 @@ function createTray() {
 
 function quitApp() {
   app.isQuitting = true;
-  if (py) { try { py.kill(); } catch (e) {} py = null; }
-  app.quit();
+  app.quit();   // before-quit stops the engine first
+}
+
+/* Stops the engine the way its own Stop button does, then resolves. Closing
+   its stdin is the signal (it runs with --exit-with-stdin): on Windows kill()
+   is TerminateProcess, which skipped PacsServer.shutdown() altogether, cutting
+   associations in flight and dropping the index writer's backlog. On Linux and
+   macOS kill() is SIGTERM, which the engine also unwinds cleanly, so it is the
+   fallback there and the last resort everywhere once the wait runs out. */
+const ENGINE_STOP_MS = 10000;
+let engineStopping = null;
+function stopEngine() {
+  if (!py) return Promise.resolve();
+  if (engineStopping) return engineStopping;
+  const child = py;
+  engineStopping = new Promise((resolve) => {
+    let timer = null;
+    const done = () => { clearTimeout(timer); if (py === child) py = null; resolve(); };
+    timer = setTimeout(() => { try { child.kill(); } catch (e) {} done(); }, ENGINE_STOP_MS);
+    child.once("exit", done);
+    try { child.stdin.end(); } catch (e) { try { child.kill(); } catch (_) {} }
+  });
+  return engineStopping;
 }
 
 // ---- AppImage desktop entry --------------------------------------------
@@ -735,6 +842,10 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on("carino:open-release-page", openReleasePage);
 
     let base = loadSavedDataDir();
+    if (base && !dataDirPresent(base)) {
+      base = await missingDataDir(base);
+      if (!base) { app.quit(); return; }
+    }
     if (!base) { base = await firstRunSetup(); if (!base) { app.quit(); return; } }
     dataDir = base;
     ensureFolders(dataDir);
@@ -769,5 +880,12 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("window-all-closed", () => { /* keep running in the tray */ });
   app.on("activate", showWindow);
-  app.on("before-quit", () => { app.isQuitting = true; if (py) { try { py.kill(); } catch (e) {} } });
+  // Held until the engine has shut down (or the wait in stopEngine runs out),
+  // then quit again; py is null by then, so the second pass goes straight out.
+  app.on("before-quit", (e) => {
+    app.isQuitting = true;
+    if (!py) return;
+    e.preventDefault();
+    stopEngine().then(() => app.quit());
+  });
 }

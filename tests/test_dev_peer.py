@@ -800,6 +800,35 @@ def test_stopping_the_engine_deletes_the_peer_and_its_rows(tmp_path):
             srv.dev_peer.discard()
 
 
+def test_the_primary_keeps_its_sending_journal_through_a_peer_and_its_discard(tmp_path, monkeypatch):
+    """The sending journal is one per process and every PacsServer installs its
+    own. A peer built in the same process used to take it from the primary, and
+    its shutdown then cleared it: from that discard on, the primary recorded no
+    outgoing association at all, and Connection check could no longer say why
+    a send failed. A create that fails halfway must not take it either."""
+    import pacs.server
+    from pacs.connections import sender_journal
+    from pacs.server import PacsServer
+
+    srv = PacsServer(_primary(tmp_path), dev_peer=True)
+    try:
+        assert sender_journal() is srv.journal
+        srv.dev_peer.create()
+        assert sender_journal() is srv.journal, "the peer took the primary's journal"
+        srv.dev_peer.discard()
+        assert sender_journal() is srv.journal, "the discard left no journal installed"
+
+        def refuse(self):
+            raise OSError("address in use")
+
+        monkeypatch.setattr(pacs.server.PacsServer, "start_receiver", refuse)
+        with pytest.raises(OSError):
+            srv.dev_peer.create()
+        assert sender_journal() is srv.journal, "a failed create left no journal installed"
+    finally:
+        srv.shutdown()
+
+
 def test_nothing_in_the_peer_folder_is_still_open_when_it_is_deleted(tmp_path, monkeypatch):
     """Windows refuses to delete a folder with an open file, so the two tests above
     only ever failed there. Checking the open handles at rmtree time catches the
