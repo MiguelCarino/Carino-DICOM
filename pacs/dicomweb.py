@@ -365,18 +365,45 @@ def _no_empty_values(obj: dict) -> dict:
     return obj
 
 
+def _json_dict(ds: Dataset) -> dict:
+    """pydicom's Dataset.to_json_dict(suppress_invalid_tags=True), except that
+    the suppression reaches into sequence items. pydicom's only covers the
+    top-level elements: a nested value it cannot write makes the whole top-level
+    sequence fail, so one bad PixelSpacing inside a functional group used to
+    take the Shared or Per-frame Functional Groups Sequence, and with it every
+    frame's geometry, out of the answer. Here only the bad attribute goes."""
+    out: dict = {}
+    for key in ds.keys():
+        try:
+            elem = ds[key]
+            if elem.VR == "SQ":
+                entry = {"vr": "SQ", "Value": [_json_dict(item) for item in elem.value]}
+            else:
+                entry = elem.to_json_dict(bulk_data_element_handler=None,
+                                          bulk_data_threshold=1024)
+        except Exception:
+            continue
+        out[f"{key:08X}"] = entry
+    return out
+
+
 def _to_json(ds: Dataset) -> dict:
     """Serialise *ds*, modifying it in place — every caller here builds a Dataset
     to be turned into JSON once and then drops it.
 
-    suppress_invalid_tags drops an element whose value cannot be written as
-    JSON instead of raising. Modalities send IS/DS values such as "1,5" (a
-    decimal comma) and C-STORE stores them as they are; pydicom reads them, but
-    to_json_dict converts IS/DS to numbers and raised on them, which turned one
-    such instance into a 500 for its whole study's metadata. Losing that one
-    attribute is the lesser harm: the viewer still gets the instance."""
+    An element whose value cannot be written as JSON is dropped instead of
+    raising, at any depth (see _json_dict). Modalities send IS/DS values such
+    as "1,5" (a decimal comma) and C-STORE stores them as they are; pydicom
+    reads them, but to_json_dict converts IS/DS to numbers and raised on them,
+    which turned one such instance into a 500 for its whole study's metadata.
+    Losing that one attribute is the lesser harm: the viewer still gets the
+    instance, and the rest of any sequence the attribute sat in. Strict reading,
+    as pydicom's own suppress_invalid_tags does, so a value that cannot be read
+    raises here rather than going out as something it is not."""
     _clean_bulk(ds)
-    return _no_empty_values(ds.to_json_dict(suppress_invalid_tags=True))
+    from pydicom import config as _pydicom_config
+    with _pydicom_config.strict_reading():
+        return _no_empty_values(_json_dict(ds))
 
 
 def _warning_header(warnings: list[str]) -> str:
@@ -759,14 +786,9 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
     if not _space_ok(root, min_free_mb):
         raise OSError(f"storage volume below the {min_free_mb} MB free-space floor")
 
-    path = dest_path(root, ds, bool(cfg.scp.get("organize", True)))
+    organize = bool(cfg.scp.get("organize", True))
+    path = dest_path(root, ds, organize)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    from .scp import _existing_patient
-    before = _existing_patient(path)
-    if before is not None and before != str(getattr(ds, "PatientID", "") or ""):
-        server.log.warn(f"{source}: {os.path.basename(path)} replaces an instance with a "
-                        f"different PatientID (same SOP Instance UID) — check the sender",
-                        kind="store", path=path)
     # A posted part is a whole Part 10 file, preamble included, which a C-STORE
     # never carries. It is zeroed on the way to disk (dicomfs.clear_preamble);
     # one that held anything is worth a line in the log.
@@ -774,16 +796,28 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
         server.log.warn(f"{source}: {os.path.basename(path)} arrived with a non-empty "
                         f"preamble from {_remote()} — stored with the preamble zeroed",
                         kind="store", path=path)
-    # Through the same writer as C-STORE: crash-safe, and a different object
-    # under a stored SOP Instance UID never silently replaces it.
-    from .scp import CONFLICT_POLICIES, KEPT, default_quarantine_dir, file_instance
+    # Through the same code as C-STORE (scp.store_once): crash-safe, one store
+    # per SOP Instance UID at a time across both protocols, and a different
+    # object under a stored UID never silently replaces it or, with organize
+    # on, gets a second folder of its own.
+    from .scp import CONFLICT_POLICIES, KEPT, default_quarantine_dir, store_once
     qdir = cfg.resolve_path(str(cfg.scp.get("quarantine_dir", "") or "")) \
         or default_quarantine_dir(root)
     policy = cfg.scp.get("on_conflict", "keep")
-    outcome = file_instance(ds, path, quarantine_dir=qdir,
-                            policy=policy if policy in CONFLICT_POLICIES else "keep",
-                            log=server.log, audit=getattr(server, "audit", None),
-                            source=source, sender=_remote())
+    index = getattr(server, "index", None)
+    # The running receiver, when it files into this same root: its memory of
+    # where it put each UID is the only record with the index off, and its
+    # conflict count is the one the dashboard shows.
+    receiver = getattr(server, "scp", None)
+    if receiver is not None and os.path.abspath(str(getattr(receiver, "storage_dir", ""))) \
+            != os.path.abspath(root):
+        receiver = None
+    outcome, path = store_once(ds, path, storage_dir=root, organize=organize,
+                               quarantine_dir=qdir,
+                               policy=policy if policy in CONFLICT_POLICIES else "keep",
+                               log=server.log, audit=getattr(server, "audit", None),
+                               index=index, receiver=receiver,
+                               source=source, sender=_remote())
     if outcome == KEPT:
         # The archive is unchanged, so neither the index nor order matching
         # hears about a copy that was not stored. The client is told it was
@@ -795,7 +829,6 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
     # background write would make that round trip a race. It is an upsert keyed
     # on the path, so the queued write that _reconcile_study may also schedule is
     # harmless.
-    index = getattr(server, "index", None)
     if index is not None:
         try:
             index.add_dataset(ds, path, "received")
