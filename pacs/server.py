@@ -2244,8 +2244,9 @@ class PacsServer:
 
         Left behind, they say those files were delivered: the same study put
         back later with its mtime kept would never be sent, and the Outgoing
-        tab would call it sent. Done here and not left to the watcher's own
-        prune, because auto-send may be stopped while the study is put back."""
+        tab would call it sent. Done here, at the one moment the files are known
+        to have been removed on purpose: the watcher never prunes on its own,
+        since an outgoing share gone offline looks the same as every file deleted."""
         try:
             # Both spellings: the ledger keys the path as the watch folder was
             # configured, which need not be the resolved one (/home -> /var/home).

@@ -782,11 +782,12 @@ class FolderWatcher:
         # folders behind in the outgoing tree.
         self._archive_pass(watch, sent_dir, pending_dir, on_success, want, evaluated,
                            generation)
-        # Only while the outgoing folder itself is there: a share that dropped
-        # off the network makes every file look gone, and forgetting them all
-        # would re-send the whole folder when it comes back.
-        if os.path.isdir(watch):
-            self.forget_gone(watch)
+        # No prune of records for files that look gone here. An outgoing share
+        # that is unmounted or drops off the network leaves an empty folder (or
+        # one _run made again), every file looks gone, and with on_success
+        # 'keep' forgetting them would forward the whole folder again, and lose
+        # emergency pins, the moment it comes back. History's Delete forgets
+        # what it removed; a record for a file deleted by hand just stays.
         self.state.save()
 
     # --------------------------------------------------------------- archiving
@@ -1092,10 +1093,12 @@ class FolderWatcher:
         describes: put the same study back with its mtime kept (Explorer, cp -p,
         rsync -a, emergency's atomic_copy) and the old entry claims it was
         already delivered, so it is never sent and the Outgoing tab calls it
-        sent. History's Delete calls this once the files are gone, and every
-        pass calls it on the whole outgoing folder for a file removed by hand.
+        sent. History's Delete calls this once the files are gone, never a
+        pass: a share that went away would look like every file deleted.
         Only files that are actually gone: a folder the delete could not remove
-        keeps the record of what it still holds."""
+        keeps the record of what it still holds, and so does a file whose check
+        failed any other way (EIO, ESTALE, a folder it may not read). Only a
+        plain "no such file" counts as gone."""
         try:
             base = os.path.abspath(under).rstrip(os.sep)
         except (TypeError, ValueError):
@@ -1106,7 +1109,13 @@ class FolderWatcher:
         for key in self.state.paths():
             if key != base and not key.startswith(base + os.sep):
                 continue
-            if os.path.lexists(key):
+            try:
+                os.lstat(key)
+                continue
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError):
+                # Not known to be gone; os.path.lexists would call it gone.
                 continue
             self.state.drop(key)
             self._sizes.pop(key, None)

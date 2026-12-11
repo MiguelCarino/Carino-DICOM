@@ -232,8 +232,8 @@ class SendState:
 
     def paths(self) -> list[str]:
         """Every path the ledger holds an entry for. Keys only, so a caller
-        that just needs to know which files are recorded (the per-pass prune
-        of files that are gone) does not copy every entry to find out."""
+        that just needs to know which files are recorded (History's Delete
+        forgetting the files it removed) does not copy every entry to find out."""
         with self._lock:
             return list(self._data)
 

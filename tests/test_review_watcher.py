@@ -675,40 +675,56 @@ def test_stop_writes_the_ledger_before_it_returns():
         assert "A" in SendState(w.state.path).peek(f)["sent"]
 
 
-def test_a_file_removed_by_hand_is_forgotten_and_sent_again_when_put_back():
+def test_an_emptied_outgoing_folder_forgets_nothing():
+    # An unmounted share leaves its empty mount point behind, and _run makes a
+    # missing one again: the folder is there, every file in it looks gone.
+    # With on_success 'keep' forgetting them would re-send the lot when the
+    # share comes back, and drop the emergency pins.
     with tempfile.TemporaryDirectory() as tmp:
         cfg = make_config(tmp, [dest("A", "10.0.0.1")])
-        study = os.path.join(out_dir(cfg), "S1")
-        p = write_dicom(os.path.join(study, "a.dcm"))
-        keep = os.path.join(tmp, "copy.dcm")
-        shutil.copy2(p, keep)
+        p = write_dicom(os.path.join(out_dir(cfg), "S1", "a.dcm"))
         w = watcher(cfg)
         store = FakeStore()
         with fake_store(store):
             scan(w, 2)
             assert len(store.calls) == 1
-            shutil.rmtree(study)
-            scan(w, 1)
-            assert w.state.peek(p) is None
-            assert p not in json.load(open(w.state.path))
-            os.makedirs(study)
-            shutil.copy2(keep, p)               # same bytes, same mtime
+            w.state.pin(p, ["A"])
+            w.state.save()
+            aside = out_dir(cfg) + ".offline"
+            os.rename(out_dir(cfg), aside)       # the share dropped off
+            os.makedirs(out_dir(cfg))            # its empty mount point
+            scan(w, 2)
+            assert w.state.peek(p) is not None
+            assert w.state.peek(p).get("pin") == ["A"]
+            assert p in json.load(open(w.state.path))
+            os.rmdir(out_dir(cfg))
+            os.rename(aside, out_dir(cfg))       # and came back, same files
             scan(w, 3)
-        assert len(store.calls) == 2
+        assert len(store.calls) == 1
 
 
-def test_an_unreachable_outgoing_folder_forgets_nothing():
+def test_forget_gone_keeps_a_record_it_could_not_check(monkeypatch):
+    # EIO, ESTALE or a folder it may not read say nothing about the file:
+    # only a plain "no such file" lets the record go.
     with tempfile.TemporaryDirectory() as tmp:
         cfg = make_config(tmp, [dest("A", "10.0.0.1")])
         p = write_dicom(os.path.join(out_dir(cfg), "S1", "a.dcm"))
+        q = write_dicom(os.path.join(out_dir(cfg), "S2", "a.dcm"))
         w = watcher(cfg)
         with fake_store(FakeStore()):
             scan(w, 2)
-        aside = out_dir(cfg) + ".offline"
-        os.rename(out_dir(cfg), aside)       # the share dropped off the network
-        with fake_store(FakeStore()):
-            scan(w, 2)
+        real = os.lstat
+
+        def flaky(path, *a, **k):
+            if os.path.abspath(path) == os.path.abspath(p):
+                raise OSError(5, "Input/output error", path)
+            if os.path.abspath(path) == os.path.abspath(q):
+                raise FileNotFoundError(2, "No such file or directory", path)
+            return real(path, *a, **k)
+        monkeypatch.setattr(os, "lstat", flaky)
+        assert w.forget_gone(out_dir(cfg)) == 1
         assert w.state.peek(p) is not None
+        assert w.state.peek(q) is None
 
 
 def _outgoing_srv(tmp):
