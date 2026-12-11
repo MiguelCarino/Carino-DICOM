@@ -150,13 +150,28 @@ function logToNewest() {
   if (box && logFollow) box.scrollTop = box.scrollHeight;
 }
 
+/* One request at a time: the timer does not wait for a slow answer, and two requests sent with
+   the same `since` would both append the same lines. */
+let logBusy = false;
 async function pollLog() {
-  if (gateOpen) return;
+  if (gateOpen || logBusy) return;
+  // Without logs.read the engine answers 403, and every refusal is an audit record: a front-desk
+  // screen polling all day buried the trail in "denied" lines. Nothing to show, so do not ask.
+  if (!can("logs.read")) return;
+  logBusy = true;
   try {
-    const data = await api("/api/log?since=" + logSeq);
+    let data = await api("/api/log?since=" + logSeq);
+    /* The engine numbers its lines from 1 again after a restart. A newest number below ours means
+       a new process: start over from its first line, or everything it says (its startup errors
+       included) stays hidden until it has written as many lines as the old one had. */
+    if (typeof data.last_seq === "number" && data.last_seq < logSeq) {
+      logSeq = 0;
+      data = await api("/api/log?since=0");
+    }
     const box = $("log");
     let sawStore = false, sawSend = false, sawPrint = false, sawRis = false, sawMwl = false, sawQr = false;
     for (const e of data.entries) {
+      if (e.seq <= logSeq) continue;          // already drawn (a late answer from before a restart)
       logSeq = e.seq;
       if (e.kind === "store") sawStore = true;   // a file was received
       if (e.kind === "send") sawSend = true;      // a file was forwarded
@@ -208,6 +223,7 @@ async function pollLog() {
     }
     firstLog = false;
   } catch (e) { /* the status poll reports lost contact; this one just tries again */ }
+  finally { logBusy = false; }
 }
 
 // ---- Connections (Log → Troubleshooting) ----

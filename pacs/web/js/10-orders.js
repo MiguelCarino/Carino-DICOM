@@ -393,10 +393,9 @@ function editOrder(o) {
   set("ordRef", o.referring);
   set("ordReason", o.indication);
   $("ordTest").disabled = true;
-  $("ordAdd").textContent = T("Save changes");
   $("ordEditCancel").hidden = false;
-  $("ordEditing").textContent = TF("Editing the order for {who}", { who: whoOf(o) });
   $("ordEditing").hidden = false;
+  paintOrderEdit();
   if (form) { form.open = true; form.scrollIntoView({ block: "nearest" }); }
   $("ordAcc").focus();
 }
@@ -405,9 +404,19 @@ function endOrderEdit() {
   editingOrder = null;
   clearOrderForm();
   $("ordTest").disabled = false;
-  $("ordAdd").textContent = T("Queue order");
+  paintOrderEdit();
   $("ordEditCancel").hidden = true;
   $("ordEditing").hidden = true;
+}
+
+/* The submit button and banner follow edit mode. The button is data-i18n, and the language pass
+   rewrites it from its key, so the key is changed too: otherwise a language switch mid-edit put
+   "Queue order" on a button that saves the order being edited. The banner is redrawn on a switch. */
+function paintOrderEdit() {
+  const add = $("ordAdd");
+  add.dataset.i18nKey = editingOrder ? "Save changes" : "Queue order";
+  add.textContent = T(add.dataset.i18nKey);
+  if (editingOrder) $("ordEditing").textContent = TF("Editing the order for {who}", { who: whoOf(editingOrder) });
 }
 
 async function saveOrderEdit(btn, fields) {

@@ -50,7 +50,9 @@ const api = async (url, opts) => {
     // Test auth.required, not ok:false (every API error is ok:false). See pacs/auth.py.
     err.auth = (body.auth && body.auth.required) ? body.auth : null;
     // Prompt here so every caller (including polls after a restart) shares one recovery path.
-    if (err.auth) onAuthRejected(err.auth);
+    // Not for the sign-in itself: a wrong password there is answered by doLogin, and the
+    // session-ending path would reset the gate under it (profile unpicked, password field hidden).
+    if (err.auth && url !== "/api/login") onAuthRejected(err.auth);
     throw err;
   }
   return body;
