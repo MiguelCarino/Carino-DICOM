@@ -20,6 +20,7 @@ from pynetdicom import AE, evt, AllStoragePresentationContexts, ALL_TRANSFER_SYN
 from pynetdicom.sop_class import Verification
 
 from .assocwords import caller_of, listener_refusal
+from .atomicio import path_lock
 from .connections import listener_handlers
 from .logbuf import LogBuffer
 from .netclaim import cap_per_host, claim, limit_listener
@@ -250,6 +251,11 @@ def file_instance(ds, path: str, *, quarantine_dir: str, policy: str = "keep",
 _RESOURCE_ERRNOS = {getattr(errno, n) for n in ("ENOSPC", "EDQUOT", "EFBIG")
                     if hasattr(errno, n)}
 
+# How many SOP Instance UIDs a receiver remembers the path of (see
+# StorageSCP._remember). Enough to bridge the index writer's lag many times
+# over, small enough to stay a few megabytes.
+_SOP_PATHS_MAX = 50_000
+
 
 class StorageSCP:
     def __init__(
@@ -325,6 +331,62 @@ class StorageSCP:
         # why the dashboard shows it against started_at above.
         self.last_stored: Optional[dict] = None
         self._warned_low = False
+        # SOP Instance UID -> path, oldest first (see _remember).
+        self._sop_paths: dict[str, str] = {}
+
+    # ---- where a SOP Instance UID is already filed -------------------------
+    def _remember(self, sop: str, path: str) -> None:
+        """Note where this receiver filed *sop*. The index takes its rows on a
+        background writer, so a resend seconds later may not find the first
+        copy there yet; this covers that gap, and is the only record there is
+        when the index is turned off. Bounded: old entries fall off."""
+        with self._lock:
+            self._sop_paths.pop(sop, None)
+            self._sop_paths[sop] = path
+            while len(self._sop_paths) > _SOP_PATHS_MAX:
+                self._sop_paths.pop(next(iter(self._sop_paths)))
+
+    def _stored_elsewhere(self, sop: str, path: str) -> Optional[str]:
+        """The file already stored under *sop* at a path other than *path*, or
+        None. Asks this receiver's own memory first, then the index (received
+        group). With the index off, only what this receiver stored since it
+        started can be found: walking the whole archive on every C-STORE would
+        cost more than the check is worth."""
+        want = os.path.abspath(path)
+        with self._lock:
+            known = self._sop_paths.get(sop)
+        if known and os.path.abspath(known) != want and os.path.lexists(known):
+            return known
+        if self.index is not None:
+            try:
+                found = self.index.get_instance_path(sop, group="received")
+            except Exception as exc:
+                self.log.warn(f"Could not look up {sop} in the index: {exc}", kind="index")
+                found = None
+            if found and os.path.abspath(found) != want:
+                return found
+        return None
+
+    def _move_into_place(self, old: str, new: str) -> str:
+        """Move a file that replaced the stored copy at *old* to *new*, the path
+        its own header gives. Returns where it ends up: *old* if the move fails,
+        which keeps the object stored, only filed under the previous folders."""
+        from .atomicio import fsync_dir
+        try:
+            os.makedirs(os.path.dirname(new) or ".", exist_ok=True)
+            os.replace(old, new)
+            fsync_dir(os.path.dirname(os.path.abspath(new)))
+            fsync_dir(os.path.dirname(os.path.abspath(old)))
+        except OSError as exc:
+            self.log.warn(f"Could not move {os.path.basename(new)} to its new folder; it stays "
+                          f"at {old}: {exc}", kind="store", path=old)
+            return old
+        if self.index is not None:
+            try:
+                self.index.enqueue_remove(old)
+            except Exception as exc:
+                self.log.warn(f"Could not unindex {old}: {exc}", kind="index")
+        return new
 
     # ---- disk guard --------------------------------------------------------
     def _free_mb(self) -> Optional[int]:
@@ -406,16 +468,42 @@ class StorageSCP:
             if not str(getattr(ds, "SOPInstanceUID", "") or "").strip():
                 ds.SOPInstanceUID = affected.strip()
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            before = _existing_patient(path)
+            sop = os.path.basename(path)[:-4]
+            sender = f"{caller or '?'} @ {_peer_addr(event)}"
+            # One store per SOP Instance UID at a time: the lookup of where that
+            # UID is already filed and the write below must not interleave with
+            # another association storing the same UID under another patient.
+            with path_lock(os.path.join(self.storage_dir, f".sop-lock-{sop}")):
+                # With organize on, the path carries PatientID, Study and Series,
+                # so a different object under a stored UID with any of those
+                # changed lands on a fresh path. Compare it with the stored copy
+                # all the same, or the archive ends up holding two objects under
+                # one UID and conflict detection never runs.
+                target = path
+                if self.organize and not os.path.lexists(path):
+                    target = self._stored_elsewhere(sop, path) or path
+                before = _existing_patient(target)
+                outcome = file_instance(ds, target, quarantine_dir=self.quarantine_dir,
+                                        policy=self.on_conflict, log=self.log, audit=self.audit,
+                                        source="C-STORE", sender=sender)
+                if target != path:
+                    if outcome == REPLACED:
+                        # The new object now holds the UID; file it where its
+                        # own PatientID / Study / Series say it belongs.
+                        target = self._move_into_place(target, path)
+                    path = target
+                if self.organize and outcome != KEPT:
+                    self._remember(sop, path)
             new_pid = str(getattr(ds, "PatientID", "") or "")
-            if before is not None and before != new_pid:
+            if before is not None and before != new_pid and outcome in (KEPT, REPLACED):
+                # Said after the fact, so it names what really happened: under
+                # the default 'keep' the stored patient is still the one on file.
+                what = ("the stored copy was kept" if outcome == KEPT
+                        else "it replaced the stored copy")
                 self.log.warn(
-                    f"C-STORE from {caller or '?'} replaces {os.path.basename(path)} "
-                    f"with a different PatientID (same SOP Instance UID) — check the sender",
-                    kind="store", path=path)
-            outcome = file_instance(ds, path, quarantine_dir=self.quarantine_dir,
-                                    policy=self.on_conflict, log=self.log, audit=self.audit,
-                                    source="C-STORE", sender=f"{caller or '?'} @ {_peer_addr(event)}")
+                    f"C-STORE from {caller or '?'}: {sop}.dcm arrived with a different "
+                    f"PatientID than the stored copy (same SOP Instance UID); {what} "
+                    f"— check the sender", kind="store", path=path)
         except OSError as exc:
             with self._lock:
                 self.error_count += 1

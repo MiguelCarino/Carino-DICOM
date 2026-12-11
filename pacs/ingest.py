@@ -231,15 +231,44 @@ def build_encapsulated_pdf(pdf_bytes: bytes, meta: dict):
     return ds
 
 
+def _gray16(im):
+    """Little-endian unsigned 16-bit pixel bytes of a grayscale image in mode
+    I;16*, I or F, and a (center, width) window over the values it holds.
+    Values already in 0..65535 are kept as they are; anything else (negative,
+    wider than 16 bits, or fractional) is scaled from its own min..max."""
+    import numpy as np
+
+    arr = np.asarray(im)
+    if arr.ndim != 2:
+        raise ValueError(f"unexpected {im.mode} image shape {arr.shape}")
+    lo, hi = (float(arr.min()), float(arr.max())) if arr.size else (0.0, 0.0)
+    integral = np.issubdtype(arr.dtype, np.integer)
+    if integral and lo >= 0 and hi <= 65535:
+        out = arr.astype("<u2")
+    else:
+        span = (hi - lo) or 1.0
+        out = np.round((arr.astype("float64") - lo) * (65535.0 / span)).astype("<u2")
+    vlo, vhi = int(out.min()) if out.size else 0, int(out.max()) if out.size else 0
+    width = max(vhi - vlo + 1, 2)
+    center = vlo + width // 2
+    return out.tobytes(), (center, width)
+
+
 def build_secondary_capture(img_bytes: bytes, meta: dict):
     """Decode an image (PIL) and store it as an uncompressed Secondary Capture."""
     import io
 
-    from PIL import Image
+    from PIL import Image, ImageOps
     from pydicom.uid import SecondaryCaptureImageStorage
 
+    bits = 8
+    window = None
     with Image.open(io.BytesIO(img_bytes)) as im:
         im.load()
+        # A phone or camera photo taken upright is usually stored sideways with
+        # an EXIF Orientation tag saying how to turn it. DICOM viewers never
+        # read EXIF, so turn the pixels here, the way the user saw the picture.
+        im = ImageOps.exif_transpose(im) or im
         # The convert() calls are not cosmetic. tobytes() hands back whatever
         # the source mode packs — one byte per pixel for a palette image, four
         # for RGBA — while the header below states SamplesPerPixel and
@@ -247,14 +276,24 @@ def build_secondary_capture(img_bytes: bytes, meta: dict):
         # what keeps that statement and the bytes describing the same picture.
         # A mismatch is not rejected anywhere: the object is stored, forwarded
         # and opened, and renders as skewed garbage.
-        if im.mode in ("L", "I;16", "1"):
-            im = im.convert("L")
+        if im.mode in ("I", "F") or im.mode.startswith("I;16"):
+            # 16-bit (or wider) grayscale, as many imaging and measuring tools
+            # export. convert("L") clips everything above 255 instead of
+            # scaling it, which leaves an almost all-white picture, so these
+            # are kept at 16 bits.
+            pixels, window = _gray16(im)
+            cols, rows = im.size
+            bits = 16
             samples, photometric = 1, "MONOCHROME2"
         else:
-            im = im.convert("RGB")
-            samples, photometric = 3, "RGB"
-        cols, rows = im.size
-        pixels = im.tobytes()
+            if im.mode in ("L", "1"):
+                im = im.convert("L")
+                samples, photometric = 1, "MONOCHROME2"
+            else:
+                im = im.convert("RGB")
+                samples, photometric = 3, "RGB"
+            cols, rows = im.size
+            pixels = im.tobytes()
 
     ds = _base_dataset(SecondaryCaptureImageStorage, meta)
     ds.Modality = "OT"                              # Other
@@ -266,10 +305,14 @@ def build_secondary_capture(img_bytes: bytes, meta: dict):
         ds.PlanarConfiguration = 0                  # pixel-interleaved (RGBRGB…)
     ds.Rows = rows
     ds.Columns = cols
-    ds.BitsAllocated = 8
-    ds.BitsStored = 8
-    ds.HighBit = 7
+    ds.BitsAllocated = bits
+    ds.BitsStored = bits
+    ds.HighBit = bits - 1
     ds.PixelRepresentation = 0
+    if window is not None:
+        # Without a window a viewer may stretch the full 0..65535 range, and a
+        # 12-bit picture then opens nearly black.
+        ds.WindowCenter, ds.WindowWidth = window
     if len(pixels) % 2:
         pixels = pixels + b"\x00"
     ds.PixelData = pixels
