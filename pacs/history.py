@@ -313,6 +313,13 @@ def delete_all(root: str, skip=()) -> int:
         if ap in skip_abs or lp in skip_lex:
             continue
         if os.path.islink(p):
+            # A link the configured path goes through (outgoing/queue -> a
+            # bigger disk, pending = outgoing/queue/pending) is kept as well,
+            # and not followed: removing it would take the pending tree with
+            # it. Its own path is what counts, never where it leads, so a
+            # planted link is never above a configured folder.
+            if any(d.startswith(lp + os.sep) for d in skip_lex):
+                continue
             # The link goes, never what it points at. Anyone who can write the
             # drop folder can plant one, and following it into a folder that
             # holds the sent or pending tree used to empty that folder "around"
