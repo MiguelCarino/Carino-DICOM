@@ -299,6 +299,57 @@ def test_a_root_change_starts_a_rescan():
             srv.shutdown()
 
 
+
+def test_a_root_change_during_a_running_walk_is_walked_too(monkeypatch):
+    """The storage folder moves while the start-up walk is still running. That
+    walk read the old roots, so the change used to be answered "a rescan is
+    already running" and dropped: the new folder stayed out of the index until
+    the next restart. Held open here so the overlap happens every time."""
+    from pacs.config import Config
+    from pacs.index import InstanceIndex
+    from pacs.server import PacsServer
+    import copy
+    import threading
+    gate = threading.Event()
+    real = InstanceIndex.rescan
+    calls = []
+
+    def slow_first(self, roots, *a, **kw):
+        calls.append(dict(roots))
+        if len(calls) == 1:
+            gate.wait(10)
+        return real(self, roots, *a, **kw)
+
+    monkeypatch.setattr(InstanceIndex, "rescan", slow_first)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        cfg = Config(os.path.join(tmp, "config.json"))
+        cfg.data["scp"]["enabled"] = False
+        cfg.data["index"]["path"] = os.path.join(tmp, "index.db")
+        cfg.data["logs_dir"] = os.path.join(tmp, "logs")
+        cfg.save()
+        srv = PacsServer(cfg)
+        srv.start_index()
+        try:
+            deadline = time.time() + 5
+            while time.time() < deadline and not calls:
+                time.sleep(0.02)
+            assert calls, "the start-up walk never began"
+            new_root = os.path.join(tmp, "elsewhere")
+            write(new_root)
+            doc = copy.deepcopy(cfg.data)
+            doc["scp"]["storage_dir"] = new_root
+            srv.apply_config(doc)
+            gate.set()
+            deadline = time.time() + 10
+            while time.time() < deadline and srv.index.stats()["files"] < 1:
+                time.sleep(0.05)
+            assert srv.index.stats()["files"] == 1
+            assert len(calls) == 2
+        finally:
+            gate.set()
+            srv.shutdown()
+
+
 # ---------------------------------------------------------------- C-FIND
 def test_a_capped_find_does_not_end_on_success(monkeypatch):
     e = Env()
