@@ -197,7 +197,7 @@ function renderSetupDone(s, ips) {
 // ---- Overview ----
 // Fed by renderStatus() and pollLog() (no own fetch); skipped while closed. Nothing is inferred.
 function renderOverview(s) {
-  const panel = $("dlgOverview");
+  const panel = $("dlgServices");             // Home holds the old Overview (#dlgOverview inside it)
   if (!panel || panel.hidden) return;         // badges keep updating; the DOM work is skipped
   const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   const rx = s.receiver || {}, wx = s.watcher || {}, px = s.printer || {}, rs = s.ris || {}, mw = s.mwl || {};
@@ -335,7 +335,7 @@ function renderOvUpdate(u) {
 }
 
 async function setUpdateCheck(on) {
-  if (on && !confirm(T("Check for new versions? Once a day this server asks GitHub for the number of the latest release. Nothing about this machine, its studies or its users is sent, and nothing is downloaded. You can turn it off in Settings → Integrations."))) return;
+  if (on && !confirm(T("Check for new versions? Once a day this server asks GitHub for the number of the latest release. Nothing about this machine, its studies or its users is sent, and nothing is downloaded. You can turn it off in Settings → This host → Integrations."))) return;
   try {
     const r = await post("/api/update-check", { action: on ? "enable" : "disable" });
     // Mirror into the Settings form and its snapshot, or the next Settings save would undo this.
@@ -386,7 +386,7 @@ function renderOvDests(s) {
   const list = (s.destinations || []).filter((d) => d.enabled !== false);
   if (empty) empty.hidden = !!list.length;
   box.innerHTML = "";
-  // Only 🚨-flagged destinations are probed (while armed); others show "Not checked", never green.
+  // Only -flagged destinations are probed (while armed); others show "Not checked", never green.
   const probes = {};
   ((s.emergency || {}).destinations || []).forEach((e) => { probes[e.name] = e; });
   const failing = s.stuck_by_dest || {};

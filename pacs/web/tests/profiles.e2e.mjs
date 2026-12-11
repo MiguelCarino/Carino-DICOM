@@ -402,12 +402,17 @@ async function main() {
   const rec = await cdp.eval(SNAP);
   check(rec.who.indexOf("Reception") === 0, "signed in as Reception: " + JSON.stringify(rec.who));
   check(rec.nav.indexOf("dlgOrders") >= 0, "Reception has the Orders panel");
-  // Reception holds none of config.read / routing.read / auth.manage, so the
-  // whole Configuration row is absent — the OR-list must not let one of the
-  // four tabs drag the row into view.
-  check(rec.nav.indexOf("dlgConfig") < 0, "Reception has no Configuration row at all");
+  // Reception holds none of config.read / routing.read / auth.manage. Settings is
+  // still in the sidebar, for its Language tab (the language is this browser's),
+  // but none of the configuration tabs may come along with it.
+  check(rec.nav.indexOf("dlgConfig") >= 0, "Reception has the Settings row, for the language");
+  check(rec.tabs.dlgConfig.join() === "language",
+        "…with the Language tab and nothing else: " + JSON.stringify(rec.tabs.dlgConfig));
   check(rec.nav.indexOf("dlgActivity") < 0, "…and no Activity row (neither logs.read nor audit.read)");
-  check(rec.nav.indexOf("dlgServices") < 0, "…and no Services row");
+  // Home (dlgServices) is open to everyone, like the Overview it absorbed; what services.control
+  // guards is the Start/Stop and Test buttons on it.
+  check(await cdp.eval(`[].slice.call(document.querySelectorAll('#dlgServices .btn.toggle, #dlgServices .card-test, #setupOpen')).every((b) => b.hidden)`),
+        "…and Home shows no Start, Stop, Test or Choose services");
   // The landing panel is Orders, not Studies. Studies opens on History, which
   // is every stored patient's name, ID and date of birth — the wrong thing for
   // a front-desk screen to sit on between patients, and order intake is what
@@ -435,15 +440,19 @@ async function main() {
   await signInAs("IT");
   const it = await cdp.eval(SNAP);
   check(it.nav.indexOf("dlgConfig") >= 0, "IT has the Configuration row");
-  check(it.tabs.dlgConfig.join() === "destinations,routing,settings,modalities",
-        "…with Destinations, Routing, Settings and Modalities: " + JSON.stringify(it.tabs.dlgConfig));
+  check(it.tabs.dlgConfig.join() === "destinations,modalities,routing,settings,language",
+        "…with Destinations, Equipment, Rules, This host and Language: " + JSON.stringify(it.tabs.dlgConfig));
   check(it.tabs.dlgConfig.indexOf("people") < 0, "…and no People tab — IT cannot manage profiles");
   check(!(await reachedByHash("#configuration/people", "dlgPeople")),
         "…which #configuration/people cannot get around either");
   check(it.nav.indexOf("dlgOrders") < 0, "IT has no Orders panel");
-  // caught and asks share a gate (config.read), on the tab and on the endpoint.
-  check(it.tabs.dlgActivity.join() === "logs,connections,audit,caught,asks",
-        "IT reads the log, the connections, the audit trail, the worklist probes and the worklist queries: " + JSON.stringify(it.tabs.dlgActivity));
+  // Troubleshooting holds the connections (logs.read), probes and queries (config.read).
+  check(it.tabs.dlgActivity.join() === "logs,audit,trouble",
+        "IT reads the log, the audit trail and Troubleshooting: " + JSON.stringify(it.tabs.dlgActivity));
+  await cdp.eval("location.hash = '#log/trouble'");
+  await new Promise((r) => setTimeout(r, 600));
+  check(await cdp.eval(`['dlgConnections','dlgCaught','dlgAsks'].every((id) => !document.getElementById(id).hidden)`),
+        "…where the connections, the worklist probes and the worklist queries all show");
   const itStatus = await statusFor();
   const itRaw = JSON.stringify(itStatus);
   check(itRaw.indexOf("10.99.0.5") >= 0, "IT does get the destination address — they are not blind");
@@ -513,8 +522,8 @@ async function main() {
   const rad = await cdp.eval(SNAP);
   check(rad.nav.indexOf("dlgConfig") >= 0,
         "the Radiologist does get the Configuration row — they hold routing.read");
-  check(rad.tabs.dlgConfig.join() === "destinations,routing",
-        "…but only the two tabs routing.read pays for: " + JSON.stringify(rad.tabs.dlgConfig));
+  check(rad.tabs.dlgConfig.join() === "destinations,routing,language",
+        "…but only the two tabs routing.read pays for, and Language: " + JSON.stringify(rad.tabs.dlgConfig));
   // The modality registry is config, so it follows config.read like Settings.
   // A Radiologist reads which nodes exist and which rules run; they do not
   // decide what a scanner is called.
@@ -530,16 +539,22 @@ async function main() {
         "…nor does the legacy #dlgSettings bookmark");
   check(await cdp.eval("document.getElementById('killSvc').closest('.tabpane').hidden"),
         "…so the shutdown control is inside a pane that stays shut");
-  check(rad.tabs.dlgActivity.join() === "logs,connections",
-        "Activity gives them the log and its connections only — not the audit trail, not the probes: "
+  check(rad.tabs.dlgActivity.join() === "logs,trouble",
+        "Log gives them the log and Troubleshooting — not the audit trail: "
         + JSON.stringify(rad.tabs.dlgActivity));
+  await cdp.eval("location.hash = '#log/trouble'");
+  await new Promise((r) => setTimeout(r, 600));
+  check(await cdp.eval(`!document.getElementById('dlgConnections').hidden
+      && document.getElementById('dlgCaught').hidden && document.getElementById('dlgAsks').hidden`),
+        "…and Troubleshooting shows them the connections only, not the probes or the queries");
   // A worklist probe borrows a scanner's identity and returns another system's
   // patients. It follows config.read, like the registry it is run from.
   check(!(await reachedByHash("#activity/caught", "dlgCaught")),
         "…and #activity/caught does not open the probe results for them");
   check(!(await reachedByHash("#activity/audit", "dlgAudit")),
         "…and #activity/audit does not open it");
-  check(rad.nav.indexOf("dlgServices") < 0, "no Services row without services.control");
+  check(await cdp.eval(`[].slice.call(document.querySelectorAll('#dlgServices .btn.toggle')).every((b) => b.hidden)`),
+        "no Start or Stop on Home without services.control");
   // Requirement B, stated as a test: the chips stay readable and stop being
   // controls. Service state is not privileged — web.py sends it to everyone —
   // and the receptionist and the radiologist are the people nearest the
@@ -633,7 +648,14 @@ async function main() {
       .filter((e) => !e.classList.contains('nav-ico'))[0];
     return b ? b.textContent.trim() : "";
   })()`);
-  check(row === "Configuração", "the Configuration row translates to pt-BR: " + JSON.stringify(row));
+  check(row === "Configurações", "the Settings row translates to pt-BR: " + JSON.stringify(row));
+  // One place for the language (Settings → Language), and the gold C is the theme switch.
+  const chrome2 = await cdp.eval(`(function () {
+    const t = document.getElementById('cnTab-language');
+    return { navLangHidden: !!(t && t.hidden), themeSwitch: !!document.getElementById('ctSwitch') };
+  })()`);
+  check(chrome2.navLangHidden, "the About window's Language tab is hidden: the list lives in Settings");
+  check(chrome2.themeSwitch, "the mark in the bar is the theme switch");
 
   check(cdp.errors.length === 0,
         "no uncaught page exceptions" + (cdp.errors.length ? ": " + cdp.errors[0] : ""));

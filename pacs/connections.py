@@ -333,7 +333,7 @@ _TEXT = {
         "field, and {calling} goes in the remote (called) field."),
     "in_not_allowed": (
         "{calling} at {peer} was turned away: its AE title is not in the allowed list.",
-        "If {calling} should be able to connect, add it under Configuration → Settings → {group} → "
+        "If {calling} should be able to connect, add it under Settings → This host → {group} → "
         "Accept only these AEs."),
     "in_busy": (
         "{calling} at {peer} was turned away for now: too many connections at once.",
@@ -379,7 +379,7 @@ _TEXT = {
     "out_ok": ("{dest} ({called} at {host}:{port}) accepted the connection.", ""),
     "out_refused": (
         "Nothing is listening at {host}:{port}.",
-        "Check that {dest} is running and that its port is right under Configuration → "
+        "Check that {dest} is running and that its port is right under Settings → "
         "Destinations (a PACS usually receives on 104 or 11112)."),
     "out_unreachable": (
         "{host}:{port} did not answer: the machine is off, unreachable, or a firewall is dropping "
@@ -387,12 +387,12 @@ _TEXT = {
         "Check the address of {dest}, and that any firewall between the two allows port {port}."),
     "out_tls_failed": (
         "The TLS handshake with {dest} at {host}:{port} failed.",
-        "Check the certificates under Configuration → Settings → Sending, and that {dest} expects "
+        "Check the certificates under Settings → This host → Sending, and that {dest} expects "
         "TLS on port {port}. If it does not, untick TLS on its row under Destinations."),
     "out_maybe_tls": (
         "{dest} at {host}:{port} took the connection and dropped it without answering.",
         "That is what a TLS-only port does with a plain connection. If {dest} uses DICOM-TLS, "
-        "tick TLS on its row under Configuration → Destinations."),
+        "tick TLS on its row under Settings → Destinations."),
     "out_dropped": (
         "{dest} at {host}:{port} took the connection and dropped it without answering.",
         "Check the log on {dest}: it may not trust this PC's certificate."),
@@ -402,7 +402,7 @@ _TEXT = {
     "out_ae_swapped": (
         "{dest} refused the connection, and the AE titles look swapped: the destination is set to "
         "{called}, which is an AE title of this PACS.",
-        "Under Configuration → Destinations, set {dest}'s AE title to the remote's own AE title. "
+        "Under Settings → Destinations, set {dest}'s AE title to the remote's own AE title. "
         "This PACS calls as {calling}; that is the title {dest} must accept."),
     "out_calling_refused": (
         "{dest} does not accept calls from {calling}, the AE title this PACS sends as.",
@@ -413,7 +413,7 @@ _TEXT = {
         "not know it: add {calling} there."),
     "out_called_unknown": (
         "{dest} does not answer to the AE title {called}.",
-        "Check {dest}'s AE title under Configuration → Destinations: it must match what {dest} "
+        "Check {dest}'s AE title under Settings → Destinations: it must match what {dest} "
         "calls itself, exactly, including case."),
     "out_busy": (
         "{dest} turned the connection away for now: it is busy.",
@@ -423,12 +423,12 @@ _TEXT = {
     "out_not_storage": (
         "{dest} answers C-ECHO but accepts none of the image types offered — it is probably a "
         "worklist or query port.",
-        "Check the port under Configuration → Destinations; a PACS usually receives images on 104 "
+        "Check the port under Settings → Destinations; a PACS usually receives images on 104 "
         "or 11112."),
     "out_sop_refused": (
         "{dest} does not accept {sops}.",
         "Check that {host}:{port} is the right service on {dest}. If it is, ask whoever runs it to "
-        "enable this, or stop routing these images to {dest} (Configuration → Routing)."),
+        "enable this, or stop routing these images to {dest} (Settings → Rules)."),
     "out_ts_sent_decompressed": (
         "{dest} accepts {sop} only uncompressed; images stored here as {tss} are sent to it "
         "decompressed.",

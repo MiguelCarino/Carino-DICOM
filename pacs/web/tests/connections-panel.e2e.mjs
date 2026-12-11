@@ -1,4 +1,4 @@
-/* End-to-end: Activity → Connections and a destination's "What it accepts",
+/* End-to-end: Log → Troubleshooting and a destination's "What it accepts",
  * against a REAL engine.
  *   node pacs/web/tests/connections-panel.e2e.mjs
  *
@@ -203,7 +203,7 @@ print("rejected" if a.is_rejected else "other")
   cdp = await CDP.attach(wsUrl);
   await cdp.open();
 
-  console.log("\n── Activity → Connections ──");
+  console.log("\n── Log → Troubleshooting ──");
   await cdp.goto(BASE + "/#activity/connections");
   await cdp.waitFor("!document.getElementById('dlgConnections').hidden", 10000, "the Connections tab");
   const en = await rowsIn("en", "Nothing is listening at 127.0.0.1:" + deadPort + ".");
@@ -214,7 +214,7 @@ print("rejected" if a.is_rejected else "other")
   const inc = en.find((r) => r.who.indexOf("US_ROOM2") === 0);
   check(inc && inc.say[0] === "US_ROOM2 at 127.0.0.1 was turned away: its AE title is not in the allowed list.",
         "the refused modality is a row in plain words: " + JSON.stringify(inc && inc.say[0]));
-  check(inc && inc.fix[0].indexOf("Configuration → Settings → This PACS → Accept only these AEs") >= 0,
+  check(inc && inc.fix[0].indexOf("Settings → This host → This PACS → Accept only these AEs") >= 0,
         "its fix points at the setting that exists");
   check(en.every((r) => r.say.concat(r.fix).every((t) => t.indexOf("{") < 0)), "no blank is left unfilled");
   if (process.env.SHOT) {
@@ -227,7 +227,7 @@ print("rejected" if a.is_rejected else "other")
 
   const es = await rowsIn("es", "No hay nada escuchando en 127.0.0.1:" + deadPort + ".");
   const esIn = es.find((r) => r.who.indexOf("US_ROOM2") === 0);
-  check(esIn && esIn.fix[0].indexOf("Configuración → Ajustes → Este PACS → Aceptar solo estos AE") >= 0,
+  check(esIn && esIn.fix[0].indexOf("Ajustes → Este host → Este PACS → Aceptar solo estos AE") >= 0,
         "es: the Settings group in the fix is translated too: " + JSON.stringify(esIn && esIn.fix[0]));
 
   for (const [lang, want] of [["ru", "На 127.0.0.1:" + deadPort + " никто не слушает."],

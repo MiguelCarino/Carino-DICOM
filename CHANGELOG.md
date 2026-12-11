@@ -36,7 +36,42 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `add_order`, `tests/test_order_idempotency.py`,
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
+### Changed
+- **The dashboard has five sections instead of six, and one level of tabs instead of three.**
+  Overview and Services are now one **Home**: the counting tiles on top, then *This machine*
+  (addresses, receiver, version, folders) and *Destinations*, open, then a small card per
+  service with its status and Start/Stop, the ones in use first. The boxes that name a patient
+  (last received, last transfer, last order) sit folded under *Recent activity*, so Home stays a
+  safe landing screen. A card still shows its service's last problem, and opens to its details
+  (the arrow or its name): what it does, where to point the other side, its counters, its
+  self-test and a link to its settings. The browser remembers which cards are open. **Studies** is one row
+  (Received, Outgoing, Sent / Archived, Pending, Stuck) instead of History with its own
+  Received/Outgoing/Sent strip. **Configuration** is now **Settings**, with Destinations,
+  Equipment (was Modalities), Rules (was Routing), People, This host (was the Settings tab) and
+  Language.
+  **Activity** is now **Log**, with Log, Audit and Troubleshooting (Connections, Worklist probes
+  and Worklist queries, stacked). The log's eleven service chips are one drop-down.
+- **One switch per service.** Start/Stop on Home is the on/off control; the "Run this service"
+  boxes in This host, which did the same thing a second way, are no longer shown. Start, Stop and
+  the card tests are hidden without `services.control`, as Home itself is ungated.
+- **No emoji in the interface.** On a machine without an emoji font (a stock Fedora Atomic
+  install, for one) every 📎, 📥 or 🗑 was an empty box. The sidebar has drawn line icons.
+- Old links keep working: `#overview`, `#services`, `#configuration/...`, `#activity/...`,
+  `#studies/history` and the absorbed panel ids open the screen that now holds them. Hints that
+  named a place ("Configuration → Settings → Sending") name the new one, in the server's
+  messages and in all four translations.
+- **The language is chosen under Settings → Language.** The tab is open to every profile, so
+  the Settings row is too (a profile with no configuration rights sees only that tab, and does
+  not land there). The About window no longer has its own Language tab.
+- **The gold C in the top bar switches the theme**: Gold & Black, or Colourful, a light theme
+  with a blue accent that turns dark with the system. The choice is kept in the browser
+  (Branding's `carino-theme.js` and `carino-theme.css`, as in the bundled editor).
+- The desktop icons were rendered again from the current mark.
+
 ### Fixed
+- Times that were left blank now show: *Received and sent counted since*, a card's last problem,
+  the index's last write and Home's last received and sent. The shared clock script no longer
+  formats times for the page, and the dashboard had no fallback.
 - **Installs on Python 3.15 (Homebrew's `python3` on a Mac).** `pylibjpeg-rle` has no
   3.15 wheel and its source build refuses 3.15, so `pip install -r requirements.txt` (and
   `./setup.sh`) failed there. It is now skipped on 3.15+, like `pyjpegls` on 3.14: RLE

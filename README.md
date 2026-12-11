@@ -12,7 +12,7 @@ for a technologist or an IT generalist, not a PACS engineer.
 
 **[dicom.carino.systems](https://dicom.carino.systems)** · [Manual](https://dicom.carino.systems/manual/)
 
-![The dashboard's Overview: service status, counters and recent activity](docs/manual/img/en/overview.webp)
+![The dashboard's Home: counters, This machine and Destinations, then a small card per service with Start and Stop](docs/manual/img/en/services.webp)
 
 > **Not a medical device, and not for primary diagnosis.** Read
 > [Regulatory and safety](#regulatory-and-safety) before deploying it anywhere
@@ -99,7 +99,7 @@ The study appears in the dashboard right away, and on disk under
 `~/CarinoDICOM/received/<patient>/<study>/<series>/`.
 
 To check that a modality would catch an order, turn on the Modality Worklist, add
-the modality under **Configuration → Modalities** (e.g. AE `US_ROOM1`, modality
+the modality under **Settings → Equipment** (e.g. AE `US_ROOM1`, modality
 `US`), key in an order for it under **Orders**, then ask as that modality would:
 
 ```bash
@@ -214,7 +214,7 @@ dashboard or from the command line without the dashboard.
   the camera's JPEGs or PNGs with the eye marked on each, and sends them back.
   They are filed as the order's study and the order closes. A photo for another
   patient, study or accession is refused, and then none of them is filed.
-- **Connection doctor:** *Activity → Connections* lists recent DICOM connections
+- **Connection doctor:** *Log → Troubleshooting* lists recent DICOM connections
   in both directions and says in one sentence why one failed and what to change,
   on which machine — a closed port, swapped AE titles, an AE missing from an
   allowed list, images sent to the worklist port, a transfer syntax the other
@@ -252,7 +252,7 @@ it. The hold appears in the log, under ⚠ **Stuck**, and in *Explain route*.
 Nothing releases a hold automatically. Turning the profile *off* does not
 release a `no-deidentifier` hold.
 
-![Configuration → Routing: rules read top to bottom, each with its destinations](docs/manual/img/en/routing.webp)
+![Settings → Rules: rules read top to bottom, each with its destinations](docs/manual/img/en/routing.webp)
 
 ## Maturity
 
@@ -345,10 +345,10 @@ reporting and no runtime CDN, and every font and script is vendored. The only
 outbound connections are the DICOM and HL7 peers you configure.
 
 The one exception is an **opt-in version check**, off until you turn it on. An
-administrator can enable it from the button beside the version on Overview, or
-in Settings → Integrations (`web.update_check`); the desktop app asks once on
+administrator can enable it from the button beside the version on Home, or
+in Settings → This host → Integrations (`web.update_check`); the desktop app asks once on
 first run. When it is on, the server asks GitHub once a day for the latest
-release number: one plain HTTPS GET with a User-Agent and nothing else. Overview
+release number: one plain HTTPS GET with a User-Agent and nothing else. Home
 then shows whether this version is current, with an **Update** button that opens
 [dicom.carino.systems](https://dicom.carino.systems). Nothing is downloaded or
 installed. Any other outbound call would be treated as a vulnerability.

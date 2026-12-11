@@ -152,8 +152,8 @@
       passo a passo para abrir mesmo assim.</p>
     <p>Na primeira execução ele pergunta, uma vez só, se pode consultar no GitHub se existe uma versão
       mais nova. Responder que não — ou fechar a pergunta — deixa desligado, que é como ele vem. Se
-      estiver ligado, uma versão nova aparece como uma linha no menu da bandeja e ao lado da versão no
-      painel <em>Resumo</em>; clicar em qualquer uma das duas abre a página do release no seu navegador.
+      estiver ligado, uma versão nova aparece como uma linha no menu da bandeja e ao lado da versão em
+      <em>Início</em>, no quadro <em>Este PC</em>; clicar em qualquer uma das duas abre a página do release no seu navegador.
       Nada é baixado e nada se instala sozinho. A opção <em>Procurar atualizações</em> no menu da
       bandeja liga e desliga isso quando você quiser, e só a versão de desktop tem essa função: as
       instalações em contêiner e com systemd não têm.</p>
@@ -213,15 +213,16 @@ journalctl -u carino-pacs -f</code></pre>
       <li><strong>Escolha os serviços.</strong> Tudo vem desligado. O assistente do painel pergunta o que
         <em>esta</em> máquina deve rodar; ligue só isso.</li>
       <li><strong>Cadastre os destinos</strong> (nome, host, porta, AE title) na aba <em>Destinos</em> de
-        <em>Configuração</em> — é a aba com que ela abre.</li>
+        <em>Configurações</em> — é a aba com que ela abre.</li>
       <li><strong>Teste a conectividade antes de mover uma única imagem:</strong> clique em
-        <em>Echo</em> na linha do destino. Numa máquina sem painel, <code>./run.sh echo --name "PACS do
+        <em>Testar</em> na linha do destino. Numa máquina sem painel, <code>./run.sh echo --name "PACS do
         hospital"</code> faz o mesmo. Se o echo não passa, o problema não é o Carino: é rede, firewall ou
         AE title.</li>
       <li><strong>Aponte um equipamento para cá</strong> usando a linha <em>Aponte o equipamento
-        para</em> do cartão do receptor, e envie um estudo de teste (veja
+        para</em> do cartão do receptor em <em>Início</em> (abra o cartão pela seta ao lado do
+        <em>Parar</em>, ou pelo nome), e envie um estudo de teste (veja
         <a href="#howto-store">Como faço para…</a>).</li>
-      <li><strong>Olhe a aba <em>Registro</em> de <em>Atividade</em>.</strong> Se algo falhar, aparece
+      <li><strong>Olhe o <em>Registro</em>, na lateral.</strong> Se algo falhar, aparece
         ali, e também no cartão do serviço como <em>Último problema</em>; este software prefere gritar a
         falhar em silêncio.</li>
     </ol>
@@ -253,34 +254,37 @@ journalctl -u carino-pacs -f</code></pre>
 
     <h3 id="howto-store">…apontar uma modalidade para cá para guardar imagens</h3>
     <ol>
-      <li>Abra <em>Serviços</em>. Se o cartão <em>Receptor</em> disser que está parado, clique em
+      <li>Abra <em>Início</em>. Se o cartão <em>Receptor</em> disser que está parado, clique em
         <em>Iniciar</em>.</li>
-      <li>Leia a linha <em>Aponte o equipamento para</em> do cartão: um AE title, um endereço IP e uma porta
-        (por padrão <code>CARINODICOM</code> e <code>11112</code>). O botão de copiar ao lado copia os
-        três. Se a máquina tiver mais de um endereço, use o que está na rede da modalidade.</li>
+      <li>Abra o cartão — a seta ao lado de <em>Iniciar</em>/<em>Parar</em>, ou o nome dele — e leia a
+        linha <em>Aponte o equipamento para</em>: um AE title, um endereço IP e uma porta (por padrão
+        <code>CARINODICOM</code> e <code>11112</code>). O botão de copiar ao lado copia os três. Se a
+        máquina tiver mais de um endereço, use o que está na rede da modalidade.</li>
       <li>Na modalidade, cadastre um destino de armazenamento — cada fabricante chama de um jeito: nó
         DICOM, arquivo, «Enviar para», destino de «Store» — com esses três valores. O AE title da própria
         modalidade é o AE <em>chamador</em>; você não precisa digitá-lo aqui.</li>
-      <li>Se <em>Configuração</em> → <em>Configurações</em> → <em>Este PACS</em> tiver AE titles em
+      <li>Se <em>Configurações</em> → <em>Este host</em> → <em>Este PACS</em> tiver AE titles em
         <em>Aceitar apenas estes AEs</em>, inclua ali o AE title da modalidade, ou o receptor a recusa.</li>
       <li>Rode o teste de conexão da própria modalidade (costuma se chamar <em>Verify</em> ou
-        <em>Echo</em>) e depois envie um estudo. Ele aparece em <em>Estudos</em> → <em>Histórico</em>.</li>
+        <em>Echo</em>) e depois envie um estudo. Ele aparece em <em>Estudos</em> → <em>Recebidos</em>.</li>
     </ol>
     <p>O botão <em>Testar</em> do cartão verifica o receptor a partir desta própria máquina. Se o
       <em>Testar</em> passa e a modalidade continua falhando, o problema está entre os dois: endereço,
-      porta, firewall ou a lista de AEs permitidos.</p>
+      porta, firewall ou a lista de AEs permitidos. <em>Registro</em> → <em>Diagnóstico</em> →
+      <em>Conexões</em> separa esses casos: uma conexão recusada aparece ali com o motivo; uma que nunca
+      chegou, não.</p>
 
     <h3 id="howto-print">…apontar uma modalidade para cá para imprimir</h3>
     <p>Para equipamentos cuja única saída é o filme. O Carino finge ser a impressora de filme e captura
       cada folha para você identificar; nada é impresso em papel.</p>
     <ol>
-      <li>Abra <em>Serviços</em> e clique em <em>Iniciar</em> no cartão <em>Impressão</em>.</li>
-      <li>Leia a linha <em>Aponte o equipamento para</em> do cartão (por padrão <code>CARINOPRINT</code>,
-        o IP desta máquina e a porta <code>11113</code>).</li>
+      <li>Abra <em>Início</em> e clique em <em>Iniciar</em> no cartão <em>Impressão</em>.</li>
+      <li>Abra o cartão (a seta, ou o nome dele) e leia a linha <em>Aponte o equipamento para</em> (por
+        padrão <code>CARINOPRINT</code>, o IP desta máquina e a porta <code>11113</code>).</li>
       <li>Na modalidade, cadastre uma impressora DICOM — às vezes chamada de impressora a laser ou
         impressora de filme — com esses três valores. Tons de cinza são sempre oferecidos; se a modalidade
         só imprime em cores, marque <em>Aceitar também trabalhos de impressão em cores</em> em
-        <em>Configuração</em> → <em>Configurações</em> → <em>Impressão</em>.</li>
+        <em>Configurações</em> → <em>Este host</em> → <em>Impressão</em>.</li>
       <li>Clique em <em>Enviar impressão de teste</em> no cartão. Em poucos segundos aparece em
         <em>Estudos</em> → <em>Pendentes</em> uma folha marcada
         <strong>TEST PRINT — safe to discard</strong> (impressão de teste, pode descartar). Isso prova que
@@ -301,11 +305,11 @@ journalctl -u carino-pacs -f</code></pre>
     <ol>
       <li>Garanta que haja pedidos. Ou o RIS envia pedidos HL7 ao serviço <em>RIS de emergência</em>
         (porta <code>2575</code>), ou alguém os digita em <em>Pedidos</em> → <em>Novo pedido</em>.</li>
-      <li>Em <em>Configuração</em> → <em>Modalidades</em>, registre a sala com o AE title exato da estação.
+      <li>Em <em>Configurações</em> → <em>Equipamentos</em>, registre a sala com o AE title exato da estação.
         O destino de um pedido passa a ser escolhido nessa lista em vez de digitado.</li>
-      <li>Abra <em>Serviços</em>, clique em <em>Iniciar</em> no cartão <em>Worklist</em> e leia a linha
-        <em>Aponte o equipamento para</em> (por padrão <code>CARINOMWL</code> e a porta
-        <code>11114</code>).</li>
+      <li>Abra <em>Início</em>, clique em <em>Iniciar</em> no cartão <em>Worklist</em>, abra o cartão (a
+        seta, ou o nome dele) e leia a linha <em>Aponte o equipamento para</em> (por padrão
+        <code>CARINOMWL</code> e a porta <code>11114</code>).</li>
       <li>Na modalidade, configure o provedor de worklist (MWL, «HIS/RIS» ou «servidor de worklist») com
         esses valores e faça a consulta.</li>
     </ol>
@@ -315,7 +319,7 @@ journalctl -u carino-pacs -f</code></pre>
 
     <h3 id="howto-approve">…aprovar um filme pendente</h3>
     <p>Os filmes capturados, e os PDFs ou imagens encontrados junto de um estudo, esperam em
-      <em>Estudos</em> → <em>Pendentes</em>. O contador 📎 ao lado de <em>Estudos</em> diz quantos são.</p>
+      <em>Estudos</em> → <em>Pendentes</em>. O primeiro contador ao lado de <em>Estudos</em> diz quantos são.</p>
     <ol>
       <li>Abra <em>Pré-visualizar</em> e olhe a folha.</li>
       <li>Se o paciente tiver um pedido aberto, clique em <em>Associar a um pedido…</em> e escolha-o. Nome,
@@ -339,7 +343,7 @@ journalctl -u carino-pacs -f</code></pre>
       <li><strong>Tentando automaticamente</strong> — um destino recusou ou não respondeu. Leia o erro da
         linha: ele diz se o destino nos rejeitou (e por quê, por exemplo «add CARINOSCU to the remote's
         allowed AE titles», ou seja, cadastre CARINOSCU lá), se derrubou a conexão ou se nunca respondeu.
-        Corrija isso, clique em <em>Echo</em> na linha do destino em <em>Configuração</em> →
+        Corrija isso, clique em <em>Testar</em> na linha do destino em <em>Configurações</em> →
         <em>Destinos</em> e depois em <em>Tentar agora</em>.</li>
       <li><strong>Retido — nada está sendo enviado</strong> — uma retenção por anonimização. Nenhum
         temporizador a libera; use os dois botões da linha e veja
@@ -353,14 +357,16 @@ journalctl -u carino-pacs -f</code></pre>
     <ol>
       <li>Olhe o cartão do serviço. Todo listener mostra <em>Último problema</em> quando algo deu errado;
         clique nele para abrir o registro já filtrado por aquele serviço.</li>
-      <li>Em <em>Atividade</em> → <em>Registro</em>, use os chips de serviço (store, send, print,
-        worklist, Q/R, RIS…), <em>Só erros e avisos</em> e o filtro de texto — um AE title, um endereço IP
+      <li>Em <em>Registro</em>, escolha o serviço na lista <em>Todos os serviços</em> (Receptor,
+        Auto-envio, Impressão, Worklist, Consulta/Recuperação, RIS de emergência…), marque <em>Só erros e
+        avisos</em> e use o filtro de texto — um AE title, um endereço IP
         ou um accession number estreitam a busca rápido.</li>
       <li>Para passar o problema adiante, copie as linhas visíveis ou baixe o registro de um dia
         inteiro.</li>
-      <li>Clique em <em>Testar</em> no cartão. Se o teste passa a partir desta máquina e a modalidade
-        continua falhando, olhe a rede entre as duas.</li>
-      <li>Se uma configuração mudou e ninguém sabe quem mudou, <em>Atividade</em> → <em>Auditoria</em>
+      <li>Abra o cartão e clique em <em>Testar</em>. Se o teste passa a partir desta máquina e a
+        modalidade continua falhando, olhe a rede entre as duas: <em>Registro</em> →
+        <em>Diagnóstico</em> → <em>Conexões</em> mostra se a tentativa da modalidade chegou.</li>
+      <li>Se uma configuração mudou e ninguém sabe quem mudou, <em>Registro</em> → <em>Auditoria</em>
         nomeia a pessoa e as seções que ela alterou.</li>
     </ol>
 
@@ -368,8 +374,8 @@ journalctl -u carino-pacs -f</code></pre>
     <h2 id="trouble">4. Quando algo dá errado</h2>
 
     <p>Primeiro o sintoma, depois onde olhar, depois a solução. Quase toda linha começa nos mesmos dois
-      lugares: o cartão do serviço em <em>Serviços</em> (o <em>Último problema</em> dele) e
-      <em>Atividade</em> → <em>Registro</em>. As linhas de registro aparecem em inglês, como o motor as
+      lugares: o cartão do serviço em <em>Início</em> (o <em>Último problema</em> dele) e o
+      <em>Registro</em>. As linhas de registro aparecem em inglês, como o motor as
       escreve.</p>
 
     <h3 id="trouble-general">Envio, recepção e worklist</h3>
@@ -381,9 +387,10 @@ journalctl -u carino-pacs -f</code></pre>
             registro que começam com <code>Receiver: refused</code></td><td><code>its AE title is not in the
             allowed list</code>: inclua o AE da modalidade em <em>Aceitar apenas estes AEs</em>, ou esvazie a
             lista. Nada no registro: a conexão nunca chegou — confira IP e porta na modalidade, o firewall e
-            se o cartão está rodando. O <em>Testar</em> do cartão separa «esta máquina» de «a rede».</td></tr>
-          <tr><td>A modalidade enviou, mas o estudo não está no Histórico</td><td>Registro, chip
-            <em>store</em>; <em>Espaço livre</em> no Resumo</td><td><code>Refused C-STORE — low disk
+            se o cartão está rodando. O <em>Testar</em> do cartão (abra-o antes) separa «esta máquina» de
+            «a rede».</td></tr>
+          <tr><td>A modalidade enviou, mas o estudo não está em Recebidos</td><td>Registro, filtrado em
+            <em>Receptor</em>; <em>Espaço livre</em> em Início</td><td><code>Refused C-STORE — low disk
             space</code>: libere espaço em disco ou diminua <code>scp.min_free_gb</code>. A modalidade pode
             reenviar quando houver espaço.</td></tr>
           <tr><td>Um cartão está âmbar: «Ligado mas não está rodando»</td><td>Registro no momento em que ele
@@ -397,17 +404,17 @@ journalctl -u carino-pacs -f</code></pre>
           <tr><td>Nada é enviado a um destino, e nada é tentado de novo</td><td><em>Travados</em>, seção
             «Retido»</td><td>Uma retenção por anonimização — veja
             <a href="#deid">Anonimização no encaminhamento</a>.</td></tr>
-          <tr><td>A modalidade não enxerga a worklist</td><td>Cartão da worklist; registro, chip
-            <em>worklist</em></td><td><code>MWL: refused</code>: inclua o AE dela na lista de permitidos da
+          <tr><td>A modalidade não enxerga a worklist</td><td>Cartão da worklist; registro, filtrado em
+            <em>Worklist</em></td><td><code>MWL: refused</code>: inclua o AE dela na lista de permitidos da
             worklist. Nenhuma consulta no registro: IP/porta/AE errados na modalidade. A consulta chega mas a
             lista vem vazia: o AE de destino do pedido não bate exatamente com a estação — corrija em
-            <em>Modalidades</em>.</td></tr>
-          <tr><td>O RIS do próprio hospital não entrega a lista à modalidade</td><td><em>Configuração</em> →
-            <em>Modalidades</em> → <em>Testar worklist</em></td><td>Veja
-            <a href="#probe">Sonda de worklist</a>; as respostas ficam em <em>Atividade</em> → <em>Sondas de
-            worklist</em>.</td></tr>
-          <tr><td>Os pedidos HL7 do RIS não aparecem</td><td>Cartão do RIS de emergência; registro, chip
-            <em>RIS</em></td><td>Confira se o RIS está enviando para este IP na porta <code>2575</code> e, se a
+            <em>Equipamentos</em>.</td></tr>
+          <tr><td>O RIS do próprio hospital não entrega a lista à modalidade</td><td><em>Configurações</em> →
+            <em>Equipamentos</em> → <em>Testar worklist</em></td><td>Veja
+            <a href="#probe">Sonda de worklist</a>; as respostas ficam em <em>Registro</em> →
+            <em>Diagnóstico</em>, em <em>Sondas de worklist</em>.</td></tr>
+          <tr><td>Os pedidos HL7 do RIS não aparecem</td><td>Cartão do RIS de emergência; registro, filtrado
+            em <em>RIS de emergência</em></td><td>Confira se o RIS está enviando para este IP na porta <code>2575</code> e, se a
             lista <code>ris.allowed_hosts</code> estiver preenchida, se o endereço dele está nela.</td></tr>
           <tr><td>Todo mundo foi deslogado</td><td>—</td><td>Normal depois de um reinício: as sessões vivem
             em memória de propósito. Entre de novo.</td></tr>
@@ -418,7 +425,7 @@ journalctl -u carino-pacs -f</code></pre>
             não tem permissão de escrita para o usuário do contêiner: defina
             <code>PACS_UID</code>/<code>PACS_GID</code> no <code>.env</code> e reconstrua (veja Docker
             acima).</td></tr>
-          <tr><td>O e-mail de failover está ligado, mas ninguém recebeu</td><td><em>Configuração</em> →
+          <tr><td>O e-mail de failover está ligado, mas ninguém recebeu</td><td><em>Configurações</em> →
             <em>Pessoas</em></td><td>O e-mail vai para perfis com endereço preenchido, não para uma lista.
             Veja <a href="#notify">Avisos</a>.</td></tr>
         </tbody>
@@ -426,9 +433,10 @@ journalctl -u carino-pacs -f</code></pre>
     </div>
 
     <h3 id="trouble-print">Impressão</h3>
-    <p>Cada recusa e cada falha do receptor de impressão vira uma linha no registro (o chip
-      <em>print</em>), conta nos <em>Erros</em> do cartão e aparece como o seu <em>Último problema</em>.
-      Um trabalho bem-sucedido aparece como <em>Última impressão</em>.</p>
+    <p>Cada recusa e cada falha do receptor de impressão vira uma linha no registro (filtrado em
+      <em>Impressão</em>), conta nos <em>Erros</em> do cartão e aparece como o seu <em>Último problema</em>.
+      Um trabalho bem-sucedido aparece como <em>Última impressão</em>. Os contadores e a <em>Última
+      impressão</em> ficam nos detalhes do cartão: abra-o pela seta ou pelo nome.</p>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Linha de registro ou sintoma</th><th>O que significa</th><th>Solução</th></tr></thead>
@@ -473,8 +481,8 @@ journalctl -u carino-pacs -f</code></pre>
 
     <figure class="shot">
       <img src="../img/pt-BR/logs.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="A aba Registro de Atividade: acima do fluxo, um chip por serviço, uma caixa de só erros e avisos e um filtro de texto; abaixo, as linhas do dia com marcação de hora, as mais recentes embaixo, cada uma com o serviço que a escreveu; sob o fluxo, a contagem de linhas, «Copiar visíveis», um seletor de dia, «Baixar o registro do dia» e «Limpar exibição»." />
-      <figcaption>Onde começa cada linha das tabelas acima. O registro abre nas linhas mais recentes, embaixo; erros aparecem em vermelho e avisos em âmbar, e cada linha que importa diz o que fazer a respeito. Quando o fluxo estiver movimentado, restrinja com os chips de serviço (<em>Receptor</em>, <em>Auto-envio</em>, <em>Impressão</em>…), com <em>Só erros e avisos</em> e com o filtro de texto. <em>Copiar visíveis</em> copia o que os filtros deixam, <em>Baixar o registro do dia</em> salva o arquivo inteiro do dia escolhido ao lado, e <em>Limpar exibição</em> esvazia a tela, não o arquivo.</figcaption>
+        alt="A aba Registro da linha Registro: acima do fluxo, uma lista Todos os serviços, uma caixa de só erros e avisos e um filtro de texto; abaixo, as linhas do dia com marcação de hora, as mais recentes embaixo, cada uma com o serviço que a escreveu — envios à sala de laudos, uma linha vermelha da cópia retida para o arquivo de ensino e novas tentativas em âmbar para a clínica satélite; sob o fluxo, a contagem de linhas, «Copiar visíveis», um seletor de dia, «Baixar o registro do dia» e «Limpar exibição»." />
+      <figcaption>Onde começa cada linha das tabelas acima. O registro abre nas linhas mais recentes, embaixo; erros aparecem em vermelho e avisos em âmbar, e cada linha que importa diz o que fazer a respeito. Quando o fluxo estiver movimentado, restrinja com a lista de serviços (<em>Todos os serviços</em>, ou um deles: <em>Receptor</em>, <em>Auto-envio</em>, <em>Impressão</em>…), com <em>Só erros e avisos</em> e com o filtro de texto. <em>Copiar visíveis</em> copia o que os filtros deixam, <em>Baixar o registro do dia</em> salva o arquivo inteiro do dia escolhido ao lado, e <em>Limpar exibição</em> esvazia a tela, não o arquivo.</figcaption>
     </figure>
 
     <!-- ─────────────────────────────────────────────────────────── -->
@@ -496,20 +504,22 @@ journalctl -u carino-pacs -f</code></pre>
 
     <figure class="shot">
       <img src="../img/pt-BR/people.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="A aba Pessoas de Configuração, com a faixa de abas à vista e Pessoas selecionada, sob uma linha que diz «4 perfis.». O cartão do Administrador é curto: sua caixa «Administrador (tudo, incluindo permissões futuras)» está marcada, então não tem grade de permissões, só o campo de senha, Salvar e Excluir. Abaixo dele, o cartão de TI mostra a grade «Pode fazer» de caixas marcadas e desmarcadas, e a imagem corta no meio dessa grade, antes da linha «Pode ver». No canto inferior direito, um botão fixo «Adicionar alguém»." />
+        alt="A aba Pessoas de Configurações, com a faixa de abas à vista e Pessoas selecionada, sob uma linha que diz «4 perfis.». O cartão do Administrador é curto: sua caixa «Administrador (tudo, incluindo permissões futuras)» está marcada, então não tem grade de permissões, só o campo de senha, Salvar e Excluir. Abaixo dele, o cartão de TI mostra a grade «Pode fazer» de caixas marcadas e desmarcadas, e a imagem corta no meio dessa grade, antes da linha «Pode ver». No canto inferior direito, um botão fixo «Adicionar alguém»." />
       <figcaption>Os perfis, depois de ligados. As permissões são por pessoa e são verificadas em cada endpoint, não no navegador. O cartão do Administrador é curto de propósito: com «tudo, incluindo permissões futuras» marcado não sobra grade para mostrar, porque não há nada a negar. Nos demais, «pode ver» é separado de «pode fazer» — um perfil pode reencaminhar um estudo pelo número de accession sem nunca ler o nome de um paciente —, e o identificador que ficar desmarcado aparece como <code>***</code> onde teria aparecido.</figcaption>
     </figure>
 
     <p>As mesmas permissões desenham a navegação. Uma linha da lateral aparece se o perfil tiver alguma
       das permissões que as abas dela pedem, e depois cada aba é conferida por conta própria: um
       <em>Radiologista</em>, que tem <code>routing.read</code> e não tem <code>config.read</code>, abre
-      <em>Configuração</em> e enxerga <em>Destinos</em> e <em>Rotas</em>, mas nenhuma aba
-      <em>Configurações</em>, que é onde ficam o token da API e o desligamento do servidor. A
-      <em>Recepção</em>, que não tem nenhuma das três permissões, não vê a linha <em>Configuração</em>.</p>
+      <em>Configurações</em> e enxerga <em>Destinos</em> e <em>Regras</em>, mas nem
+      <em>Equipamentos</em> nem <em>Este host</em>, que é onde ficam o token da API e o desligamento do
+      servidor. A <em>Recepção</em>, que não tem nenhuma das três permissões, encontra ali só
+      <em>Idioma</em> — a única aba que todo perfil tem, porque o idioma é do navegador, não do
+      servidor.</p>
 
     <figure class="shot">
       <img src="../img/pt-BR/gate-people.webp" width="1200" height="1080" loading="lazy" decoding="async"
-        alt="A mesma tela de acesso em um equipamento com perfis: quatro botões — Administrador, TI, Radiologista e Recepção —, cada um com um cadeado, e um link para entrar com o token de acesso." />
+        alt="A mesma tela de acesso em um equipamento com perfis, com o título “Quem está usando esta estação?”: quatro botões — Administrator, IT, Radiologist e Reception —, cada um com seu papel embaixo, um botão Entrar e um link “Entrar com o token de acesso”." />
       <figcaption>A tela de acesso de um equipamento com perfis. O seletor só é desenhado enquanto <code>users.list_profiles</code> estiver ligado: publicar a lista de pessoal para quem alcançar a porta é uma divulgação de verdade, e a decisão é sua. O token continua funcionando, dobrado embaixo, porque é a volta para dentro quando alguém se tranca fora.</figcaption>
     </figure>
 
@@ -615,15 +625,15 @@ openssl rand -base64 32</code></pre>
         requisição HTTPS por dia à lista de releases do GitHub, levando um User-Agent e nada mais — sem
         identificador, sem contador, sem configuração, sem dados de paciente —, de modo que o que o
         GitHub fica sabendo é o endereço IP desta máquina e mais ou menos quando o app foi aberto, e é
-        só isso. Nada é baixado e nada se instala sozinho. O painel oferece a mesma verificação a partir do próprio servidor, para instalações sem o app de desktop: fica desligada até que um administrador a ligue, pelo botão ao lado da versão na Visão geral ou em Configurações → Integrações; envia exatamente essa requisição, do servidor e não do seu navegador; e a Visão geral passa a mostrar se esta versão está atualizada, com um botão Atualizar que abre este site. Uma mudança que enviasse mais do que isso, ou
+        só isso. Nada é baixado e nada se instala sozinho. O painel oferece a mesma verificação a partir do próprio servidor, para instalações sem o app de desktop: fica desligada até que um administrador a ligue, pelo botão ao lado da versão em Início (no quadro Este PC) ou em Configurações → Este host → Integrações; envia exatamente essa requisição, do servidor e não do seu navegador; e Início passa a mostrar se esta versão está atualizada, com um botão Atualizar que abre este site. Uma mudança que enviasse mais do que isso, ou
         que enviasse algo que ninguém tivesse aceitado, seria tratada como vulnerabilidade.</p>
     </div>
 
     <!-- ─────────────────────────────────────────────────────────── -->
     <figure class="shot">
       <img src="../img/pt-BR/audit.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="A aba Auditoria de Atividade: uma linha com a contagem de arquivos, o tamanho e o topo da cadeia; uma fileira de filtros — todos, todas as ações e uma caixa de só falhas ou recusas — com os botões «Verificar integridade» e «Exportar» à direita; e linhas com marcação de hora, a mais recente no topo, todas «Pronto» e com os detalhes recolhidos: o motor entrando com o token de acesso, uma linha por entrada, e abaixo «Testou uma worklist» de US_ROOM_2, feito com o token de acesso." />
-      <figcaption>A trilha de auditoria, com o topo da cadeia impresso acima: esse resumo é o valor que vale copiar para um lugar que esta máquina não alcança. A aba tem sua própria fileira de filtros — de quem (todos ou uma pessoa), qual ação e <em>Só falhas ou recusas</em> — com <em>Verificar integridade</em> e <em>Exportar</em> à direita; <em>Limpar exibição</em> é de <em>Registro</em>, não daqui. As recusas são registradas com a mesma fidelidade que os acertos: um pedido que não passa deixa a sua linha do mesmo jeito.</figcaption>
+        alt="A aba Auditoria da linha Registro: uma linha com a contagem de arquivos, o tamanho e o topo da cadeia; uma fileira de filtros — todos, todas as ações e uma caixa de só falhas ou recusas — com os botões «Verificar integridade» e «Exportar» à direita; e linhas com marcação de hora, a mais recente no topo, todas «Pronto» e com os detalhes recolhidos: o token de acesso entrando e, abaixo, «Testou uma worklist» de US_ROOM_2, feito com o token de acesso." />
+      <figcaption>A trilha de auditoria, com o topo da cadeia impresso acima: esse resumo é o valor que vale copiar para um lugar que esta máquina não alcança. A aba tem sua própria fileira de filtros — de quem (todos ou uma pessoa), qual ação e <em>Só falhas ou recusas</em> — com <em>Verificar integridade</em> e <em>Exportar</em> à direita; <em>Limpar exibição</em> é da aba <em>Registro</em>, não daqui. As recusas são registradas com a mesma fidelidade que os acertos: um pedido que não passa deixa a sua linha do mesmo jeito.</figcaption>
     </figure>
 
     <h2 id="servicos">6. Os serviços, um a um</h2>
@@ -633,23 +643,29 @@ openssl rand -base64 32</code></pre>
       uma porta aberta. O índice abaixo é a única exceção: ele sobe sozinho, porque é um cache sqlite
       local que não abre porta nenhuma.</p>
 
-    <p>Cada serviço tem um único interruptor. <em>Iniciar</em> no cartão liga o serviço e o mantém ligado
-      depois de um reinício; <em>Parar</em> pergunta antes, depois para o serviço e o mantém desligado. Em
-      <em>Configuração</em> → <em>Configurações</em> o mesmo interruptor é a caixa <em>Executar este
-      serviço (também ao iniciar)</em>, então o cartão e a configuração nunca discordam. Salvar as
-      configurações reinicia só os serviços cujas próprias configurações mudaram, e o painel diz
-      quais.</p>
+    <p>Cada serviço tem um único interruptor, e ele fica no seu cartão em <em>Início</em>.
+      <em>Iniciar</em> liga o serviço e o mantém ligado depois de um reinício; <em>Parar</em> pergunta
+      antes, depois para o serviço e o mantém desligado. Não há um segundo interruptor em
+      <em>Configurações</em> → <em>Este host</em>, que guarda como um serviço trabalha e não se ele roda,
+      então o cartão e a configuração nunca discordam. Os serviços que esta máquina usa vêm primeiro; os
+      que ela não usa vêm depois, cada um com o seu <em>Iniciar</em>. Um cartão é uma linha só até você
+      abri-lo — pela seta ao lado de <em>Iniciar</em>/<em>Parar</em>, ou clicando no nome — para ver os
+      detalhes: o que o serviço faz, a linha <em>Aponte o equipamento para</em> com um botão de copiar,
+      os contadores, o botão <em>Testar</em> e um link <em>⚙ Configurações</em> para o grupo dele em
+      <em>Configurações</em> → <em>Este host</em>. Um cartão que você abre fica aberto naquele navegador,
+      mesmo depois de recarregar, até você fechá-lo do mesmo jeito. Salvar as configurações
+      reinicia só os serviços cujas próprias configurações mudaram, e o painel diz quais.</p>
 
     <figure class="shot">
       <img src="../img/pt-BR/services.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="O painel de Serviços: um cartão por serviço — receptor, encaminhamento automático, receptor de impressão, RIS de emergência, worklist, Query/Retrieve —, cada um com um ponto de estado, um botão de parar, uma linha «Aponte o equipamento para» com AE title, endereço IP e porta e um botão de copiar, um botão Testar e seus contadores; o cartão do receptor de impressão mostra também a linha Última impressão e um botão Enviar impressão de teste." />
-      <figcaption>Cada serviço liga e desliga sozinho, e cada cartão traz o que um técnico precisa: o endereço para digitar na modalidade, um <em>Testar</em> que verifica o serviço a partir desta máquina, e os dois números que valem atenção — o que ele atendeu e o que falhou. Quando algo falha, <em>Último problema</em> diz o quê e leva ao registro. O painel não é o motor: parar um aqui para aquele listener, não o equipamento.</figcaption>
+        alt="Início: uma fileira de blocos de contagem — 6 de 6 serviços rodando, recebidos, enviados, travados, pendentes, pedidos abertos e espaço livre — com uma linha abaixo dizendo desde quando recebidos e enviados são contados. Mais abaixo, dois quadros abertos: Este PC, com o endereço, o AE title e a porta do receptor, o endereço DICOMweb com um botão Copiar, o failover, a versão com um botão Verificar atualizações e as pastas de configuração, de armazenamento e de registros; e Destinos, cada nó com o seu endereço e o seu estado, a clínica satélite marcada como Envios falhando, com 2 instâncias esperando. Sob um pequeno título Serviços, um cartão compacto por serviço — receptor, auto-envio, receptor de impressão, RIS de emergência, worklist e Consulta/Recuperação —, cada um só com um ponto de estado, o nome, uma seta e um botão Parar; o cartão de Consulta/Recuperação traz também um aviso de Último problema que termina num link Ver o registro." />
+      <figcaption><em>Início</em> responde «esta máquina está funcionando?» em uma tela só. Os blocos no alto contam o que importa, e os que contam algo com casa são botões para o painel que governa o que eles contam — <em>Recebidos</em>, <em>Enviados</em>, <em>Travados</em> e <em>Pendentes</em> abrem a sua própria aba de <em>Estudos</em> —, então um número inesperado continua a um clique do seu detalhe. <em>Espaço livre</em> é o único que não é botão: não conta nada que tenha uma tela, e um botão que não faz nada é pior que uma leitura simples. Abaixo deles, dois quadros ficam abertos: <em>Este PC</em> — o endereço e o AE title para digitar na modalidade, o DICOMweb, o failover, a versão e as pastas de configuração, de armazenamento e de registros — e <em>Destinos</em>, com o alcance de cada nó. Depois vêm os serviços, pequenos: um ponto, o nome, uma seta e <em>Iniciar</em> ou <em>Parar</em>, os que estão em uso primeiro. Um cartão fechado só cresce para dizer que algo está errado — <em>Último problema</em>, com um link para o registro, ou o aviso âmbar de um serviço ativado que não está rodando; a seta o abre para o resto (veja a figura seguinte). Por último, recolhida abaixo da captura, <em>Atividade recente</em> guarda o último estudo recebido, o último envio e o último pedido. Nada acima dos serviços nomeia um paciente, e essa seção é a única parte de <em>Início</em> que nomeia, então ela fica fechada e uma tela sem ninguém na frente não mostra o nome de um paciente. O painel não é o motor: parar um serviço aqui para aquele listener, não o equipamento.</figcaption>
     </figure>
 
     <figure class="shot">
-      <img src="../img/pt-BR/overview.webp" width="1920" height="1200" loading="lazy" decoding="async"
-        alt="O painel de Resumo: blocos contando serviços ligados, recebidos, enviados, travados, pendentes, pedidos abertos e espaço livre, sobre cartões com o endereço desta máquina, seu receptor, seus caminhos de configuração e de armazenamento, se cada destino responde e o último estudo recebido." />
-      <figcaption>O resumo responde «esta máquina está funcionando?» em uma tela só. Os blocos que contam algo com casa são botões para o painel que governa o que eles contam — <em>Travados</em> e <em>Pendentes</em> abrem a sua própria aba de <em>Estudos</em> —, então um número inesperado continua a um clique do seu detalhe. <em>Espaço livre</em> é o único que não é botão: não conta nada que tenha uma tela, e um botão que não faz nada é pior que uma leitura simples.</figcaption>
+      <img src="../img/pt-BR/card-open.webp" width="1920" height="1200" loading="lazy" decoding="async"
+        alt="Início rolado até os serviços, com dois cartões abertos pelas setas, que agora apontam para cima. O cartão do receptor: Storage SCP e a descrição de uma linha, uma linha «Aponte o equipamento para» com CARINODICOM, um endereço IP e a porta 11112 e um botão Copiar, a pasta de armazenamento, os contadores Recebidos e Erros, e os botões Testar e Configurações sobre uma dica de arrastar. O cartão de impressão: a mesma linha para CARINOPRINT na porta 11113, o modo, os contadores Capturados e Erros, uma linha Última impressão com 1 filme de US_ROOM_2, o momento desde quando conta, e os botões Testar, Enviar impressão de teste e Configurações. Os outros quatro cartões ficam fechados; abaixo deles, a seção recolhida Atividade recente." />
+      <figcaption>Um cartão aberto nos seus detalhes. Aqui está o que digitar na modalidade — o botão de copiar leva os três valores de uma vez —, o que o serviço tratou e o que falhou desde que começou, os autotestes (<em>Testar</em> se conecta ao serviço a partir desta máquina; <em>Enviar impressão de teste</em> faz uma folha inteira passar pelo receptor de impressão até <em>Pendentes</em>) e <em>⚙ Configurações</em>, que abre o grupo daquele serviço em <em>Configurações</em> → <em>Este host</em>. Um cartão que você abre fica aberto neste navegador até você fechá-lo, então um técnico que acompanha um serviço o mantém à vista.</figcaption>
     </figure>
 
     <div class="svc-doc">
@@ -669,8 +685,8 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/history.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Histórico de Estudos, mostrando os recebidos: uma caixa de filtro e chips de modalidade acima de uma linha por estudo com paciente, ID, data, número de accession, descrição, modalidade e número de imagens, suas séries logo abaixo, e em cada linha um botão de enviar e um botão ⋯ que abre as demais ações da linha." />
-        <figcaption>O que chegou, do mais recente para o mais antigo, com as séries de cada estudo; a caixa de filtro e os chips de modalidade restringem a lista. <em>Enviar</em> é a única ação à vista na linha; o menu <em>⋯</em> guarda o resto: <em>Adicionar PDF/imagem</em>, <em>Editar tags</em> (quando há um endereço de editor configurado), <em>Copiar caminho</em>, <em>Abrir pasta</em> (só quando o painel roda na própria máquina) e <em>Excluir</em>. O caminho é real: o arquivamento é uma árvore de pastas, não um banco de dados de onde alguém precisa exportar. A barra acima da lista tem três posições, na ordem em que um estudo vive: <em>Recebidos</em>; <em>Saída</em>, a pasta de saída, com o estado de envio de cada destino para cada estudo; e <em>Arquivados</em>, que só se enche quando o Auto-envio está configurado para mover o estudo depois de enviá-lo. Com o padrão, manter, um estudo enviado fica em <em>Saída</em>.</figcaption>
+          alt="A aba Recebidos de Estudos: uma caixa de filtro e chips de modalidade acima de uma linha por estudo com paciente, ID, data, número de accession, descrição, modalidade e número de imagens, suas séries logo abaixo, e em cada linha um botão de enviar e um botão ⋯ que abre as demais ações da linha." />
+        <figcaption>O que chegou, do mais recente para o mais antigo, com as séries de cada estudo; a caixa de filtro e os chips de modalidade restringem a lista. <em>Enviar</em> é a única ação à vista na linha; o menu <em>⋯</em> guarda o resto: <em>Adicionar PDF/imagem</em>, <em>Editar tags</em> (quando há um endereço de editor configurado), <em>Copiar caminho</em>, <em>Abrir pasta</em> (só quando o painel roda na própria máquina) e <em>Excluir</em>. O caminho é real: o arquivamento é uma árvore de pastas, não um banco de dados de onde alguém precisa exportar. As três primeiras abas de <em>Estudos</em> são os lugares onde um estudo vive, nessa ordem: <em>Recebidos</em>; <em>Saída</em>, a pasta de saída, com o estado de envio de cada destino para cada estudo; e <em>Arquivados</em>, que só se enche quando o Auto-envio está configurado para mover o estudo depois de enviá-lo. Com o padrão, manter, um estudo enviado fica em <em>Saída</em>.</figcaption>
       </figure>
     </div>
 
@@ -708,19 +724,19 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/destinations.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Destinos de Configuração: três linhas — Main archive, Reading room e Teaching archive —, cada uma com host, porta, AE title, caixas para TLS, sem RIS e failover, e um botão de Echo." />
-        <figcaption>Os destinos são nomeados aqui e referidos pelo nome em todo o resto, então renomear um nó não deixa órfãs as regras que apontam para ele. O «Echo» prova a associação antes que qualquer imagem dependa dela.</figcaption>
+          alt="A aba Destinos de Configurações: quatro linhas — Main archive, Reading room, Teaching archive e Satellite clinic —, cada uma com host, porta, AE title, caixas para TLS, sem RIS e failover, e os botões Testar e O que aceita." />
+        <figcaption>Os destinos são nomeados aqui e referidos pelo nome em todo o resto, então renomear um nó não deixa órfãs as regras que apontam para ele. O <em>Testar</em> (um C-ECHO) prova a associação antes que qualquer imagem dependa dela.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="../img/pt-BR/routing.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Rotas de Configuração: uma caixa para rotear por regras e depois regras numeradas com campos de modalidade, AE chamador, estação, ID do paciente e descrição do estudo, e uma linha «enviar para» com caixas de destino mais anonimizar e parar nesta regra." />
+          alt="A aba Regras de Configurações: uma caixa para rotear por regras e depois regras numeradas com campos de modalidade, AE chamador, estação, ID do paciente e descrição do estudo, e uma linha «enviar para» com caixas de destino mais anonimizar e parar nesta regra." />
         <figcaption>As regras são lidas de cima para baixo, e os campos em branco querem dizer «qualquer»: uma regra é um filtro, não um formulário para preencher. A ordem importa, e por isso cada regra traz setas para movê-la.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="../img/pt-BR/stuck.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Travados de Estudos, sob um aviso de que 8 arquivos precisam de atenção, e duas seções. «Tentando automaticamente»: o Teaching archive com duas instâncias do estudo de CR aguardando, uma linha vermelha com o último erro, um botão «Tentar agora» e a contagem para a próxima tentativa. «Retido — nada está sendo enviado»: o Teaching archive marcado «perfil desligado», com seis instâncias do estudo de TC aguardando sob o paciente e o accession number, a edição que as libera, os botões «Configurações de anonimização» e «A regra que pede isso», e «Enviar para…» e «Remover da fila»." />
+          alt="A aba Travados de Estudos, sob um aviso de que 8 arquivos precisam de atenção, e duas seções. «Tentando automaticamente»: o Satellite clinic com duas instâncias do estudo de CR aguardando, uma linha vermelha com o último erro, um botão «Tentar agora» e a contagem para a próxima tentativa. «Retido — nada está sendo enviado»: o Teaching archive marcado «perfil desligado», com seis instâncias do estudo de TC aguardando sob o paciente e o accession number, a edição que as libera, os botões «Configurações de anonimização» e «A regra que pede isso», e «Enviar para…» e «Remover da fila»." />
         <figcaption>As duas seções são problemas diferentes e a aba as mantém separadas. Em cima, um nó fora do ar que vai se resolver sozinho, com o relógio da próxima tentativa à vista; embaixo, uma retenção por anonimização, que nenhum temporizador libera: por isso cada linha soletra a edição que libera e traz os dois botões que abrem a aba onde cada uma se faz. As linhas são agrupadas por estudo, então você vê de quem são as imagens que esperam, não só nomes de arquivo.</figcaption>
       </figure>
       <p>A aba tem ainda uma terceira seção, <em>Sem destino para tentar</em>, que esta captura não mostra
@@ -773,15 +789,16 @@ openssl rand -base64 32</code></pre>
             encaminhamento automático os libera.</li>
           <li><b>O perfil está ligado, mas nenhum anonimizador pôde ser construído</b> com as
             configurações atuais, então continua não havendo com o que limpar. A falha que impediu isso
-            está na aba <em>Registro</em> de <em>Atividade</em>, no canal de envio — corrija ali.
+            está no <em>Registro</em>, no canal de envio — corrija ali.
             <b>Desligar o perfil não libera esta retenção:</b> não libera nada, só muda qual das duas
             metades está impedindo a limpeza.</li>
         </ul>
         <p>Os dois lugares onde a retenção se solta ficam a um clique da própria linha: ela traz dois
-          botões, <em>Configurações de anonimização</em>, que abre a aba <em>Configurações</em>, onde
-          fica o perfil, e <em>A regra que pede isso</em>, que abre a aba <em>Rotas</em>. Os dois abrem
+          botões, <em>Configurações de anonimização</em>, que abre a aba <em>Este host</em> de
+          <em>Configurações</em>, onde fica o perfil, e <em>A regra que pede isso</em>, que abre a aba
+          <em>Regras</em>. Os dois abrem
           a aba e param aí: nenhum rola até a regra nem a destaca, então a regra você ainda procura na
-          lista. Antes de <em>Configuração</em> ser uma linha só, chegar aos dois era procurar painéis
+          lista. Antes de <em>Configurações</em> ser uma linha só, chegar aos dois era procurar painéis
           na lateral; agora o conserto é ler a retenção e clicar.</p>
         <p>Desmarcar <em>anonimizar</em> na regra libera qualquer uma das duas retenções, e as libera
           <b>identificadas</b> — exatamente o desfecho que a retenção existe para impedir. Faça essa
@@ -789,7 +806,7 @@ openssl rand -base64 32</code></pre>
         <p>Nada se perde e nada disso é silencioso. Os estudos ficam na pasta de <strong>saída</strong>
           — nunca são arquivados nem apagados —, os <em>demais</em> destinos do mesmo estudo continuam
           recebendo, a aba <em>Registro</em> levanta um <em>erro</em> nomeando o estudo, o destino retido
-          e o motivo, o bloco de anonimização da aba <em>Configurações</em> também o nomeia, e o contador
+          e o motivo, o bloco de anonimização da aba <em>Este host</em> de <em>Configurações</em> também o nomeia, e o contador
           ⚠ ao lado da linha <em>Estudos</em> inclui esses arquivos — e esse contador é um botão que abre
           a aba <em>Travados</em> direto. Nada libera uma retenção sozinho: nenhum temporizador a esgota
           e nada a tenta de novo.</p>
@@ -884,7 +901,7 @@ openssl rand -base64 32</code></pre>
 
     <div class="svc-doc">
       <h3>Modalidades registradas</h3>
-      <p class="port">Sem porta · <em>Configuração → Modalidades</em></p>
+      <p class="port">Sem porta · <em>Configurações → Equipamentos</em></p>
       <dl>
         <dt>O que faz</dt>
         <dd>A lista de salas que este equipamento atende: um nome que uma pessoa reconhece, o AE title da
@@ -899,21 +916,22 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/modalities.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Modalidades de Configuração: três salas registradas — ER CT, Ultrasound 2 e Portable CR —, cada uma com nome, AE title da estação, código de modalidade e nome da estação, uma caixa de ativo e um botão Testar worklist, sobre um botão de salvar as modalidades." />
+          alt="A aba Equipamentos de Configurações: três salas registradas — ER CT, Ultrasound 2 e Portable CR —, cada uma com nome, AE title da estação, código de modalidade e nome da estação, uma caixa de ativo e um botão Testar worklist, sobre um botão de salvar as modalidades." />
         <figcaption>As salas que este equipamento atende. O destino de um pedido é escolhido nesta lista, e <em>Testar worklist</em> numa linha pergunta ao outro RIS do hospital o que ele daria àquela sala.</figcaption>
       </figure>
     </div>
 
     <div class="svc-doc">
       <h3 id="probe">Sonda de worklist — perguntar ao outro RIS</h3>
-      <p class="port">Cliente de saída · C-FIND de worklist · <em>Configuração → Modalidades</em></p>
+      <p class="port">Cliente de saída · C-FIND de worklist · <em>Configurações → Equipamentos</em></p>
       <dl>
         <dt>O que faz</dt>
         <dd>Responde “por que este aparelho não está vendo a lista dele?” sem encostar no aparelho. Dê um
-          endereço ao RIS real do hospital — ou ao broker dele — em <em>Configurações</em> e aperte
-          <em>Testar worklist</em> na linha de uma modalidade: o Carino faz àquele RIS a pergunta que aquela
-          modalidade faria, usando o AE title dela mesma, e arquiva cada resposta em <em>Atividade</em> →
-          <em>Sondas de worklist</em>. Uma execução faz a mesma pergunta cinco vezes, alargando uma chave por vez —
+          endereço ao RIS real do hospital — ou ao broker dele — em <em>Configurações</em> →
+          <em>Este host</em> → <em>Worklist e pedidos</em> e aperte <em>Testar worklist</em> na linha de uma
+          modalidade: o Carino faz àquele RIS a pergunta que aquela modalidade faria, usando o AE title dela
+          mesma, e arquiva cada resposta em <em>Registro</em> → <em>Diagnóstico</em>, na parte <em>Sondas de
+          worklist</em>. Uma execução faz a mesma pergunta cinco vezes, alargando uma chave por vez —
           estação, data e modalidade; depois sem a modalidade; sem a data; sem a estação — porque o que
           localiza a falha é a <em>diferença</em> entre as respostas. Se nada volta em nenhuma delas, o
           outro RIS não tem nada agendado; se só a mais estreita volta vazia, o que está errado é o AE title
@@ -929,8 +947,8 @@ openssl rand -base64 32</code></pre>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/probes.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Sondas de worklist de Atividade: uma rodada de sonda feita como US_ROOM_2 ao outro RIS em pacs-peer, listando as cinco perguntas — estação, data e modalidade, depois cada chave retirada por vez — e o que cada uma devolveu, que aqui é sempre nada, porque o outro RIS da demonstração não tem pedidos; à direita, os botões Atualizar e Limpar." />
-        <figcaption>Uma rodada de <em>Testar worklist</em>: o cabeçalho diz a quem se perguntou e com qual AE title, e cada linha é uma pergunta com as chaves que manteve, seguida do que voltou. Leia da mais estreita para a mais larga: se uma pergunta mais larga traz pedidos onde a mais estreita não trouxe nada, a chave que ela retirou é a que estava errada. Aqui todas respondem <em>nada</em>, o que quer dizer que o outro RIS não tem nada agendado para essa sala, não que haja uma chave errada: o RIS da demonstração não tem pedidos.</figcaption>
+          alt="A aba Diagnóstico da linha Registro, rolada para baixo além da lista de Conexões até a parte Sondas de worklist: uma rodada de sonda feita como US_ROOM_2 ao outro RIS em pacs-peer, listando as cinco perguntas — estação, data e modalidade, depois cada chave retirada por vez — e o que cada uma devolveu, que aqui é sempre nada, porque o outro RIS da demonstração não tem pedidos; à direita, os botões Atualizar e Limpar." />
+        <figcaption>Uma rodada de <em>Testar worklist</em>, na parte do meio das três da aba <em>Diagnóstico</em> — <em>Conexões</em> acima, <em>Consultas de worklist</em> abaixo. O cabeçalho diz a quem se perguntou e com qual AE title, e cada linha é uma pergunta com as chaves que manteve, seguida do que voltou. Leia da mais estreita para a mais larga: se uma pergunta mais larga traz pedidos onde a mais estreita não trouxe nada, a chave que ela retirou é a que estava errada. Aqui todas respondem <em>nada</em>, o que quer dizer que o outro RIS não tem nada agendado para essa sala, não que haja uma chave errada: o RIS da demonstração não tem pedidos.</figcaption>
       </figure>
     </div>
 
@@ -1027,16 +1045,17 @@ openssl rand -base64 32</code></pre>
         <dd>Quando você tiver uma modalidade que só sabe imprimir e quiser resgatar o resultado dela. Os
           passos estão em <a href="#howto-print">Como faço para… imprimir</a>.</dd>
         <dt>Configurações</dt>
-        <dd>Em <em>Configuração</em> → <em>Configurações</em> → <em>Impressão</em>: o AE title e a porta,
+        <dd>Em <em>Configurações</em> → <em>Este host</em> → <em>Impressão</em>: o AE title e a porta,
           <em>Aceitar apenas estes AEs</em> (as modalidades que podem imprimir; vazio quer dizer qualquer
           uma), <em>Aceitar também trabalhos de impressão em cores</em> e <em>Salvar cada filme capturado
           como</em> PDF ou Imagem. Escolha Imagem quando o PACS ou o visualizador de destino não mostrar PDF
           — muitos não mostram.</dd>
         <dt>Como saber que funciona</dt>
-        <dd><em>Enviar impressão de teste</em> no cartão faz uma impressão completa passar pelo receptor e
-          deixa em <em>Pendentes</em> uma folha marcada «TEST PRINT — safe to discard». Depois de um trabalho
-          real, o cartão mostra <em>Última impressão</em> (quantos filmes, de qual AE e endereço) e o
-          contador <em>Capturados</em>. Uma recusa ou falha aparece como <em>Último problema</em>; veja a
+        <dd><em>Enviar impressão de teste</em> no cartão, aberto, faz uma impressão completa passar pelo
+          receptor e deixa em <em>Pendentes</em> uma folha marcada «TEST PRINT — safe to discard». Depois
+          de um trabalho real, o cartão mostra <em>Última impressão</em> (quantos filmes, de qual AE e
+          endereço) e o contador <em>Capturados</em>. Uma recusa ou falha aparece como <em>Último
+          problema</em>, mesmo com o cartão fechado; veja a
           <a href="#trouble-print">tabela de problemas de impressão</a>.</dd>
         <dt>O que ele tolera</dt>
         <dd>Modalidades que deixam para a impressora a numeração da sessão de filme e da caixa de filme,
@@ -1058,56 +1077,68 @@ openssl rand -base64 32</code></pre>
         <dd>Estado de cada serviço, destinos, pedidos, registro de atividade ao vivo, configurações e um
           editor DICOM embutido. Tudo o que o painel faz também existe na CLI.</dd>
         <dt>Como se navega</dt>
-        <dd>A lateral tem seis linhas: <em>Resumo</em>, <em>Serviços</em>, <em>Estudos</em>,
-          <em>Pedidos</em>, <em>Configuração</em> e <em>Atividade</em> — e uma sétima, <em>Nó de teste</em>,
-          só em um processo iniciado com <code>--dev-peer</code>. As três perguntas que se fazem
-          sobre o mesmo monte de arquivos são as abas de <em>Estudos</em> — <em>Histórico</em>,
-          <em>Pendentes</em> e <em>Travados</em>; o que se ajusta ao comissionar o equipamento são as abas de
-          <em>Configuração</em> — <em>Destinos</em>, <em>Rotas</em>, <em>Configurações</em>,
-          <em>Modalidades</em> e <em>Pessoas</em>, e ela abre em <em>Destinos</em>, não em
-          <em>Configurações</em>; e os registros são as abas de <em>Atividade</em> —
-          <em>Registro</em>, <em>Conexões</em>, <em>Auditoria</em> e <em>Sondas de worklist</em>. <em>Conexões</em>
-          lista as conexões DICOM recentes nos dois sentidos e diz por que uma falhou e o que mudar, e em qual
-          máquina; o botão <em>O que aceita</em> de cada destino pergunta a ele sobre cada tipo de imagem guardado
-          aqui. <em>Sondas de worklist</em> é o que outro RIS respondeu
-          quando este equipamento perguntou a ele como uma das suas modalidades.
-          <em>Pedidos</em> mantém a própria faixa de abertos e fechados. A linha <em>Estudos</em> carrega
-          dois contadores que são botões, 📎 pendentes e ⚠ travados, e cada um abre a sua aba direto, então
+        <dd>A lateral tem cinco linhas: <em>Início</em>, <em>Estudos</em>, <em>Pedidos</em>,
+          <em>Configurações</em> e <em>Registro</em> — e uma sexta, <em>Nó de teste</em>, só em um processo
+          iniciado com <code>--dev-peer</code>. <em>Início</em> são os blocos de contagem, este PC e os seus
+          destinos, e os serviços. Cada lugar onde um estudo pode estar é uma aba de <em>Estudos</em>, numa fileira só —
+          <em>Recebidos</em>, <em>Saída</em>, <em>Arquivados</em>, <em>Pendentes</em> e <em>Travados</em>;
+          o que se ajusta ao comissionar o equipamento são as abas de <em>Configurações</em> —
+          <em>Destinos</em>, <em>Equipamentos</em>, <em>Regras</em>, <em>Pessoas</em> e <em>Este host</em>,
+          com <em>Idioma</em> por último, e ela abre em <em>Destinos</em>, não em <em>Este host</em>; e os registros são as abas de
+          <em>Registro</em> — <em>Registro</em>, <em>Auditoria</em> e <em>Diagnóstico</em>.
+          <em>Diagnóstico</em> empilha três partes: <em>Conexões</em> lista as conexões DICOM recentes nos
+          dois sentidos e diz por que uma falhou e o que mudar, e em qual máquina; <em>Sondas de
+          worklist</em> é o que outro RIS respondeu quando este equipamento perguntou a ele como uma das
+          suas modalidades; e <em>Consultas de worklist</em> mostra o que cada modalidade pede à worklist.
+          O botão <em>O que aceita</em> de cada destino pergunta a ele sobre cada tipo de imagem guardado
+          aqui. <em>Pedidos</em> mantém a própria faixa de abertos e fechados. A linha <em>Estudos</em>
+          carrega dois contadores que são botões, pendentes e ⚠ travados, e cada um abre a sua aba direto, então
           chegar aos travados é um clique <em>enquanto houver algo travado</em>: um contador em zero fica
           escondido, porque um contador que marca 0 é um alarme sempre ligado, e sem ele o caminho é o de
           sempre — a linha, depois a aba, dois cliques. <em>Pedidos</em> tem o seu próprio contador. Cada
-          painel e cada aba tem endereço na URL — <code>#studies/stuck</code>,
-          <code>#configuration/routing</code>, <code>#activity/logs</code> —, então um lugar do painel
+          painel e cada aba tem endereço na URL — <code>#home</code>, <code>#studies/stuck</code>,
+          <code>#settings/routing</code>, <code>#log/logs</code> —, então um lugar do painel
           pode ir para os favoritos e ser ditado por telefone durante uma queda, que é por que esses
           endereços são palavras e não ids de elemento; o botão «voltar» do navegador funciona e os
-          endereços antigos no estilo <code>#dlgStuck</code> continuam resolvendo. <em>Resumo</em> é a exceção: ele atende por <code>#overview</code> se você digitar,
-          mas nunca é escrito na barra de endereços nem deixa entrada no histórico, porque imprime o nome
-          de um paciente e uma tela sem ninguém na frente não pode voltar sozinha para ele depois de um
-          recarregamento.</dd>
+          endereços antigos — <code>#dlgStuck</code>, <code>#overview</code>,
+          <code>#configuration/routing</code>, <code>#activity/logs</code>, <code>#studies/history</code> —
+          continuam resolvendo, e <em>Este host</em> mantém o seu endereço antigo,
+          <code>#settings/settings</code>. <em>Início</em> é onde o painel abre, e a parte dele que imprime o nome de
+          um paciente fica recolhida, então uma tela sem ninguém na frente não volta para um nome depois de
+          um recarregamento.</dd>
         <dt>Os chips do cabeçalho</dt>
         <dd>Os chips de serviço no alto continuam iguais para quem pode iniciar e parar serviços. Um
           perfil que não pode continua enxergando-os como indicadores, mas desabilitados: o estado de um
           serviço não é informação privilegiada, e a recepção precisa ver um receptor morto sem receber um
           interruptor que o servidor recusaria.</dd>
+        <dt>Idioma e tema</dt>
+        <dd>O idioma do painel se escolhe em <em>Configurações</em> → <em>Idioma</em>, a única aba que todo
+          perfil tem: <em>Automático</em> segue o idioma do navegador, ou escolha um dos cinco. A escolha
+          fica só naquele navegador — outras pessoas e outros computadores mantêm a sua — e não muda nada
+          no servidor. O C dourado à esquerda da barra superior é o seletor de tema: clique nele para
+          alternar entre <em>Dourado e preto</em>, o padrão, e <em>Colorido</em>, um tema claro com
+          destaque azul que fica escuro quando o computador está no modo escuro. O navegador também lembra
+          essa escolha; acrescentar <code>?theme=color</code> ao endereço do painel mostra o
+          <em>Colorido</em> só naquela visita, sem guardá-lo.</dd>
         <dt>Quando tirar do loopback</dt>
         <dd>Só com um motivo concreto — e então com token obrigatório e HTTPS na frente. Veja a regra do
           token.</dd>
       </dl>
       <figure class="shot">
         <img src="../img/pt-BR/settings.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba Configurações de Configuração, aberta no primeiro grupo, Este PACS, marcado com o receptor em execução: a caixa Executar este serviço (também ao iniciar) do receptor, AE title, endereço de escuta, porta, pasta de armazenamento, a caixa de organizar por paciente, estudo e série, o mínimo de espaço livre, a lista de AEs permitidos e a caixa de servir DICOM por TLS. Os outros grupos ficam mais abaixo, e no canto inferior direito estão os botões Escolher serviços de novo e Salvar configuração." />
-        <figcaption>Tudo o que está em <code>config.json</code>, em um formulário, agrupado por tarefa: abra o grupo de que precisa e deixe o resto dobrado. O arquivo continua sendo a fonte da verdade: editar aqui o escreve, e uma configuração que o painel se recusaria a salvar é recusada com o motivo e o campo a que se refere, não reescrita em silêncio. Os grupos são seções recolhíveis — aqui <em>Este PACS</em> aberto, e <em>Envio</em>, <em>Worklist e pedidos</em>, <em>Impressão</em> e os demais recolhidos abaixo —, e <em>Desligar o serviço</em> fica sozinho no último, <em>Zona de perigo</em>. <em>Escolher serviços de novo</em> e <em>Salvar configuração</em> são os botões do rodapé, sempre à vista.</figcaption>
+          alt="A aba Este host de Configurações — a quinta das suas seis abas: Destinos, Equipamentos, Regras, Pessoas, Este host e Idioma —, aberta no primeiro grupo, Este PACS, marcado com o receptor em execução: o AE title do receptor, endereço de escuta, porta, pasta de armazenamento, a caixa de organizar por paciente, estudo e série, o mínimo de espaço livre, a lista de AEs permitidos e a caixa de servir DICOM por TLS. Os outros grupos ficam mais abaixo, e no canto inferior direito estão os botões Escolher serviços de novo e Salvar configuração." />
+        <figcaption>Tudo o que está em <code>config.json</code>, em um formulário, agrupado por tarefa: abra o grupo de que precisa e deixe o resto dobrado. O arquivo continua sendo a fonte da verdade: editar aqui o escreve, e uma configuração que o painel se recusaria a salvar é recusada com o motivo e o campo a que se refere, não reescrita em silêncio. Os grupos são seções recolhíveis — aqui <em>Este PACS</em> aberto, e <em>Envio</em>, <em>Worklist e pedidos</em>, <em>Impressão</em> e os demais recolhidos abaixo —, e <em>Desligar o serviço</em> fica sozinho no último, <em>Zona de perigo</em>. <em>Escolher serviços de novo</em> e <em>Salvar configuração</em> são os botões do rodapé, sempre à vista. Se um serviço roda ou não, não se decide aqui: é o <em>Iniciar</em> e o <em>Parar</em> do cartão dele em <em>Início</em>.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="../img/pt-BR/editor.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="O editor DICOM embutido com um estudo de amostra aberto: a imagem à esquerda com deslizadores de centro e largura de janela, um painel clínico à direita com paciente, modalidade e descrição do estudo — com o nome do paciente escondido atrás de um botão de mostrar — e abaixo um painel técnico com o SOP Instance UID, a sintaxe de transferência, a interpretação fotométrica e o SHA-256 do arquivo." />
-        <figcaption>O editor embutido, aberto a partir de um estudo da aba <em>Histórico</em> ou sozinho. Ele roda inteiro no navegador — nada é enviado para lugar nenhum — e o nome do paciente começa escondido, porque o motivo mais comum para abrir um cabeçalho é ler um UID.</figcaption>
+          alt="O editor DICOM embutido com um estudo de amostra aberto: à esquerda a área para carregar arquivos, um painel clínico com o nome do paciente — escondido atrás de um botão de mostrar —, seu ID, sexo, idade, modalidade, descrição e data do estudo, e abaixo um painel técnico que começa pelo SOP Instance UID, a sintaxe de transferência, a compressão e a interpretação fotométrica; à direita, a imagem." />
+        <figcaption>O editor embutido, aberto a partir de um estudo da aba <em>Recebidos</em> de <em>Estudos</em> ou sozinho. Ele roda inteiro no navegador — nada é enviado para lugar nenhum — e o nome do paciente começa escondido, porque o motivo mais comum para abrir um cabeçalho é ler um UID.</figcaption>
       </figure>
 
       <figure class="shot">
         <img src="../img/pt-BR/editor-tags.webp" width="1920" height="1200" loading="lazy" decoding="async"
-          alt="A aba de edição do editor: uma barra com anonimizar (PS3.15), opções, paciente fictício (dados de teste), desfazer e refazer, adicionar tag, JSON, CSV, imprimir, este arquivo e baixar tudo; uma tira com as cinco séries carregadas; filtros por paciente, estudo, série, imagem, equipamento, UIDs e tags privadas; a tabela de tags, uma linha por atributo com seu grupo e elemento, descrição, VR e um valor editável; e no terço direito um painel de edições de imagem —girar, espelhar, inverter e tarjar o texto gravado, escrito nos pixels armazenados— acima da pré-visualização, uma leitura de janela/nível recolhida e a área para soltar arquivos." />
+          alt="A aba de edição do editor: à esquerda, a área para carregar arquivos, um painel de edições de imagem — girar, espelhar, inverter e tarjar o texto gravado, escrito nos pixels armazenados — com a opção de compressão, e a pré-visualização sobre uma leitura de janela/nível recolhida; no alto, desfazer e refazer, anonimizar (PS3.15), opções, os menus de ferramentas e de exportação, este arquivo e baixar tudo; uma tira com as cinco séries carregadas; filtros — tudo, paciente, estudo, série, imagem, equipamento, UIDs, privadas, outros —, uma busca e comparar com…; e a tabela de tags, uma linha por atributo com o número da tag, descrição, VR e um valor editável." />
         <figcaption>A tabela de tags, onde um cabeçalho é corrigido antes de o estudo ser reenviado: um número de accession errado ou um ID de paciente digitado torto, consertado no gateway e não na modalidade que já seguiu adiante.</figcaption>
       </figure>
     </div>
@@ -1128,7 +1159,7 @@ openssl rand -base64 32</code></pre>
           ele aconteça de verdade.</dd>
         <dt>Como abrir um</dt>
         <dd>Suba o motor com <code>pacs serve --dev-peer</code> — ele avisa na linha abaixo da URL do painel
-          —, escolha <strong>🧪 Nó de teste</strong> na lateral e aperte <em>Criar nó</em>. O painel passa a
+          —, escolha <strong>Nó de teste</strong> na lateral e aperte <em>Criar nó</em>. O painel passa a
           mostrar o AE title dele, as duas portas, a pasta e o que já recebeu. Sem esse parâmetro a linha
           não existe, a API responde 404 e nenhuma configuração do <code>config.json</code> a traz de volta.
           Isso é proposital: uma configuração pode ser mudada por qualquer um que tenha o token do painel, e

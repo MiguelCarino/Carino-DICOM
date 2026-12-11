@@ -718,7 +718,7 @@ class DevPeer:
         # falls back to EVERY enabled destination, so an enabled black hole would
         # strand every study this archive receives in the Stuck tab. An enabled
         # peer only copies them to a loopback archive that is deleted with it.
-        # The operator flips the black hole on in Configuration → Destinations
+        # The operator flips the black hole on in Settings → Destinations
         # when they want the Stuck tab to fill, which is what the manual's own
         # demo recipe asks for.
         peer_row = {"name": f"Dev peer {aet}", "host": "127.0.0.1", "port": scp_port,

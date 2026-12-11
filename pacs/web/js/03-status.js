@@ -44,7 +44,7 @@ function renderNetInfo(s, rx) {
 // TN() takes a literal at each call site: the i18n-parity check greps for literals.
 function renderStatusBadges(s, rs) {
   const nPend = s.pending || 0, nStuck = s.stuck || 0, nOrd = (rs.counts && rs.counts.open) || 0;
-  setBadge("pendingBadge", nPend, "📎", TN(nPend, "{n} pending imports"));
+  setBadge("pendingBadge", nPend, "", TN(nPend, "{n} pending imports"));
   setBadge("stuckBadge", nStuck, "⚠", TN(nStuck, "{n} stuck sends"));
   setBadge("ordersBadge", nOrd, "", TN(nOrd, "{n} open orders"));
 }
@@ -247,7 +247,7 @@ function renderStatus(s) {
   const ips = hostIps(s);
 
   const edUrl = (s.editor_url || "").trim();
-  // Order rows offer 👁 Add eye photos only with an editor, and the first list can be drawn
+  // Order rows offer Add eye photos only with an editor, and the first list can be drawn
   // before the first status arrives, so a change redraws them.
   if (edUrl !== editorUrl) { editorUrl = edUrl; if (ordersCache.length) renderOrders(); }
 
@@ -341,8 +341,8 @@ function renderEmergency(emg, rs, mw) {
     if (state === "active") {
       // Report the engine's worklist_serving; absent (older engine) reads as serving.
       text = emg.worklist_serving === false
-        ? TF("🚨 EMERGENCY ACTIVE — '{who}' unreachable. The worklist is NOT serving, so orders will not reach the modalities; received studies are held for forward.", { who })
-        : TF("🚨 EMERGENCY ACTIVE — '{who}' unreachable. Worklist is serving; received studies are held for forward.", { who });
+        ? TF("EMERGENCY ACTIVE — '{who}' unreachable. The worklist is NOT serving, so orders will not reach the modalities; received studies are held for forward.", { who })
+        : TF("EMERGENCY ACTIVE — '{who}' unreachable. Worklist is serving; received studies are held for forward.", { who });
       actions = [[T("Resume normal"), "resume", "btn"]];
     } else if (state === "recovering") {
       text = TF("↩ '{who}' is back — flushing held studies to it. Click Resume when done.", { who });

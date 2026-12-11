@@ -6,7 +6,13 @@ function fmtLogTs(ms, isoFallback) {
   if (window.CarinoClock && typeof window.CarinoClock.format === "function" && !isNaN(ms)) {
     return window.CarinoClock.format(ms);
   }
-  return String(isoFallback || "").replace("T", " ").replace(/(\+00:00|Z)$/, "");
+  if (isoFallback) return String(isoFallback).replace("T", " ").replace(/(\+00:00|Z)$/, "");
+  // The shared clock no longer exposes format(); without a server string, write this PC's local time
+  // ("Received and sent counted since …" passes only the epoch, and was left blank).
+  if (!ms || isNaN(ms)) return "";
+  const d = new Date(ms), p2 = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " +
+    p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
 }
 // Re-render already-drawn log lines when the clock mode changes.
 document.addEventListener("carino-clock-change", () => {
@@ -62,8 +68,8 @@ function applyLogFilter() {
   [...box.children].forEach((line) => { line.hidden = !lineVisible(line); if (!line.hidden) shown += 1; });
   const count = $("logCount");
   if (count) count.textContent = TF("{shown} of {total} lines", { shown, total: box.childElementCount });
-  document.querySelectorAll("#logKinds .log-chip").forEach((c) =>
-    c.setAttribute("aria-pressed", String((c.dataset.kind || "") === logFilter.kind)));
+  const kinds = $("logKinds");
+  if (kinds && kinds.value !== logFilter.kind) kinds.value = logFilter.kind;
   const errs = $("logErrOnly");
   if (errs) errs.checked = logFilter.errOnly;
 }
@@ -82,20 +88,22 @@ function openLogs(kind) {
   setLogFilter({ kind: kind || "", errOnly: false, q: "" });
   goTo("dlgActivity", "logs");
 }
+// One drop-down, not a row of eleven chips: "All services" or one of them.
 function buildLogKinds() {
   const box = $("logKinds");
   if (!box) return;
   box.textContent = "";
   [""].concat(LOG_KINDS).forEach((k) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "log-chip";
-    b.dataset.kind = k;
-    b.textContent = k ? T(LOG_CHIP_LABEL[k] || k) : T("All");
-    if (k) b.title = kindsOf(k).join(", ");   // the tags those lines carry
-    b.addEventListener("click", () => setLogFilter({ kind: k }));
-    box.appendChild(b);
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = k ? T(LOG_CHIP_LABEL[k] || k) : T("All services");
+    if (k) o.title = kindsOf(k).join(", ");   // the tags those lines carry
+    box.appendChild(o);
   });
+  if (!box.dataset.wired) {
+    box.dataset.wired = "1";
+    box.addEventListener("change", () => setLogFilter({ kind: box.value }));
+  }
   applyLogFilter();
 }
 function copyVisibleLog() {
@@ -202,7 +210,7 @@ async function pollLog() {
   } catch (e) { /* the status poll reports lost contact; this one just tries again */ }
 }
 
-// ---- Connections (Activity → Connections) ----
+// ---- Connections (Log → Troubleshooting) ----
 /* Recent DICOM associations both ways (pacs/connections.py), each with what went wrong and the fix.
    The engine sends a code and its blanks; the sentences are said here so they can be translated.
    Same table as connections._TEXT — tests/test_connections.py fails if the two drift. */
@@ -215,7 +223,7 @@ const CONN_TEXT = {
     "The two AE titles are swapped on that device: its own AE title goes in the local (calling) field, and {calling} goes in the remote (called) field."],
   in_not_allowed: [
     "{calling} at {peer} was turned away: its AE title is not in the allowed list.",
-    "If {calling} should be able to connect, add it under Configuration → Settings → {group} → Accept only these AEs."],
+    "If {calling} should be able to connect, add it under Settings → This host → {group} → Accept only these AEs."],
   in_busy: [
     "{calling} at {peer} was turned away for now: too many connections at once.",
     "Nothing to change if it is rare — the sender retries. If it keeps happening, the sender may be leaving connections open."],
@@ -254,16 +262,16 @@ const CONN_TEXT = {
     ""],
   out_refused: [
     "Nothing is listening at {host}:{port}.",
-    "Check that {dest} is running and that its port is right under Configuration → Destinations (a PACS usually receives on 104 or 11112)."],
+    "Check that {dest} is running and that its port is right under Settings → Destinations (a PACS usually receives on 104 or 11112)."],
   out_unreachable: [
     "{host}:{port} did not answer: the machine is off, unreachable, or a firewall is dropping the connection.",
     "Check the address of {dest}, and that any firewall between the two allows port {port}."],
   out_tls_failed: [
     "The TLS handshake with {dest} at {host}:{port} failed.",
-    "Check the certificates under Configuration → Settings → Sending, and that {dest} expects TLS on port {port}. If it does not, untick TLS on its row under Destinations."],
+    "Check the certificates under Settings → This host → Sending, and that {dest} expects TLS on port {port}. If it does not, untick TLS on its row under Destinations."],
   out_maybe_tls: [
     "{dest} at {host}:{port} took the connection and dropped it without answering.",
-    "That is what a TLS-only port does with a plain connection. If {dest} uses DICOM-TLS, tick TLS on its row under Configuration → Destinations."],
+    "That is what a TLS-only port does with a plain connection. If {dest} uses DICOM-TLS, tick TLS on its row under Settings → Destinations."],
   out_dropped: [
     "{dest} at {host}:{port} took the connection and dropped it without answering.",
     "Check the log on {dest}: it may not trust this PC's certificate."],
@@ -272,7 +280,7 @@ const CONN_TEXT = {
     "{dest} may be overloaded or hung. Check that it is working, then try again."],
   out_ae_swapped: [
     "{dest} refused the connection, and the AE titles look swapped: the destination is set to {called}, which is an AE title of this PACS.",
-    "Under Configuration → Destinations, set {dest}'s AE title to the remote's own AE title. This PACS calls as {calling}; that is the title {dest} must accept."],
+    "Under Settings → Destinations, set {dest}'s AE title to the remote's own AE title. This PACS calls as {calling}; that is the title {dest} must accept."],
   out_calling_refused: [
     "{dest} does not accept calls from {calling}, the AE title this PACS sends as.",
     "On {dest}, add {calling} (at this PC's address) to the AE titles it accepts."],
@@ -281,7 +289,7 @@ const CONN_TEXT = {
     "Check that {calling} is exactly the AE title that modality uses. If it is, {dest} does not know it: add {calling} there."],
   out_called_unknown: [
     "{dest} does not answer to the AE title {called}.",
-    "Check {dest}'s AE title under Configuration → Destinations: it must match what {dest} calls itself, exactly, including case."],
+    "Check {dest}'s AE title under Settings → Destinations: it must match what {dest} calls itself, exactly, including case."],
   out_busy: [
     "{dest} turned the connection away for now: it is busy.",
     "Nothing to change here — sends are retried. If it keeps happening, ask whoever runs {dest} to allow more connections."],
@@ -290,10 +298,10 @@ const CONN_TEXT = {
     ""],
   out_not_storage: [
     "{dest} answers C-ECHO but accepts none of the image types offered — it is probably a worklist or query port.",
-    "Check the port under Configuration → Destinations; a PACS usually receives images on 104 or 11112."],
+    "Check the port under Settings → Destinations; a PACS usually receives images on 104 or 11112."],
   out_sop_refused: [
     "{dest} does not accept {sops}.",
-    "Check that {host}:{port} is the right service on {dest}. If it is, ask whoever runs it to enable this, or stop routing these images to {dest} (Configuration → Routing)."],
+    "Check that {host}:{port} is the right service on {dest}. If it is, ask whoever runs it to enable this, or stop routing these images to {dest} (Settings → Rules)."],
   out_ts_sent_decompressed: [
     "{dest} accepts {sop} only uncompressed; images stored here as {tss} are sent to it decompressed.",
     "Nothing to change: the copy stored here stays as it was received, and the image sent is the same. To have them arrive as stored, enable {tss} on {dest}."],

@@ -646,7 +646,7 @@ class Deidentifier:
             self._say("warn", "De-identification: no deid.secret is set, so pseudonyms and date "
                               "shifts can be reversed by anyone who enumerates PatientIDs. Output "
                               "is marked PatientIdentityRemoved=NO. Set a site key "
-                              "(Settings → De-identification).")
+                              "(Settings → This host → De-identification).")
 
         if self.enabled and self.keep_private:
             self._say("warn", "De-identification: keep_private is on — private attributes are "
