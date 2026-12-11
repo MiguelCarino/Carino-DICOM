@@ -422,13 +422,19 @@ def deid_secret_of(deid: Any) -> str:
     Deidentifier — has to agree on whether one is configured. A non-string is
     not a key (Deidentifier would blow up on .encode() mid-forward), so here it
     is no key to everybody, and validate() refuses it outright.
+
+    The key comes back exactly as stored, surrounding whitespace and all: it is
+    what Deidentifier hashes, so it is what the dashboard Save has to write
+    back and what version() has to fingerprint. A trimmed copy here would be a
+    different key, and a Save would re-pseudonymise every patient with it. A
+    blank value is still no key.
     """
     if not isinstance(deid, dict):
         return ""
     secret = deid.get("secret", "")
-    if not isinstance(secret, str):
+    if not isinstance(secret, str) or not secret.strip():
         return ""
-    return secret.strip()
+    return secret
 
 
 # Keys the secret fingerprints that go into Config.version(). Random, per

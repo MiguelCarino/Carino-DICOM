@@ -658,15 +658,19 @@ class Deidentifier:
         # The salt keeps the pre-rename spelling on purpose: it is mixed into
         # every pseudonym, so changing it hands the same patient a second
         # identity and severs the longitudinal linkage the profile exists for.
-        # The key is the trimmed value, the same one config.deid_secret_of, the
-        # dashboard and POST /api/deid/secret treat as the key. Hashing the raw
-        # string made a hand-edited "key\n" a different key from "key", and the
-        # first dashboard Save (which writes the trimmed value back) then
-        # re-pseudonymised every patient without a word.
-        secret = str(secret or "").strip()
+        # The key is the stored string byte for byte, whitespace included, as
+        # it has been since the first release. Trimming it here made a
+        # hand-edited "key\n" hash differently after an upgrade than before it,
+        # and every patient forwarded from then on got a new pseudonym, a new
+        # UID map and a new date shift without a word. So nothing that READS
+        # the key trims it — not this, not config.deid_secret_of, not the
+        # dashboard Save that writes it back — and only a brand-new key typed
+        # into POST /api/deid/secret is trimmed, before it ever hashes anything.
+        secret = str(secret or "")
         self._key = hashlib.sha256(b"carino-pacs/deid/v1\x00" + secret.encode("utf-8")).digest()
         # No site key = the public key above = a mapping anyone can reverse.
-        self.has_secret = bool(secret)
+        # A blank one is no key either, whatever it hashes to.
+        self.has_secret = bool(secret.strip())
         # Opt-in so existing pseudonyms keep lining up: with it, two patients
         # sharing an MRN under different issuers stop being merged into one.
         self.issuer_in_identity = bool(issuer_in_identity)
@@ -685,6 +689,14 @@ class Deidentifier:
         if self._private_overridden:
             self._say("warn", "De-identification: keep_private ignored under the 'strict' profile "
                               "— private attributes are removed.")
+        if self.enabled and self.has_secret and secret != secret.strip():
+            # Said, not fixed: the padded value is the key every earlier export
+            # was made with, and quietly trimming it is the silent re-link this
+            # exists to prevent.
+            self._say("warn", "De-identification: deid.secret has leading or trailing whitespace. "
+                              "It is part of the key and every pseudonym is derived from it as "
+                              "written, so leave it; trimming it in config.json changes every "
+                              "pseudonym, UID and date shift from then on.")
 
     @classmethod
     def from_config(cls, cfg, log=None) -> Optional["Deidentifier"]:
