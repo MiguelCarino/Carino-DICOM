@@ -1126,6 +1126,18 @@ class InstanceIndex:
                 self._conn().execute("DROP TABLE IF EXISTS temp.scan_seen")
             except sqlite3.Error:
                 pass
+        # Planner statistics for the searches (C-FIND, QIDO) that combine a group
+        # with other keys: without them SQLite guesses every index is as
+        # selective as the next and may walk ix_inst_grp, which matches nearly
+        # the whole table. analysis_limit samples each index instead of reading
+        # it all, so this stays well under a second on a large archive.
+        def _analyze(c):
+            c.execute("PRAGMA analysis_limit=2000")
+            c.execute("ANALYZE instances")
+        try:
+            self._write(_analyze)
+        except sqlite3.Error:
+            pass
         counts["seconds"] = round(time.time() - started, 3)
         # "added" is counted during the walk, before the write that stores it, so
         # a run that lost batches still reports them as new. Saying so on the one
@@ -1257,7 +1269,12 @@ class InstanceIndex:
         w = _Where()
         w.add("sop_uid = ?", [sop_uid])
         if group:
-            w.add("grp = ?", [group])
+            # "+grp": never let the planner pick ix_inst_grp here. It matches
+            # nearly every row (almost everything is "received") and, with the
+            # ORDER BY mtime, SQLite preferred it to ix_inst_sop and read the
+            # whole group: 65 ms per call at 300,000 instances, on every store
+            # (the duplicate-UID check), against 0.01 ms by SOP Instance UID.
+            w.add("+grp = ?", [group])
         rows = self._read(
             f"SELECT path FROM instances{w.clause()} ORDER BY mtime DESC", tuple(w.params))
         for r in rows:
@@ -1274,7 +1291,9 @@ class InstanceIndex:
         for col, val in (("study_uid", study_uid), ("series_uid", series_uid),
                          ("sop_uid", sop_uid), ("grp", group)):
             if val:
-                w.add(f"{col} = ?", [val])
+                # "+grp": the group is a filter, never the index to search by
+                # (see get_instance_path).
+                w.add(("+grp" if col == "grp" else col) + " = ?", [val])
         rows = self._read(
             f"SELECT path, series_number, instance_number FROM instances{w.clause()} "
             "ORDER BY series_number IS NULL, series_number, "
