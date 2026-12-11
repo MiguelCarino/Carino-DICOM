@@ -1637,6 +1637,53 @@ def test_sigterm_unwinds_instead_of_killing():
         _signal.signal(_signal.SIGTERM, previous)
 
 
+def test_closing_stdin_stops_serve_cleanly_with_exit_with_stdin():
+    """The desktop shell stops its engine by closing the engine's stdin. On
+    Windows Node's kill() is TerminateProcess, so the SIGTERM path above never
+    runs there and every tray Quit skipped PacsServer.shutdown(). Before the
+    fix nothing watched stdin, the engine kept running and this timed out.
+
+    A real process, because the point is the whole unwind: the reader thread
+    interrupts the main thread, Werkzeug returns, cmd_serve's finally runs and
+    the process exits 0."""
+    import socket
+    import subprocess
+
+    d = _tmp()
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "pacs", "-c", os.path.join(d, "config.json"),
+         "serve", "--exit-with-stdin", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        deadline = time.monotonic() + 60
+        up = False
+        while time.monotonic() < deadline and proc.poll() is None:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=1):
+                    up = True
+                    break
+            except OSError:
+                time.sleep(0.2)
+        assert up, "the dashboard never came up: " + proc.stdout.read().decode(errors="replace")
+        proc.stdin.close()
+        try:
+            code = proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("closing stdin did not stop the engine")
+        out = proc.stdout.read().decode(errors="replace")
+        assert code == 0, out
+        assert "Traceback" not in out, out
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
 # ---------------------------------------------------------------- CLI
 # The command line is the other front door onto the same config, and these two
 # live beside the SIGTERM test above for the same reason: `serve` is the command

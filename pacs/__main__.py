@@ -36,6 +36,7 @@ import os
 import shutil
 import signal
 import sys
+import threading
 import time
 
 from . import APP_NAME, __version__
@@ -321,6 +322,10 @@ def cmd_serve(args) -> int:
     if args.dev_peer:
         print("Dev peer enabled — the dashboard may create a second, disposable archive.")
     try:
+        # Inside the try: a pipe that is already closed interrupts at once, and
+        # that must still end in server.shutdown().
+        if args.exit_with_stdin:
+            _stop_when_stdin_closes()
         app.run(host=host, port=port, threaded=True, use_reloader=False, ssl_context=ssl_ctx,
                 request_handler=_bounded_handler())
     finally:
@@ -580,7 +585,17 @@ def cmd_transcode(args) -> int:
         print(str(exc), file=sys.stderr)
         return 2
     src, dst = os.path.abspath(args.input), os.path.abspath(args.output)
-    if os.path.exists(dst) and os.path.samefile(src, dst):
+    # IN is checked first: samefile() stats both paths, so a missing IN with an
+    # existing OUT used to end in a traceback instead of the exit-2 message.
+    if not os.path.exists(src):
+        print(f"{src}: no such file.", file=sys.stderr)
+        return 2
+    try:
+        same = os.path.exists(dst) and os.path.samefile(src, dst)
+    except OSError as exc:
+        print(f"{dst}: {exc.strerror or exc}", file=sys.stderr)
+        return 2
+    if same:
         print("OUT is IN: the stored file is never rewritten in place.", file=sys.stderr)
         return 2
     if os.path.exists(dst) and not args.force:
@@ -635,6 +650,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dev-peer", action="store_true", dest="dev_peer",
                    help="allow the dashboard to create a disposable second archive for testing "
                         "(loopback only, deleted when it is discarded or when this process stops)")
+    # The desktop shell passes this and stops the engine by closing the pipe:
+    # Windows has no SIGTERM to send, and a kill there skips the clean shutdown.
+    s.add_argument("--exit-with-stdin", action="store_true", dest="exit_with_stdin",
+                   help="stop cleanly when standard input is closed (how the desktop app stops the engine)")
     s.set_defaults(func=cmd_serve)
 
     r = sub.add_parser("receive", help="run the Storage SCP (receiver) headless")
@@ -718,6 +737,47 @@ def _force_utf8_output() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+
+
+def _stop_when_stdin_closes() -> None:
+    """Stop the engine cleanly once standard input reaches its end.
+
+    The desktop shell's way to stop the engine it started. On Windows Node's
+    kill() is TerminateProcess, so SIGTERM (see _install_sigterm) never
+    arrives there: the engine died where it stood, with associations cut and
+    the index writer's backlog dropped. Closing the pipe works the same on
+    every system, and a shell that crashes closes it too, so its engine does
+    not outlive it holding the ports.
+
+    The reader is a daemon thread that interrupts the main thread when the
+    pipe ends, which is the path Ctrl+C and SIGTERM already take: Werkzeug
+    unwinds, app.run() returns and cmd_serve's `finally: server.shutdown()`
+    runs. Only behind --exit-with-stdin: an engine started from a terminal or
+    a service manager may well have a closed or empty stdin from the start.
+    """
+    import _thread
+
+    stream = getattr(sys.stdin, "buffer", sys.stdin)
+    if stream is None:
+        return
+    # interrupt_main() only raises KeyboardInterrupt while SIGINT has Python's
+    # own handler; a parent that started us with SIGINT ignored would turn the
+    # stop into nothing at all.
+    try:
+        if signal.getsignal(signal.SIGINT) in (signal.SIG_IGN, signal.SIG_DFL, None):
+            signal.signal(signal.SIGINT, signal.default_int_handler)
+    except (ValueError, OSError):
+        pass        # not the main thread: nothing to install
+
+    def _watch():
+        try:
+            while stream.read(4096):
+                pass            # nothing is sent on it; only its end matters
+        except (OSError, ValueError):
+            pass                # a pipe that breaks has ended too
+        _thread.interrupt_main()
+
+    threading.Thread(target=_watch, name="stdin-watch", daemon=True).start()
 
 
 def _install_sigterm() -> None:
