@@ -75,6 +75,11 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 - The desktop icons were rendered again from the current mark.
 
 ### Fixed
+- **A storage folder changed while the index was walking is indexed too.** The walk at start-up
+  (or one started from the dashboard) read the old folders, and the rescan a Save asked for was
+  refused as "already running", so studies in the new folder stayed out of C-FIND, QIDO and the
+  index stats until the next restart. The Save now queues one more walk, which starts when the
+  running one ends (`pacs/server.py`).
 - **STOW-RS uploads get the same duplicate check as C-STORE.** A different object posted under a
   stored SOP Instance UID (another PatientID, Study or Series) was filed in a second folder. It is
   now quarantined (or, with `on_conflict: replace`, replaces the stored copy), audited and

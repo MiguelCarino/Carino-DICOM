@@ -119,6 +119,63 @@ jobs:
       - name: Check what a Save says when it does not all apply
         run: node pacs/web/tests/save-summary.mjs
 
+  # ------------------------------------------------------------- dashboard
+  # The dashboard's browser tests (pacs/web/tests/*.e2e.mjs): each starts a real
+  # engine, drives a headless Chromium through the DevTools protocol and checks
+  # what the screen says, per profile and per language. Nothing above reaches
+  # them: pytest never loads the page, and the gate only parses the JS. Until
+  # this job they ran only when someone remembered to, so an interface
+  # regression could merge with every check green.
+  #
+  # Playwright's image, for its Chromium and the libraries Chromium needs, with
+  # the engine's requirements in a venv on top (Ubuntu's python3 refuses pip
+  # installs into itself). Chromium is pinned by the image tag.
+  #
+  # --shm-size: the container default is 64 MB of /dev/shm, and Chromium's
+  # renderer crashes in it on the heavier pages. The crash looks like a test
+  # timing out ("timed out waiting for: document.readyState === 'complete'"),
+  # which is how it passed for flakiness for a while.
+  dashboard:
+    name: dashboard (browser tests)
+    needs: lint
+    runs-on: docker
+    container:
+      image: mcr.microsoft.com/playwright:v1.49.0-noble
+      options: --shm-size=1g
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the engine's dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3-venv python3-pip >/dev/null
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/python -m pip install -q --upgrade pip
+          /tmp/venv/bin/python -m pip install -q -r requirements.txt
+          echo "/tmp/venv/bin" >> "$GITHUB_PATH"
+
+      # Every file runs even after one fails, so the log shows the whole state.
+      - name: Run the browser tests
+        shell: bash
+        run: |
+          set -uo pipefail
+          CHROME=$(ls -d /ms-playwright/chromium-*/chrome-linux/chrome | head -n 1)
+          export CHROME
+          echo "Chromium: $CHROME"
+          failed=0
+          for t in pacs/web/tests/*.e2e.mjs; do
+            echo "::group::$t"
+            if ! timeout 600 node "$t"; then
+              echo "::error file=$t::$t failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
   # ------------------------------------------------------------------ tests
   # Linux carries the full version sweep because it is the cheapest runner and
   # the one the container/systemd deployments actually use.
