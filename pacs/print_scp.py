@@ -114,8 +114,30 @@ MAX_FILMS_PER_ASSOCIATION = 32
 # padded out to gigabytes before decoding.
 MAX_IMAGE_PIXELS = 8192 * 8192
 MIN_PIXEL_FILL = 0.5
-# Below this many bytes of claimed geometry, padding is cheap and kept.
-_PAD_FREELY_BYTES = 1024 * 1024
+# Below this many bytes of claimed geometry, padding is cheap and kept. It is
+# small on purpose: every padded box is held until the film prints, so at 1 MB
+# two bytes of PixelData bought a megabyte each, and a few thousand boxes on
+# open associations were enough to run the appliance out of memory.
+_PAD_FREELY_BYTES = 64 * 1024
+# Decoded image bytes the boxes waiting to print may hold, per association and
+# for the whole printer. A real print (a few dozen CT frames, or four
+# mammograms) is tens of MB; past these the N-SET is refused with C605
+# ("insufficient memory in printer") instead of growing until the system
+# kills the process, and the storage and dashboard running in it with it.
+MAX_IMAGE_BYTES_PER_ASSOCIATION = 512 * 1024 * 1024
+MAX_IMAGE_BYTES_HELD = 1024 * 1024 * 1024
+
+
+def _decoded_bytes(item) -> int:
+    """What *item* will occupy once decoded (an 8-bit L or RGB image), worked
+    out from its geometry alone so the budget is checked before decoding."""
+    try:
+        rows = max(0, int(getattr(item, "Rows", 0) or 0))
+        cols = max(0, int(getattr(item, "Columns", 0) or 0))
+        samples = int(getattr(item, "SamplesPerPixel", 1) or 1)
+    except (TypeError, ValueError):
+        return 0
+    return rows * cols * (3 if samples >= 3 else 1)
 
 
 def _cell_count(fmt: str) -> int:
@@ -284,7 +306,7 @@ class _FilmBox:
     """
 
     __slots__ = ("uid", "fmt", "orientation", "cells", "box_uids", "images",
-                 "is_color", "anno_uids", "annotations")
+                 "sizes", "is_color", "anno_uids", "annotations")
 
     def __init__(self, uid: str, fmt: str, orientation: str, is_color: bool):
         self.uid = uid
@@ -294,13 +316,31 @@ class _FilmBox:
         self.cells = _layout_cells(fmt)
         # one image-box UID per layout cell
         self.box_uids = [uid_gen() for _ in range(max(1, len(self.cells)))]
-        self.images: dict[str, tuple[int, object]] = {}   # box_uid -> (position, PIL image)
+        # box_uid -> (cell index, PIL image). The cell is fixed when the image
+        # arrives, so a box left empty (or one that failed to decode) stays a
+        # blank cell instead of the later images sliding up into it.
+        self.images: dict[str, tuple[int, object]] = {}
+        self.sizes: dict[str, int] = {}                   # box_uid -> decoded bytes counted
         self.anno_uids: list[str] = []                    # allocated annotation-box UIDs
         self.annotations: dict[str, tuple[int, str]] = {} # anno_uid -> (position, text)
 
     def annotation_lines(self) -> list[str]:
         """Captured annotation text strings, ordered by AnnotationPosition."""
         return [t for _p, t in sorted(self.annotations.values(), key=lambda x: x[0]) if t]
+
+    def cell_for(self, box_uid: str, position: int) -> int:
+        """The layout cell an image box fills. ImageBoxPosition says it when it
+        names a real cell; otherwise the box's own place in the Referenced Image
+        Box Sequence we handed out, which is the same cell for a conformant SCU."""
+        if 1 <= position <= len(self.cells):
+            return position - 1
+        try:
+            return self.box_uids.index(box_uid)
+        except ValueError:
+            return len(self.images)
+
+    def held_bytes(self) -> int:
+        return sum(self.sizes.values())
 
 
 # Print attributes a (non-conformant but common) modality may carry that let us
@@ -493,6 +533,21 @@ class PrintSCP:
                 self._jobs[key] = job
             return job
 
+    def _reserve(self, job: _Job, fb: _FilmBox, box_uid: str, nbytes: int) -> bool:
+        """Count *nbytes* of decoded image against the association's and the
+        printer's budgets for this box, replacing what the box held before, or
+        say no if either would be exceeded. Done under the lock and before the
+        decode, so associations N-SETting at once cannot all slip past it."""
+        with self._lock:
+            old = fb.sizes.get(box_uid, 0)
+            mine = sum(f.held_bytes() for f in job.film_boxes.values()) - old + nbytes
+            everyone = sum(f.held_bytes() for j in self._jobs.values()
+                           for f in j.film_boxes.values()) - old + nbytes
+            if mine > MAX_IMAGE_BYTES_PER_ASSOCIATION or everyone > MAX_IMAGE_BYTES_HELD:
+                return False
+            fb.sizes[box_uid] = nbytes
+            return True
+
     def _drop_job(self, event) -> None:
         with self._lock:
             self._jobs.pop(id(event.assoc), None)
@@ -616,7 +671,10 @@ class PrintSCP:
                 item.ReferencedSOPClassUID = box_cls
                 item.ReferencedSOPInstanceUID = buid
                 seq.append(item)
-            job.film_boxes[film_uid] = fb
+            # Under the lock: _reserve sums every association's film boxes, and
+            # a dict growing under another thread's loop makes that loop raise.
+            with self._lock:
+                job.film_boxes[film_uid] = fb
             job.last_film = film_uid
             resp = Dataset()
             resp.ImageDisplayFormat = fmt
@@ -696,11 +754,8 @@ class PrintSCP:
             return 0x0112, Dataset()   # no such SOP instance
         fb = job.film_boxes[film_uid]
         # Positions are 1-based in DICOM, so a zero or absent one is
-        # "unstated", not "the first cell". Those are given the next arrival
-        # slot instead, which keeps an unstated box sorting after the boxes
-        # that came before it rather than tying with every other unstated
-        # one — the render orders by this number and then fills the cells in
-        # that order.
+        # "unstated", not "the first cell"; such a box goes in the cell its UID
+        # was handed out for (_FilmBox.cell_for).
         position = int(getattr(mods, "ImageBoxPosition", 0) or 0)
         seq = getattr(mods, _GRAYSCALE_IMAGE_SEQ, None) or getattr(mods, _COLOR_IMAGE_SEQ, None)
         item = seq[0] if seq else None
@@ -714,10 +769,20 @@ class PrintSCP:
                 self._problem(f"Print: image {position or '?'} from {event.assoc.requestor.ae_title} "
                               f"claims {_describe_item(item)} — larger than this printer accepts")
                 return 0xC603, Dataset()   # image size larger than image box size
+            if not self._reserve(job, fb, box_uid, _decoded_bytes(item)):
+                self._problem(f"Print: image {position or '?'} from {event.assoc.requestor.ae_title} "
+                              f"({_describe_item(item)}) refused: the films waiting to print "
+                              f"already hold as much image data as this printer keeps")
+                return 0xC605, Dataset()   # insufficient memory in printer
             img = _image_from_item(item)
             if img is not None:
-                fb.images[box_uid] = (position or (len(fb.images) + 1), img)
+                fb.images[box_uid] = (fb.cell_for(box_uid, position), img)
             else:
+                # Drop whatever this box held before too: the warning below
+                # says the cell is blank, so it must be.
+                with self._lock:
+                    fb.sizes.pop(box_uid, None)
+                fb.images.pop(box_uid, None)
                 # Not fatal (the rest of the sheet still prints), but said, so a
                 # film that comes out with a hole in it has a line explaining it.
                 self._problem(
@@ -815,7 +880,8 @@ class PrintSCP:
         pj_uid = uid_gen()
         job.print_jobs.add(pj_uid)
         for f in films:
-            job.film_boxes.pop(f.uid, None)
+            with self._lock:       # see N-CREATE: _reserve reads these dicts
+                job.film_boxes.pop(f.uid, None)
             for buid, fuid in list(job.box_to_film.items()):
                 if fuid == f.uid:
                     job.box_to_film.pop(buid, None)
@@ -846,7 +912,8 @@ class PrintSCP:
             if sop_class == BasicFilmSession:
                 job.identity_hints = {}
                 job.session_label = ""
-        job.film_boxes.pop(target, None)
+        with self._lock:           # see N-CREATE: _reserve reads these dicts
+            job.film_boxes.pop(target, None)
         for buid, fuid in list(job.box_to_film.items()):
             if fuid == target:
                 job.box_to_film.pop(buid, None)
@@ -1005,10 +1072,12 @@ def _render_page(fb) -> "object":
     # Cell fractions are applied to content_h rather than the full page height,
     # so a bottom-row image shrinks to make room for the caption band instead of
     # being printed over by it. Horizontal fractions still use the full width.
-    placed = sorted(fb.images.values(), key=lambda t: t[0])   # by ImageBoxPosition
+    # Each image goes in the cell its box stands for, not the next free one:
+    # an empty box is a blank cell on the original print too.
+    placed = sorted(fb.images.values(), key=lambda t: t[0])
     cells = fb.cells or [(0.0, 0.0, 1.0, 1.0)]
-    for idx, (_pos, img) in enumerate(placed):
-        cx, cy, cwf, chf = cells[idx] if idx < len(cells) else cells[-1]
+    for cell, img in placed:
+        cx, cy, cwf, chf = cells[cell] if 0 <= cell < len(cells) else cells[-1]
         cell_w = int(pw * cwf) - 2 * _MARGIN
         cell_h = int(content_h * chf) - 2 * _MARGIN
         if cell_w <= 0 or cell_h <= 0:
