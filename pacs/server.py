@@ -2218,6 +2218,8 @@ class PacsServer:
             # The files are gone; rows pointing at them would answer a query
             # with a 404 the client cannot make sense of.
             self.index.remove_under(path)
+        if group == "outgoing":
+            self._forget_deleted_sends(path)
         self.log.info(f"Deleted study {os.path.basename(path)} from {group}", kind="config")
         return {"ok": True, "message": "Study deleted"}
 
@@ -2232,8 +2234,30 @@ class PacsServer:
         n = history.delete_all(root, skip=skip)
         if self.index is not None:
             self.index.remove_group(self._index_group(group))
+        if group == "outgoing":
+            self._forget_deleted_sends(root)
         self.log.info(f"Deleted all {group} studies ({n} removed)", kind="config")
         return {"ok": True, "removed": n, "message": f"Removed {n} studies"}
+
+    def _forget_deleted_sends(self, path: str) -> None:
+        """Drop the send records of the outgoing files a Delete just removed.
+
+        Left behind, they say those files were delivered: the same study put
+        back later with its mtime kept would never be sent, and the Outgoing
+        tab would call it sent. Done here, at the one moment the files are known
+        to have been removed on purpose: the watcher never prunes on its own,
+        since an outgoing share gone offline looks the same as every file deleted."""
+        try:
+            # Both spellings: the ledger keys the path as the watch folder was
+            # configured, which need not be the resolved one (/home -> /var/home).
+            n = 0
+            for p in dict.fromkeys((os.path.abspath(path), os.path.realpath(path))):
+                n += self.watcher.forget_gone(p)
+            if n:
+                self.watcher.state.save()
+        except Exception as exc:        # noqa: BLE001 - the delete itself succeeded
+            self.log.warn(f"Could not clear the send records of {os.path.basename(path)}: {exc}",
+                          kind="send")
 
     def reveal_study(self, group: str, path: str) -> dict:
         root = self._group_root(group)
