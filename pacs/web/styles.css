@@ -1532,3 +1532,8 @@ html[lang="ru"] .svc-h, html[lang="ja"] .svc-h { letter-spacing: .04em; }
 .lang-opt [lang="ru"] { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 /* The read-only note is about Destinations and Rules, not about the language. */
 #dlgConfig:has(#dlgLanguage:not([hidden])) #cfgReadOnly { display: none; }
+
+/* People → Turn on profiles: the Administrator's password, asked only when the engine needs one. */
+.people-seed-pw { display: flex; flex-direction: column; gap: 4px; max-width: 320px; margin: 0 0 10px; font-size: .8rem; color: var(--soft); }
+.people-seed-pw[hidden] { display: none; }
+.people-seed-pw input { background: var(--field); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 9px; font: inherit; }

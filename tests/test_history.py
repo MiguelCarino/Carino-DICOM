@@ -512,6 +512,75 @@ def test_delete_study_refuses_the_root_and_anything_outside_it():
         assert scan_studies(root) == []
 
 
+def test_delete_all_removes_a_link_never_the_folder_it_points_at():
+    with tempfile.TemporaryDirectory() as tmp:
+        base = os.path.join(tmp, "pacs")
+        for d in ("sent", "pending", os.path.join("storage", "s1")):
+            os.makedirs(os.path.join(base, d))
+        with open(os.path.join(base, "config.json"), "w") as fh:
+            fh.write("{}")
+        out = os.path.join(tmp, "share", "outgoing")
+        write_instance(os.path.join(out, "study1", "a.dcm"))
+        # Planted by someone who can write the drop folder: a link to the folder
+        # holding the sent and pending trees.
+        os.symlink(base, os.path.join(out, "x"))
+        history.delete_all(out, skip=[os.path.join(base, "sent"), os.path.join(base, "pending")])
+        assert os.listdir(out) == []
+        assert os.path.isdir(os.path.join(base, "storage", "s1"))
+        assert os.path.isfile(os.path.join(base, "config.json"))
+
+
+def test_delete_all_keeps_a_configured_sent_folder_that_is_a_link():
+    # outgoing/sent -> a bigger disk, configured as the sent archive (and the
+    # same for pending, one level down). Both are on the skip list, so Delete
+    # all keeps the links: only the planted one and the studies go, and
+    # nothing behind any link is touched.
+    with tempfile.TemporaryDirectory() as tmp:
+        nas = os.path.join(tmp, "nas")
+        write_instance(os.path.join(nas, "sent", "s1", "a.dcm"))
+        write_instance(os.path.join(nas, "pending", "p1", "a.dcm"))
+        out = os.path.join(tmp, "outgoing")
+        write_instance(os.path.join(out, "study1", "a.dcm"))
+        write_instance(os.path.join(out, "queue", "study2", "a.dcm"))
+        os.symlink(os.path.join(nas, "sent"), os.path.join(out, "sent"))
+        os.symlink(os.path.join(nas, "pending"), os.path.join(out, "queue", "pending"))
+        os.symlink(nas, os.path.join(out, "planted"))
+        sent, pending = os.path.join(out, "sent"), os.path.join(out, "queue", "pending")
+
+        assert history.delete_all(out, skip=[sent, pending]) == 3
+        assert sorted(os.listdir(out)) == ["queue", "sent"]
+        assert os.listdir(os.path.join(out, "queue")) == ["pending"]
+        assert os.path.islink(sent) and os.path.islink(pending)
+        assert os.path.isfile(os.path.join(nas, "sent", "s1", "a.dcm"))
+        assert os.path.isfile(os.path.join(nas, "pending", "p1", "a.dcm"))
+
+        # The skip list given as where the links lead keeps them too.
+        os.symlink(os.path.join(nas, "sent"), os.path.join(out, "sent2"))
+        assert history.delete_all(out, skip=[os.path.join(nas, "sent"), pending]) == 0
+        assert os.path.islink(os.path.join(out, "sent2"))
+
+
+def test_delete_all_keeps_a_link_the_configured_pending_path_goes_through():
+    # outgoing/queue -> a bigger disk, pending = outgoing/queue/pending. The
+    # link is kept and not followed: the queue's other folders behind it stay,
+    # and the configured pending path still leads to the pending tree.
+    with tempfile.TemporaryDirectory() as tmp:
+        nas = os.path.join(tmp, "nas")
+        write_instance(os.path.join(nas, "queue", "pending", "p1", "a.dcm"))
+        write_instance(os.path.join(nas, "queue", "other", "a.dcm"))
+        out = os.path.join(tmp, "outgoing")
+        write_instance(os.path.join(out, "study1", "a.dcm"))
+        os.symlink(os.path.join(nas, "queue"), os.path.join(out, "queue"))
+        os.symlink(os.path.join(nas, "queue"), os.path.join(out, "planted"))
+        pending = os.path.join(out, "queue", "pending")
+
+        assert history.delete_all(out, skip=[pending]) == 2
+        assert os.listdir(out) == ["queue"]
+        assert os.path.islink(os.path.join(out, "queue"))
+        assert os.path.isfile(os.path.join(pending, "p1", "a.dcm"))
+        assert os.path.isfile(os.path.join(nas, "queue", "other", "a.dcm"))
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

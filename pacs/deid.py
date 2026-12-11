@@ -59,7 +59,10 @@ for one) keeps its items and every item is profiled like any other dataset — s
 attributes the table names are cleaned inside it — and the free-text values in
 those items (TextValue) are replaced outright, because narrative text in a
 report is not read for identifiers. Coded and numeric content survives. Do not forward SR objects to an untrusted
-recipient on the strength of this module alone. An object whose Type 1 payload
+recipient on the strength of this module alone. Two exceptions keep staff
+identity out: a sequence whose action is X/D (OperatorIdentificationSequence) is
+removed, and a code that names a person (PersonIdentificationCodeSequence) is
+replaced with a dummy code. An object whose Type 1 payload
 the table says to replace and that cannot be cleaned (EncapsulatedDocument) is
 refused with DeidError rather than forwarded empty.
 
@@ -235,6 +238,27 @@ _TABLE = """
 40080114:X 40080115:X 40080118:X 40080119:X 4008011A:X 40080200:X 40080202:X 40080300:X
 40084000:X FFFAFFFA:X FFFCFFFC:X
 """
+
+
+# D-action sequences whose items are codes naming a person (Table E.1-1 has
+# (0040,1101) PersonIdentificationCodeSequence, the code inside every Person
+# Identification Macro: operators, requesting and performing physicians). The
+# recursion only cleans attributes the table lists and CodeValue/CodeMeaning are
+# not among them, so these get a dummy code rather than their own items.
+_PERSON_CODE_SEQUENCES = frozenset({
+    0x00401101,  # PersonIdentificationCodeSequence
+})
+
+
+def _dummy_code() -> Dataset:
+    # A Type 1 code sequence keeps an item, so the item stays well formed: the
+    # three Type 1 code attributes, with "99" marking a private coding scheme
+    # as PS3.3 8.2 asks. Nothing else of the original code is carried over.
+    item = Dataset()
+    item.CodeValue = "ANONYMIZED"
+    item.CodingSchemeDesignator = "99ANON"
+    item.CodeMeaning = "ANONYMIZED"
+    return item
 
 
 def _parse_table(blob: str) -> dict:
@@ -634,9 +658,19 @@ class Deidentifier:
         # The salt keeps the pre-rename spelling on purpose: it is mixed into
         # every pseudonym, so changing it hands the same patient a second
         # identity and severs the longitudinal linkage the profile exists for.
+        # The key is the stored string byte for byte, whitespace included, as
+        # it has been since the first release. Trimming it here made a
+        # hand-edited "key\n" hash differently after an upgrade than before it,
+        # and every patient forwarded from then on got a new pseudonym, a new
+        # UID map and a new date shift without a word. So nothing that READS
+        # the key trims it — not this, not config.deid_secret_of, not the
+        # dashboard Save that writes it back — and only a brand-new key typed
+        # into POST /api/deid/secret is trimmed, before it ever hashes anything.
+        secret = str(secret or "")
         self._key = hashlib.sha256(b"carino-pacs/deid/v1\x00" + secret.encode("utf-8")).digest()
         # No site key = the public key above = a mapping anyone can reverse.
-        self.has_secret = bool(str(secret or "").strip())
+        # A blank one is no key either, whatever it hashes to.
+        self.has_secret = bool(secret.strip())
         # Opt-in so existing pseudonyms keep lining up: with it, two patients
         # sharing an MRN under different issuers stop being merged into one.
         self.issuer_in_identity = bool(issuer_in_identity)
@@ -655,6 +689,14 @@ class Deidentifier:
         if self._private_overridden:
             self._say("warn", "De-identification: keep_private ignored under the 'strict' profile "
                               "— private attributes are removed.")
+        if self.enabled and self.has_secret and secret != secret.strip():
+            # Said, not fixed: the padded value is the key every earlier export
+            # was made with, and quietly trimming it is the silent re-link this
+            # exists to prevent.
+            self._say("warn", "De-identification: deid.secret has leading or trailing whitespace. "
+                              "It is part of the key and every pseudonym is derived from it as "
+                              "written, so leave it; trimming it in config.json changes every "
+                              "pseudonym, UID and date shift from then on.")
 
     @classmethod
     def from_config(cls, cfg, log=None) -> Optional["Deidentifier"]:
@@ -806,8 +848,23 @@ class Deidentifier:
             if action == "X":
                 del ds[elem.tag]
                 removed = True
+            elif action == "X/D" and vr == "SQ":
+                # "Remove" is one of the allowed choices and the only one that
+                # is safe for a sequence: kept, its items hand over whatever the
+                # table does not list. OperatorIdentificationSequence kept the
+                # operator's staff code and name that way (in its nested
+                # PersonIdentificationCodeSequence) under every profile.
+                del ds[elem.tag]
+                removed = True
             elif action in ("D", "X/D"):
-                if vr == "SQ":
+                if vr == "SQ" and tag in _PERSON_CODE_SEQUENCES:
+                    # A code that names a person: its value IS the identifier
+                    # (an NPI, an employee number) and its meaning is often the
+                    # name itself. Code attributes are not in the table, so the
+                    # recursion below would pass them through; the item is
+                    # replaced with a dummy code instead.
+                    elem.value = [_dummy_code() for _ in (elem.value or [])]
+                elif vr == "SQ":
                     pass                    # items kept; profiled by the recursion below
                 elif vr == "UI":
                     v = elem.value

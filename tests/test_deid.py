@@ -909,6 +909,91 @@ def test_warnings_are_logged_once_per_study():
     assert len(burned) == 1, "expected one warning per study, got %d" % len(burned)
 
 
+def _person_ident_item(code_value: str, meaning: str) -> Dataset:
+    """One Person Identification Macro item, as an operator or a requesting
+    physician carries it."""
+    code = Dataset()
+    code.CodeValue = code_value
+    code.CodingSchemeDesignator = "NPI"
+    code.CodeMeaning = meaning
+    code.add_new(0x00080119, "UC", "urn:staff:" + code_value)  # LongCodeValue
+    item = Dataset()
+    item.PersonIdentificationCodeSequence = [code]
+    item.InstitutionName = "St Mary's"
+    return item
+
+
+def test_person_identification_codes_do_not_survive():
+    """(0008,1072) is X/D and (0040,1101) D, but code attributes are not in the
+    table, so a kept sequence used to forward the staff code and the name in
+    CodeMeaning untouched, in an object stamped PatientIdentityRemoved=YES.
+    (0032,1031) is not in the table at all and is reached by the recursion."""
+    for profile in ("basic", "strict"):
+        ds = make_ds()
+        ds.OperatorIdentificationSequence = [_person_ident_item("EMP4711", "Smith^John")]
+        ds.RequestingPhysicianIdentificationSequence = [
+            _person_ident_item("NPI1234567", "Dr House")]
+        out = _d(profile).deidentified_copy(ds)
+        dumped = str(out)
+        for leak in ("EMP4711", "Smith^John", "NPI1234567", "Dr House", "urn:staff"):
+            assert leak not in dumped, "%s survived %s" % (leak, profile)
+        assert "OperatorIdentificationSequence" not in out
+        # Type 1 inside the macro: the item stays, as a dummy code.
+        codes = out.RequestingPhysicianIdentificationSequence[0].PersonIdentificationCodeSequence
+        assert len(codes) == 1
+        assert codes[0].CodeValue == "ANONYMIZED"
+        assert codes[0].CodingSchemeDesignator.startswith("99")
+        assert "LongCodeValue" not in codes[0]
+        assert out.PatientIdentityRemoved == "YES"
+
+
+def test_a_padded_secret_keeps_the_pseudonyms_it_always_had():
+    """The stored string is the key, whitespace and all, as it was before
+    anything trimmed it. Trimming it on read moved every pseudonym, UID and
+    date shift of an install whose hand-edited key ends in a newline the
+    moment it upgraded. The expected values were taken from the release that
+    hashed the raw string, so this fails if the derivation drifts at all."""
+    assert Deidentifier(profile="basic", secret="sitekey\n").pseudo_id("MRN1") == "ANON916CF9D80E7D"
+    assert Deidentifier(profile="basic", secret="sitekey").pseudo_id("MRN1") == "ANON69F373FB7BD8"
+    plain = Deidentifier(profile="basic", secret="mysitekey12345")
+    for padded in ("mysitekey12345\n", " mysitekey12345 ", "\tmysitekey12345"):
+        d = Deidentifier(profile="basic", secret=padded)
+        assert d.has_secret, repr(padded)
+        assert d.pseudo_id("pid:1") != plain.pseudo_id("pid:1"), repr(padded)
+        assert d.date_offset("pid:1") != plain.date_offset("pid:1"), repr(padded)
+        assert d.map_uid(STUDY_UID) != plain.map_uid(STUDY_UID), repr(padded)
+        # ...and from_config hands it over untouched
+        via = Deidentifier.from_config({"profile": "basic", "secret": padded})
+        assert via.pseudo_id("pid:1") == d.pseudo_id("pid:1"), repr(padded)
+    assert not Deidentifier(profile="basic", secret="  \n").has_secret
+    assert not Deidentifier(profile="basic", secret=None).has_secret
+
+
+def test_a_padded_secret_is_reported_not_fixed():
+    class _Log:
+        def __init__(self):
+            self.lines = []
+
+        def warn(self, msg, **kw):
+            self.lines.append(msg)
+
+    log = _Log()
+    Deidentifier(profile="basic", secret="mysitekey12345\n", log=log)
+    assert any("whitespace" in m for m in log.lines), log.lines
+    log = _Log()
+    Deidentifier(profile="basic", secret="mysitekey12345", log=log)
+    assert not any("whitespace" in m for m in log.lines), log.lines
+
+
+def test_config_hands_back_the_key_as_stored():
+    from pacs.config import deid_secret_of
+    assert deid_secret_of({"secret": "sitekey\n"}) == "sitekey\n"
+    assert deid_secret_of({"secret": " sitekey "}) == " sitekey "
+    assert deid_secret_of({"secret": "  \n"}) == ""
+    assert deid_secret_of({"secret": 7}) == ""
+    assert deid_secret_of(None) == ""
+
+
 def _rmtree(path: str) -> None:
     import shutil
     shutil.rmtree(path, ignore_errors=True)

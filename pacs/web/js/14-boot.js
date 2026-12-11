@@ -44,9 +44,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const cb = $(box.dataset.tlsFor);
     if (cb) cb.addEventListener("change", syncTlsFields);
   });
-  const settingsPane = $("dlgSettings");
-  if (settingsPane) ["input", "change"].forEach((ev) =>
-    settingsPane.addEventListener(ev, (e) => { if (e.target.matches("input, select")) settingsDirty = true; }));
+  /* Every pane a Save posts back (Settings, Destinations, Rules, Equipment): typing, and adding or
+     removing a row. The rule tester's fields are not config, so they do not count. */
+  ["dlgSettings", "dlgDests", "dlgRouting", "dlgModalities"].forEach((id) => {
+    const pane = $(id);
+    if (!pane) return;
+    ["input", "change"].forEach((ev) => pane.addEventListener(ev, (e) => {
+      if (e.target.matches("input, select") && !e.target.closest(".rt-test")) settingsDirty = true;
+    }));
+    pane.addEventListener("click", (e) => {
+      if (e.target.closest(".del, #rtRules button, #addDest, #rtAdd, #addMod")) settingsDirty = true;
+    });
+  });
   // De-identification site key.
   bind("deidKeySet", "click", () => applyDeidKey("set"));
   bind("deidKeyClear", "click", () => applyDeidKey("clear"));
@@ -89,8 +98,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!window.confirm(T("Turn on profiles? Everyone will sign in as themselves from now on, and this browser will be signed in as the Administrator. The access token keeps working."))) return;
     const btn = e.currentTarget;
     btn.disabled = true;
+    const pwWrap = $("peopleSeedPwWrap"), pw = $("peopleSeedPw");
+    const asked = pwWrap && !pwWrap.hidden;
     try {
-      const r = await post("/api/profiles/seed", {});
+      const r = await post("/api/profiles/seed", asked ? { admin_password: pw.value } : {});
+      if (pw) pw.value = "";
       peopleState = Object.assign({}, peopleState, r);
       profilesOn = true;
       renderPeople();
@@ -98,7 +110,17 @@ document.addEventListener("DOMContentLoaded", () => {
       await pollStatus();
       flashNote(T("Profiles are on. You are signed in as Administrator."), true);
     } catch (err) {
-      flashNote(err.message, false);
+      // Reachable from the network (or behind a proxy), the engine will not create an open
+      // Administrator: ask for its password here and send it with the next click.
+      if (err.field === "admin_password" && pwWrap) {
+        const first = pwWrap.hidden;
+        pwWrap.hidden = false;
+        pw.focus();
+        flashNote(first ? T("This dashboard can be reached from the network, so the Administrator needs a password. Type one and press Turn on profiles again.")
+                        : err.message, false);
+      } else {
+        flashNote(err.message, false);
+      }
     } finally { btn.disabled = false; }
   });
   bind("peopleAdd", "click", () => {
@@ -110,12 +132,15 @@ document.addEventListener("DOMContentLoaded", () => {
     renderPeople();
   });
   bind("peopleListing", "change", async (e) => {
+    // Kept before the await: once the event is dispatched, e.currentTarget is null.
+    const box = e.currentTarget;
     try {
-      await post("/api/profiles/listing", { list_profiles: e.currentTarget.checked });
+      await post("/api/profiles/listing", { list_profiles: box.checked });
+      peopleState.list_profiles = box.checked;
       adoptOwnUsersWrite();
     } catch (err) {
       flashNote(err.message, false);
-      e.currentTarget.checked = !e.currentTarget.checked;
+      box.checked = !box.checked;        // show the setting the engine still has
     }
   });
 
@@ -231,17 +256,22 @@ document.addEventListener("DOMContentLoaded", () => {
     connPeerTimer = setTimeout(loadConnections, 300);
   });
   $("caughtRefresh").addEventListener("click", loadCaught);
+  // Both clears need services.control (web.py); a refusal or a lost connection is said, not swallowed.
   $("caughtClear").addEventListener("click", async () => {
     if (!confirm(T("Clear every probe round? They are a record of what the other RIS said."))) return;
-    const r = await post("/api/worklist/caught/clear", {});
-    flashNote(r.message || "", r.ok !== false);
+    try {
+      const r = await post("/api/worklist/caught/clear", {});
+      flashNote(r.message || "", r.ok !== false);
+    } catch (e) { flashNote(e.message, false); }
     loadCaught();
   });
   $("asksRefresh").addEventListener("click", loadAsks);
   $("asksClear").addEventListener("click", async () => {
     if (!confirm(T("Clear the record of what each modality asks for? It fills again with their next queries."))) return;
-    const r = await post("/api/worklist/asks/clear", {});
-    flashNote(r.message || "", r.ok !== false);
+    try {
+      const r = await post("/api/worklist/asks/clear", {});
+      flashNote(r.message || "", r.ok !== false);
+    } catch (e) { flashNote(e.message, false); }
     loadAsks();
   });
   $("addMod").addEventListener("click", () => { addModRow({}); const e = $("modEmpty"); if (e) e.hidden = true; });
@@ -287,6 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderAuthState();
     // Label depends on mute state, so it is JS-written.
     paintBeepBtn();
+    paintOrderEdit();
     // Both targeting lists (selection preserved).
     refreshTargetChoices();
     // Subtitles are built from the (just retranslated) tab labels.
@@ -425,6 +456,11 @@ function writeHash() {
   const want = currentHash();
   if (!want || want === location.hash) return;
   try { history.pushState(null, "", want); } catch (e) { /* file:// and friends */ }
+}
+// The panel a fragment names, or null (no tab, no side effects: resolveHash does the opening).
+function hashPanel(hash) {
+  const head = (hash || "").replace(/^#/, "").split("?")[0].split("/")[0];
+  return PANEL_BY_HASH[head] || (LEGACY_HASH[head] || [])[0] || null;
 }
 function resolveHash(hash) {
   const raw = (hash || "").replace(/^#/, "");

@@ -352,6 +352,8 @@ async function doLogout() {
 
 function startPollers() {
   if (!statusTimer) statusTimer = setInterval(pollStatus, 2000);
+  // pollLog itself skips a profile without logs.read (see there); the timer stays so a profile
+  // granted it mid-session starts seeing the log without signing in again.
   if (!logTimer) logTimer = setInterval(pollLog, 1500);
 }
 function stopPollers() {
@@ -365,6 +367,8 @@ function stopPollers() {
   statusSeen = statusReq;
 }
 
+// Whose sign-in the forms were last filled for (profile id; null without profiles).
+let configLoadedFor = null;
 // Everything that must wait for a credential.
 async function startApp() {
   if (gateOpen) return;
@@ -372,7 +376,15 @@ async function startApp() {
   // Modality codes are a constant, so fill now: reception (no config.read) needs the closed list.
   // Both targeting lists are rebuilt once the station registry arrives.
   fillModalityChoices();
-  await loadConfig().catch((e) => flashNote(TF("Load failed: {err}", { err: e.message }), false));
+  /* Back from a 401 (session expired, engine restarted) as the same person with unsaved config
+     edits: the forms are still on screen behind the gate, and reloading would overwrite them
+     without a word. Keep them; the stale-ETag check still refuses a Save built on an old copy.
+     Somebody else signing in gets the stored config, not the last person's half-done edits. */
+  const who = me ? me.id : null;
+  if (!(booted && settingsDirty && who === configLoadedFor)) {
+    await loadConfig().catch((e) => flashNote(TF("Load failed: {err}", { err: e.message }), false));
+  }
+  configLoadedFor = who;
   if (!booted) {
     booted = true;
     openInitialPanel();

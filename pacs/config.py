@@ -264,9 +264,12 @@ DEFAULTS: dict[str, Any] = {
         "tls_cert": "",         # server certificate chain (PEM); relative paths resolve against this file's folder
         "tls_key": "",          # its private key (PEM, unencrypted — the service starts unattended)
         "behind_proxy": False,  # true ONLY behind the reverse proxy in deploy/: trust its X-Forwarded-For/-Proto/-Host
-        # Extra Host names the dashboard answers to while no credential is
-        # required (loopback, no token): anything that is not a loopback name or
-        # one of these is refused, which is what stops a DNS-rebinding page.
+        # Extra Host names the dashboard answers to on a loopback bind while
+        # anyone can get in without a secret: no token and no profiles, or any
+        # enabled open (passwordless) profile, token or not. Anything that is
+        # not a loopback name or one of these is refused (421), which is what
+        # stops a DNS-rebinding page. A same-host proxy or a hosts-file name
+        # for a loopback dashboard with the open presets belongs here.
         "allowed_hosts": [],
     },
     "logs_dir": "./logs",       # dated log files (one per day) live here
@@ -346,6 +349,20 @@ def web_host_of(web: Any) -> str:
     return host.strip()
 
 
+def web_published(web: Any) -> bool:
+    """True when people off this machine reach the dashboard: a bind that is
+    not loopback, or a loopback bind behind the reverse proxy in deploy/
+    (web.behind_proxy). The proxy is the whole point of that setup, so the
+    loopback address says nothing about who is on the other end of it, and
+    every rule that asks "is this reachable from the network?" about PEOPLE
+    (open profiles, the Host check, seeding open presets) has to ask this.
+    The token rule still asks is_loopback_host(): it is about the socket.
+    """
+    if not is_loopback_host(web_host_of(web)):
+        return True
+    return isinstance(web, dict) and web.get("behind_proxy") is True
+
+
 def auth_token_of(web: Any) -> str:
     """The configured dashboard token, or "" when there is none.
 
@@ -405,13 +422,19 @@ def deid_secret_of(deid: Any) -> str:
     Deidentifier — has to agree on whether one is configured. A non-string is
     not a key (Deidentifier would blow up on .encode() mid-forward), so here it
     is no key to everybody, and validate() refuses it outright.
+
+    The key comes back exactly as stored, surrounding whitespace and all: it is
+    what Deidentifier hashes, so it is what the dashboard Save has to write
+    back and what version() has to fingerprint. A trimmed copy here would be a
+    different key, and a Save would re-pseudonymise every patient with it. A
+    blank value is still no key.
     """
     if not isinstance(deid, dict):
         return ""
     secret = deid.get("secret", "")
-    if not isinstance(secret, str):
+    if not isinstance(secret, str) or not secret.strip():
         return ""
-    return secret.strip()
+    return secret
 
 
 # Keys the secret fingerprints that go into Config.version(). Random, per
@@ -1660,7 +1683,10 @@ def validate(data: dict, base_dir: Optional[str] = None) -> None:
     # no password — is a defensible thing on loopback and an unauthenticated
     # stranger with write access off-box, and only the host knows which of those
     # this appliance is. An empty profile list is legal and means token-only.
-    _users.validate_profiles(data.get("users", {}), network_reachable=reachable)
+    # A loopback bind behind the proxy in deploy/ counts as off-box here: the
+    # proxy hands the dashboard to whoever can reach the proxy.
+    _users.validate_profiles(data.get("users", {}),
+                             network_reachable=web_published(data["web"]))
 
     ws = data.get("worklist_source")
     if ws is not None:

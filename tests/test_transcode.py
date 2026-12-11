@@ -249,6 +249,18 @@ def test_cli_transcode(tmp_path):
     assert main(["transcode", "--list"]) == 0
 
 
+def test_cli_transcode_a_missing_in_is_refused_even_when_out_exists(tmp_path, capsys):
+    """samefile() stats both paths, so a typo in IN next to an existing OUT used
+    to end in a FileNotFoundError traceback (exit 1) instead of the documented
+    exit 2 with the reason printed."""
+    from pacs.__main__ import main
+    out = tmp_path / "existing.dcm"
+    out.write_bytes(b"left alone")
+    assert main(["transcode", str(tmp_path / "missing.dcm"), str(out), "--to", "explicit"]) == 2
+    assert "no such file" in capsys.readouterr().err
+    assert out.read_bytes() == b"left alone"
+
+
 # ------------------------------------------------------------- the SCU
 class _OnlyUncompressed:
     """A node that takes one SOP class, uncompressed only, and keeps what it

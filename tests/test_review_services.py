@@ -207,6 +207,61 @@ def test_an_attachment_over_the_cap_is_refused_before_it_is_read(tmp_path):
     assert r.status_code == 413 and called == []
 
 
+def test_uploads_work_where_the_request_limit_is_read_only(tmp_path):
+    """Flask 2.2-3.0 (requirements.txt allows them) has a read-only
+    request.max_content_length: assigning it answered every attachment and
+    every eye-photo upload with 500. The limit must still hold there."""
+    import io
+    from test_dicomweb import _FlaskBefore31
+    srv, _app, c = make(str(tmp_path))
+    called = []
+    srv.attach_to_study = lambda *a: called.append(a) or {"ok": True}
+    with _FlaskBefore31():
+        # The upload reaches the server whole, not a 500.
+        r = c.post("/api/studies/attach", headers=WRITE,
+                   data={"path": "x", "file": (io.BytesIO(b"%PDF-1.4"), "r.pdf")})
+        assert r.status_code == 200, r.get_data(as_text=True)[:300]
+        assert [a[2:] for a in called] == [("r.pdf", b"%PDF-1.4")]
+        called.clear()
+        # And the eye-photo route gets as far as its own checks (no 'file').
+        r = c.post("/api/ris/orders/photos", headers=WRITE, data={"id": "nope"})
+        assert r.status_code == 400, r.get_data(as_text=True)[:300]
+        # Declared over the cap: refused before the form is read.
+        r = c.post("/api/studies/attach", data={"path": "x"}, headers=WRITE,
+                   environ_overrides={"CONTENT_LENGTH": str(200 * 1024 * 1024)})
+        assert r.status_code == 413
+        r = c.post("/api/ris/orders/photos", data={"id": "x"}, headers=WRITE,
+                   environ_overrides={"CONTENT_LENGTH": str(600 * 1024 * 1024)})
+        assert r.status_code == 413
+    assert called == []
+
+
+def test_a_chunked_body_is_bounded_where_the_request_limit_is_read_only():
+    """A chunked body has no Content-Length to refuse on, so before Flask 3.1
+    the read itself has to stop: a body cut at the limit would parse into a
+    shorter form than the client sent, and one let through is held whole."""
+    import io
+    from flask import Flask, request
+    from test_dicomweb import _FlaskBefore31
+    from werkzeug.exceptions import RequestEntityTooLarge
+    from pacs.web import _cap_request_body
+
+    def form(body, limit):
+        app = Flask("t")
+        env = {"wsgi.input": io.BytesIO(body), "wsgi.input_terminated": True,
+               "HTTP_TRANSFER_ENCODING": "chunked"}
+        with app.test_request_context("/", method="POST", environ_overrides=env,
+                                      content_type="application/x-www-form-urlencoded"):
+            with _FlaskBefore31():
+                _cap_request_body(limit)
+                return dict(request.form)
+
+    body = b"a=" + b"x" * 100
+    assert form(body, len(body)) == {"a": "x" * 100}       # exactly the limit is taken whole
+    with pytest.raises(RequestEntityTooLarge):
+        form(body, len(body) - 1)
+
+
 # --------------------------------------------------------------- Stuck panel
 def test_replaced_bytes_are_not_an_orphan_and_cannot_be_discarded():
     srv, tmp, watch = _engine()

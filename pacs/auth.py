@@ -252,7 +252,20 @@ class SessionSigner:
         self._revoked: dict[str, int] = {}
         self._rlock = threading.Lock()
 
-    def revoke(self, value: str) -> None:
+    REVOKED_MAX = 100000
+
+    def revoke(self, value: str, now: Optional[float] = None) -> None:
+        """Remember a logged-out session until it would have expired anyway.
+
+        Callers pass only a cookie that has just VERIFIED (see api_logout):
+        logout is public, and recording whatever arrived let anyone fill this
+        table with forged far-future entries, after which real logouts were
+        silently dropped. The expiry is clamped to the TTL all the same, so no
+        entry outlives the longest session this process can have issued, and a
+        full table forgets the entry nearest its own expiry rather than
+        refusing the new one: the revocation just asked for is the one that
+        matters.
+        """
         parts = str(value or "").split(".")
         if len(parts) not in (4, 5):
             return
@@ -260,12 +273,17 @@ class SessionSigner:
             exp = int(parts[1])
         except ValueError:
             return
-        now = time.time()
+        now = time.time() if now is None else now
+        if exp <= now:
+            return                  # already dead; nothing to remember
+        exp = min(exp, int(now + self.ttl))
         with self._rlock:
-            for n, e in [(n, e) for n, e in self._revoked.items() if e <= now]:
-                self._revoked.pop(n, None)
-            if len(self._revoked) < 100000:
-                self._revoked[parts[2]] = exp
+            if len(self._revoked) >= self.REVOKED_MAX:
+                for n in [n for n, e in self._revoked.items() if e <= now]:
+                    self._revoked.pop(n, None)
+            if len(self._revoked) >= self.REVOKED_MAX:
+                self._revoked.pop(min(self._revoked, key=self._revoked.__getitem__), None)
+            self._revoked[parts[2]] = exp
 
     def _is_revoked(self, nonce: str) -> bool:
         with self._rlock:
@@ -559,6 +577,21 @@ class AuthGuard:
             return None, reason
         return profile, ""
 
+    def session_is_good(self, raw: str) -> bool:
+        """Is *raw* a cookie this process signed and that has not expired?
+
+        For logout, which may only revoke something real. A profile session is
+        checked against its profile even when that profile is disabled: ending
+        it still matters, because re-enabling the profile would otherwise bring
+        the copied cookie back to life.
+        """
+        pid = SessionSigner.claimed_profile_id(raw)
+        if pid:
+            profile = _users.by_id(self.cfg.users, pid)
+            return profile is not None and not self.sessions.verify_profile(
+                raw, profile.credential_fingerprint())
+        return bool(self.token) and not self.sessions.verify(raw, self.token)
+
     def identify(self, *, headers: Any, cookies: Any) -> "_users.Profile":
         """Who is making this request. Never raises, never returns None.
 
@@ -574,7 +607,15 @@ class AuthGuard:
             # holding everything. Saying so explicitly here is what lets every
             # endpoint downstream ask "can you" without also asking "are
             # profiles on".
-            return _users.SERVICE_PROFILE
+            #
+            # Only for somebody who IS in that world, though: with a token set,
+            # a request that does not carry it is nobody. Answering the service
+            # identity regardless put every refused, anonymous attempt into the
+            # audit trail as the token holder's — "API token tried to shut the
+            # engine down" about a stranger who never had it.
+            if not self.token or self.authenticated(headers=headers, cookies=cookies):
+                return _users.SERVICE_PROFILE
+            return _users.ANONYMOUS
         presented = token_from_headers(headers)
         if presented and self.verify_token(presented):
             return _users.SERVICE_PROFILE
@@ -852,6 +893,15 @@ def install(app, cfg, log=None, ttl: int = SESSION_TTL,
         except Exception:
             pass
 
+    def _audit_failed_login(verdict: Verdict, **fields) -> None:
+        # Attempts refused by a standing block are not recorded one by one: the
+        # failures that earned the block already are, and a client hammering
+        # through it would otherwise write (and fsync) a record per request
+        # for as long as it liked, until the disk under the trail was full.
+        if verdict.reason == "rate_limited":
+            return
+        _audit("login.failed", outcome="denied", reason=verdict.reason, **fields)
+
     def _client_ip() -> str:
         # remote_addr only. X-Forwarded-For is attacker-controlled when there
         # is no proxy in front of us, so trusting it here would hand every
@@ -919,7 +969,9 @@ def install(app, cfg, log=None, ttl: int = SESSION_TTL,
 
     @app.post("/api/login")
     def api_login():
-        body = request.get_json(silent=True) or {}
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            body = {}           # an array or a string is no credential, and not a 500 either
         # A profile login and a token login are told apart by which field is
         # present, not by what is configured: an appliance can have both, and a
         # machine client holding the token must keep working while a person at
@@ -931,9 +983,9 @@ def install(app, cfg, log=None, ttl: int = SESSION_TTL,
             if not verdict.ok:
                 # The id that was tried, never the password, and never a
                 # judgement about whether that id exists — the record says what
-                # arrived, which is all it can honestly say.
-                _audit("login.failed", target=str(body.get("profile") or ""),
-                       outcome="denied", reason=verdict.reason)
+                # arrived, which is all it can honestly say. Cut short, because
+                # it is the caller's text.
+                _audit_failed_login(verdict, target=str(body.get("profile") or "")[:64])
                 return _reject(verdict)
             _audit("login", actor=profile, target=profile.name)
             resp = jsonify(ok=True, auth={**guard.status(),
@@ -943,8 +995,9 @@ def install(app, cfg, log=None, ttl: int = SESSION_TTL,
                 profile.id, profile.credential_fingerprint()))
         verdict = guard.login(str(body.get("token") or ""), _client_ip())
         if not verdict.ok:
-            _audit("login.failed", actor=_users.SERVICE_PROFILE, target="api token",
-                   outcome="denied", reason=verdict.reason)
+            # Somebody who did NOT hold the token: recorded as nobody, not as the
+            # token's service identity the record would otherwise blame.
+            _audit_failed_login(verdict, actor=_users.ANONYMOUS, target="api token")
             return _reject(verdict)
         _audit("login", actor=_users.SERVICE_PROFILE, target="api token")
         resp = jsonify(ok=True, auth=guard.status())
@@ -952,13 +1005,20 @@ def install(app, cfg, log=None, ttl: int = SESSION_TTL,
 
     @app.post("/api/logout")
     def api_logout():
-        # Recorded BEFORE the cookie is cleared, while there is still a session
-        # to say whose it was.
-        _audit("logout", actor=guard.identify(headers=request.headers,
-                                              cookies=request.cookies))
         # Ended on the server too, not only in this browser: a copied cookie
-        # stops working the moment its owner logs out.
-        guard.sessions.revoke(guard._cookie(request.cookies))
+        # stops working the moment its owner logs out. Only a session that
+        # verifies is revoked, or recorded: this endpoint is public, and a
+        # forged value has nothing to end but would take a place in the table,
+        # and a record in the trail, per request.
+        raw = guard._cookie(request.cookies)
+        good = bool(raw) and guard.session_is_good(raw)
+        if good or not guard.required:
+            # Recorded BEFORE the session is revoked, while there is still one
+            # to say whose it was.
+            _audit("logout", actor=guard.identify(headers=request.headers,
+                                                  cookies=request.cookies))
+        if good:
+            guard.sessions.revoke(raw)
         resp = jsonify(ok=True)
         resp.delete_cookie(SESSION_COOKIE, path="/", samesite="Strict")
         return resp

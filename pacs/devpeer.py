@@ -540,8 +540,19 @@ class DevPeer:
                 # Imported here: server.py imports this module, so a top-level
                 # import would be a cycle.
                 from .server import PacsServer
+                from .connections import install_sender_journal, sender_journal
                 # dev_peer stays False — a peer never gets a peer of its own.
-                peer = PacsServer(cfg)
+                # The sending journal is one per process and every PacsServer
+                # installs its own, so building the peer would take it from the
+                # primary: the primary's sends would land in the peer's journal,
+                # and the peer's shutdown would then clear it, leaving the
+                # primary recording no outgoing association for the rest of the
+                # process. The primary keeps it, even when the build fails.
+                primary_journal = sender_journal()
+                try:
+                    peer = PacsServer(cfg)
+                finally:
+                    install_sender_journal(primary_journal)
                 peer.start_index()
                 sock_a.close()
                 peer.start_receiver()

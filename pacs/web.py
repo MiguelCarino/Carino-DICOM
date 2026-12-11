@@ -29,7 +29,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from . import APP_NAME, __version__, audit, auth, users
 from .config import (DEFAULTS, auth_token_of, deid_secret_of, is_loopback_host,
-                     notify_secrets_of, web_host_of)
+                     notify_secrets_of, web_host_of, web_published)
 from .server import PacsServer
 
 # The bundled editor's JPEG 2000 and JPEG-LS decoders are WebAssembly, and a
@@ -44,6 +44,63 @@ mimetypes.add_type("application/wasm", ".wasm")
 # "'print' must be an object"); see _config_field in create_app.
 _FIELD_AT_START = re.compile(r"^'?([a-z_]+(?:\.[a-z_]+)*)'?(?=[\s\[]|$)")
 _CONFIG_SECTIONS = frozenset(DEFAULTS) | {"destinations", "modalities"}
+
+
+class _CappedStream:
+    """A request body that raises RequestEntityTooLarge once more than `limit`
+    bytes have come through it, instead of quietly ending there: a body cut at
+    the limit would parse into a shorter form than the client sent."""
+
+    def __init__(self, stream, limit: int):
+        self._stream = stream
+        self._left = limit
+
+    def read(self, size: int = -1) -> bytes:
+        # One byte past what is left is asked for, so a body that goes over is
+        # seen as over rather than as one that ended exactly at the limit.
+        want = self._left + 1 if size is None or size < 0 else min(size, self._left + 1)
+        chunk = self._stream.read(want)
+        self._left -= len(chunk)
+        if self._left < 0:
+            raise RequestEntityTooLarge()
+        return chunk
+
+    def readline(self, size: int = -1) -> bytes:
+        want = self._left + 1 if size is None or size < 0 else min(size, self._left + 1)
+        line = self._stream.readline(want)
+        self._left -= len(line)
+        if self._left < 0:
+            raise RequestEntityTooLarge()
+        return line
+
+    def __iter__(self):
+        while True:
+            line = self.readline()
+            if not line:
+                return
+            yield line
+
+
+def _cap_request_body(limit: int) -> None:
+    """Bound this request's body to `limit` bytes before its form is parsed.
+
+    Flask 3.1 and later let a request raise its own max_content_length, and
+    werkzeug then enforces it while reading, which a check after parsing cannot
+    (Transfer-Encoding: chunked has no Content-Length to look at first). Before
+    3.1 the attribute is a read-only property over the app config, assigning it
+    raises AttributeError, and requirements.txt allows those versions: there
+    every upload answered 500. So where it cannot be set, the body is wrapped
+    here instead, before anything has read request.stream (which caches it)."""
+    try:
+        request.max_content_length = limit
+        return
+    except AttributeError:
+        pass
+    if request.content_length is not None and request.content_length > limit:
+        raise RequestEntityTooLarge()
+    req = request._get_current_object()
+    if "stream" not in req.__dict__:
+        req.__dict__["stream"] = _CappedStream(req.stream, limit)
 
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 # When frozen by PyInstaller the package modules live in the archive; the web/
@@ -119,19 +176,47 @@ def create_app(server: PacsServer) -> Flask:
     # and could read the config, rewrite it and shut the engine down. Such a
     # request carries the attacker's Host, so anything that is not a loopback
     # name, the bind address or an operator-listed web.allowed_hosts entry is
-    # refused (421) whenever no credential is required. With a token or
-    # profiles in force the attacker's origin holds no credential, so the
-    # check stays out of the way of LAN and proxy names.
-    @app.before_request
-    def _require_known_host():
+    # refused (421) whenever getting in needs no secret.
+    #
+    # That is not only "no token and no profiles". An OPEN profile is a
+    # credential anybody can mint: the rebinding page reads the public picker
+    # and posts /api/login with the Administrator's id, and a token set beside
+    # it changes nothing, since picking the profile does not ask for the
+    # token. The seeded presets ship open, so "profiles exist" used to switch
+    # this guard off at exactly the moment the box started to look protected.
+    # On a loopback bind with any enabled open profile the check therefore
+    # stays on, token or not, and a same-host proxy or a LAN or hosts-file
+    # name has to be listed in web.allowed_hosts. Only when every profile has
+    # a password (or there is just the token) does the attacker's origin hold
+    # nothing, and the check steps aside. A network bind is left alone: validation
+    # already refuses an open profile that can change anything there, and a
+    # read-only one (the waiting-room screen) is meant to be reachable by
+    # whatever name the LAN uses. A loopback bind behind the proxy in deploy/
+    # is the same case, not the loopback one: the proxy forwards the public
+    # name as the Host, validation holds its open profiles to the network rule
+    # (web_published), and gating it here answered 421 to every request the
+    # proxy passed on, the token holder's included.
+    def _credential_free() -> bool:
         try:
             required = guard.required
         except NameError:
-            required = False
-        if required:
+            return True
+        if not required:
+            return True
+        if web_published(server.cfg.web):
+            return False
+        try:
+            return any(not p.locked for p in users.enabled_profiles(server.cfg.users))
+        except (AttributeError, KeyError, TypeError):
+            return False
+
+    @app.before_request
+    def _require_known_host():
+        if not _credential_free():
             return None
         if _host_allowed(request.host):
             return None
+        request.environ["carino.gate_refused"] = True
         return jsonify(ok=False, error="unexpected Host header — this dashboard answers only "
                                        "to its own address (add the name to web.allowed_hosts "
                                        "if it is legitimate)"), 421
@@ -150,6 +235,16 @@ def create_app(server: PacsServer) -> Flask:
         if isinstance(extra, list):
             return name in {str(h).strip().lower().strip("[]") for h in extra if str(h).strip()}
         return False
+
+    def _body() -> dict:
+        """The posted JSON object, or {} for anything that is not one.
+
+        `get_json(silent=True) or {}` keeps a truthy array or string, and the
+        `.get()` after it then answered a malformed request with a 500 instead
+        of the 400 every handler gives for bad input.
+        """
+        d = request.get_json(silent=True)
+        return d if isinstance(d, dict) else {}
 
     # ---- authentication ---------------------------------------------------
     # No-op while web.auth_token is empty — which config validation only permits
@@ -196,9 +291,11 @@ def create_app(server: PacsServer) -> Flask:
                 same = _host_name(urlsplit(origin).netloc) == _host_name(request.host) \
                     and urlsplit(origin).port == urlsplit("//" + request.host).port
                 if not same and origin not in allowed and "*" not in allowed:
+                    request.environ["carino.gate_refused"] = True
                     return jsonify(ok=False, error="cross-origin write refused"), 403
             return None
         if request.headers.get("X-Carino") != "1":
+            request.environ["carino.gate_refused"] = True
             return jsonify(ok=False, message="missing X-Carino header"), 403
         return None
 
@@ -847,17 +944,26 @@ def create_app(server: PacsServer) -> Flask:
             # exported after that gets different pseudonyms and different date
             # shifts — the old exports stop lining up with the new ones and
             # nothing says why.
+            #
+            # The key goes back exactly as stored. A hand-edited "key\n" is the
+            # key every earlier export was made with, so writing back a trimmed
+            # copy would itself be the re-pseudonymisation this guards against.
+            # An echo is matched modulo that whitespace (a form may trim it).
             secret = deid_secret_of(stored.get("deid"))
             offered = deid.get("secret")
             if offered is not None and not (isinstance(offered, str)
-                                            and offered.strip() == secret):
+                                            and offered.strip() == secret.strip()):
                 raise _Refused(400, dict(
                     error="deid.secret cannot be set from here — it is redacted from "
                           "GET /api/config so a Save has nothing to send back, and "
                           "changing it re-pseudonymises every future export. "
                           "Use POST /api/deid/secret."))
-            if secret:
-                deid["secret"] = secret
+            # Even a blank one ("  "), which is no key but is still what the
+            # mapping has been hashed with; dropping it would move that too.
+            stored_deid = stored.get("deid")
+            kept = stored_deid.get("secret") if isinstance(stored_deid, dict) else None
+            if isinstance(kept, str) and kept:
+                deid["secret"] = kept
             else:
                 deid.pop("secret", None)    # never write an empty key into the file
 
@@ -914,6 +1020,8 @@ def create_app(server: PacsServer) -> Flask:
                 # document GET published (any client that round-trips the
                 # config). Only `profiles` is compared loosely — list_profiles
                 # is an ordinary setting and stays editable here.
+                if not isinstance(offered_users, dict):
+                    raise _Refused(400, dict(error="users must be an object"))
                 echoed = dict(offered_users)
                 echoed_profiles = echoed.pop("profiles", None)
                 if echoed_profiles is not None and echoed_profiles != _profiles_view():
@@ -1016,20 +1124,99 @@ def create_app(server: PacsServer) -> Flask:
                            + ", which needs " + " and ".join(caps)
                            + " — config.write alone does not reach where studies are sent, "
                              "what the forwarder deletes, or the audit trail."))
+
+            # Failover. /api/emergency refuses arm, disarm and activate to anyone
+            # emergency.activate_by does not name, and this document is the other
+            # way to reach the same switches, so a Save has to ask the same
+            # questions. Who decides failover (activate_by) and who is told
+            # (notify) are the administrator's declarations: changing them is
+            # granting authority, which is auth.manage. Arming, disarming and
+            # automatic failover are failover decisions themselves: they need
+            # emergency.activate AND the designation under the policy as it
+            # stands now, before this Save.
+            new_em = new_doc.get("emergency") if isinstance(new_doc.get("emergency"), dict) else {}
+            old_em = old_doc.get("emergency") if isinstance(old_doc.get("emergency"), dict) else {}
+            policy = [k for k in ("activate_by", "notify") if new_em.get(k) != old_em.get(k)]
+            switches = [k for k in ("armed", "auto_activate") if new_em.get(k) != old_em.get(k)]
+            if policy and not who.can("auth.manage"):
+                fields = [f"emergency.{k}" for k in policy]
+                raise _Refused(403, dict(
+                    ok=False, error="not permitted",
+                    forbidden={"capability": "auth.manage", "capabilities": ["auth.manage"],
+                               "fields": fields},
+                    detail="this Save changes " + ", ".join(fields) + ", which says who "
+                           "makes failover decisions and who is told. It needs auth.manage, "
+                           "which this profile does not hold."))
+            if switches:
+                fields = [f"emergency.{k}" for k in switches]
+                if not who.can("emergency.activate"):
+                    raise _Refused(403, dict(
+                        ok=False, error="not permitted",
+                        forbidden={"capability": "emergency.activate",
+                                   "capabilities": ["emergency.activate"], "fields": fields},
+                        detail="this Save changes " + ", ".join(fields) + ", which is a "
+                               "failover decision. It needs emergency.activate, which this "
+                               "profile does not hold."))
+                # The same test EmergencyController.may_activate() applies, read
+                # from the stored document this lock is holding still.
+                as_policy = _as_profile(who)
+                if as_policy is not None and not users.matches_any(
+                        as_policy, old_em.get("activate_by") or []):
+                    named = ", ".join(
+                        users.describe_principal(stored.get("users", {}), s)
+                        for s in (old_em.get("activate_by") or [])) or "an administrator"
+                    raise _Refused(403, dict(
+                        ok=False, error="not permitted",
+                        forbidden={"capability": "emergency.activate",
+                                   "capabilities": ["emergency.activate"], "fields": fields},
+                        detail=f"this Save changes {', '.join(fields)}, and failover "
+                               f"decisions on this appliance are for {named}."))
             return data
+
+        # What this Save asked for and what it replaced, as replace() will store
+        # them. apply_config() has two ways out with an exception: refused with
+        # nothing touched, or saved and applied with one kept failure re-raised
+        # at the very end (a worklist serving outage orders that could not take
+        # its new port, a re-point that threw). The second is a SAVED config,
+        # and answering it like a refused one sent the dashboard back to an old
+        # ETag (its retry then got a 409) and wrote "failed" into the audit
+        # trail beside a config that had changed.
+        asked: dict = {}
+
+        def _edit(stored: dict) -> dict:
+            from .config import _deep_merge as _dm
+            before = _dm(DEFAULTS, stored)
+            doc = _merge(stored)
+            asked["before"] = before
+            asked["after"] = _dm(DEFAULTS, doc)
+            return doc
+
+        def _saved_anyway() -> bool:
+            if "after" not in asked or asked["after"] == asked["before"]:
+                return False        # nothing that tells it apart from a refusal
+            with server.cfg.mutate():
+                return server.cfg.data == asked["after"]
 
         with _save_lock:
             try:
-                applied = server.apply_config(edit=_merge) or {}
+                applied = server.apply_config(edit=_edit) or {}
             except _Refused as refusal:
                 # 409 carries the CURRENT fingerprint so the client's reload has
                 # something to compare against; the 400s are plain refusals.
                 resp = jsonify(**refusal.body)
                 return (_tagged(resp) if refusal.status == 409 else resp), refusal.status
-            except ValueError as exc:          # invalid config
-                return jsonify(error=str(exc), field=_config_field(str(exc), data)), 400
-            except OSError as exc:             # e.g. TLS cert/key unreadable, port in use
-                return jsonify(error=f"could not apply config: {exc}"), 400
+            except Exception as exc:
+                if _saved_anyway():
+                    return _tagged(jsonify(
+                        ok=True, config=_redacted(server.cfg.data),
+                        restarted=[], started=[], stopped=[],
+                        failed=[{"service": "configuration", "error": str(exc)}],
+                        warning=f"saved, but applying it did not finish: {exc}"))
+                if isinstance(exc, ValueError):     # invalid config
+                    return jsonify(error=str(exc), field=_config_field(str(exc), data)), 400
+                if isinstance(exc, OSError):        # e.g. TLS cert/key unreadable, port in use
+                    return jsonify(error=f"could not apply config: {exc}"), 400
+                raise
             # The new fingerprint rides out on the response, so a client that
             # sent one can keep saving without a re-GET between every Save.
             # `restarted` says which listeners the Save bounced (only those whose
@@ -1065,7 +1252,7 @@ def create_app(server: PacsServer) -> Flask:
             return jsonify(ok=False, error="send the current token in an Authorization: Bearer "
                                            "or X-Carino-Token header — a session cookie is not "
                                            "enough to change the token it was issued from."), 403
-        d = request.get_json(silent=True) or {}
+        d = _body()
         action = str(d.get("action") or "").strip().lower()
         minted = ""
         if action == "rotate":
@@ -1154,7 +1341,7 @@ def create_app(server: PacsServer) -> Flask:
                                            "Bearer or X-Carino-Token header — a session cookie is "
                                            "not enough to change the de-identification site "
                                            "key."), 403
-        d = request.get_json(silent=True) or {}
+        d = _body()
         action = str(d.get("action") or "").strip().lower()
         if action == "set":
             value = d.get("secret")
@@ -1236,7 +1423,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("config.write")
         if denied:
             return denied
-        d = request.get_json(silent=True) or {}
+        d = _body()
         field = str(d.get("field") or "").strip().lower()
         if field not in ("webhook", "smtp"):
             return jsonify(ok=False, error="field must be webhook|smtp"), 400
@@ -1286,7 +1473,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("config.write")
         if denied:
             return denied
-        d = request.get_json(silent=True) or {}
+        d = _body()
         try:
             # Under the save lock like every other config writer: its
             # sync_services() starts and stops listeners, and a Save or a card's
@@ -1312,7 +1499,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("services.control")
         if denied:
             return denied
-        items = (request.get_json(silent=True) or {}).get("ports")
+        items = _body().get("ports")
         if not isinstance(items, list):
             return jsonify(error="expected a 'ports' array"), 400
         return jsonify(server.check_ports(items))
@@ -1358,7 +1545,7 @@ def create_app(server: PacsServer) -> Flask:
         missing = _peer_or_404()
         if missing:
             return missing
-        action = (request.get_json(silent=True) or {}).get("action")
+        action = _body().get("action")
         if action not in ("create", "discard"):
             return jsonify(ok=False, error="action must be create|discard"), 400
         if action == "discard":
@@ -1384,7 +1571,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("services.control")
         if denied:
             return denied
-        action = (request.get_json(silent=True) or {}).get("action")
+        action = _body().get("action")
         if action not in ("start", "stop"):
             return jsonify(error="action must be start|stop"), 400
         try:
@@ -1411,7 +1598,7 @@ def create_app(server: PacsServer) -> Flask:
 
     @app.post("/api/emergency")
     def api_emergency():
-        action = (request.get_json(silent=True) or {}).get("action")
+        action = _body().get("action")
         # Dismiss is acknowledging a prompt the caller is being shown, which
         # anyone signed in may do (emergency_action records who); the actions
         # that change what the appliance does need the capability.
@@ -1428,7 +1615,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("config.write")
         if denied:
             return denied
-        action = (request.get_json(silent=True) or {}).get("action")
+        action = _body().get("action")
         if action in ("enable", "disable"):
             try:
                 return jsonify(ok=True, update=server.set_update_check(action == "enable"))
@@ -1537,7 +1724,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("orders.write")
         if denied:
             return denied
-        oid = (request.get_json(silent=True) or {}).get("id")
+        oid = _body().get("id")
         if not oid:
             return jsonify(ok=False, message="missing 'id'"), 400
         res = server.close_order(oid)
@@ -1548,7 +1735,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("orders.write")
         if denied:
             return denied
-        oid = (request.get_json(silent=True) or {}).get("id")
+        oid = _body().get("id")
         if not oid:
             return jsonify(ok=False, message="missing 'id'"), 400
         res = server.delete_order(oid)
@@ -1603,9 +1790,10 @@ def create_app(server: PacsServer) -> Flask:
         if denied:
             return denied
         # Bounded before the form is parsed, as STOW-RS does (dicomweb.py):
-        # werkzeug enforces it while reading, which a check afterwards cannot.
-        request.max_content_length = _EYE_PHOTOS_MAX_BYTES
+        # the limit holds while the body is read, which a check afterwards
+        # cannot. _cap_request_body raises inside the try on its own path.
         try:
+            _cap_request_body(_EYE_PHOTOS_MAX_BYTES)
             oid = request.form.get("id")
             ups = request.files.getlist("file")
         except RequestEntityTooLarge:
@@ -1651,7 +1839,12 @@ def create_app(server: PacsServer) -> Flask:
         why = _probe_target_refused(dest)
         if why:
             return jsonify(ok=False, error=why, field="host"), 400
-        res = server.echo(dest)
+        # A row still being edited can hold anything (a blank port is null);
+        # the same answer /api/connections/check gives it, not a 500.
+        try:
+            res = server.echo(dest)
+        except (TypeError, ValueError) as exc:
+            return jsonify(error=f"bad destination: {exc}"), 400
         return jsonify(ok=res.ok, message=res.message)
 
     @app.get("/api/connections")
@@ -1697,7 +1890,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("services.control")
         if denied:
             return denied
-        d = request.get_json(silent=True) or {}
+        d = _body()
         res = server.selftest(str(d.get("service", "")), do_print=bool(d.get("print")))
         return jsonify(res)
 
@@ -1717,7 +1910,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("services.control")
         if denied:
             return denied
-        body = request.get_json(silent=True) or {}
+        body = _body()
         station = str(body.get("station_aet", ""))
         res = server.probe_worklist(station)
         if res.get("ok") and server.audit:
@@ -1733,7 +1926,11 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("config.read")
         if denied:
             return denied
-        return jsonify(rounds=server.caught.rounds(limit=int(request.args.get("limit", 0) or 0)),
+        try:
+            limit = max(0, int(request.args.get("limit", 0) or 0))
+        except (TypeError, ValueError):
+            limit = 0
+        return jsonify(rounds=server.caught.rounds(limit=limit),
                        counts=server.caught.counts())
 
     @app.post("/api/worklist/caught/clear")
@@ -1889,7 +2086,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("studies.delete")
         if denied:
             return denied
-        group = (request.get_json(silent=True) or {}).get("group", "received")
+        group = _body().get("group", "received")
         res = server.delete_all_studies(group)
         return jsonify(res), (200 if res.get("ok") else 400)
 
@@ -1905,8 +2102,8 @@ def create_app(server: PacsServer) -> Flask:
         # Bounded before the form is parsed (werkzeug enforces it while
         # reading), like the eye-photo and STOW routes: up.read() holds the
         # whole upload in memory.
-        request.max_content_length = _ATTACH_MAX_BYTES
         try:
+            _cap_request_body(_ATTACH_MAX_BYTES)
             group = request.form.get("group", "received")
             path = _resolve_handle(request.form.get("path"))
             up = request.files.get("file")
@@ -2124,7 +2321,7 @@ def create_app(server: PacsServer) -> Flask:
         if denied:
             return denied
         from . import routing
-        d = request.get_json(silent=True) or {}
+        d = _body()
         # A draft rule list from the editor, tested without saving it. Checked
         # with the same validator a Save runs, against a copy of the live
         # document, so a rule the Save would refuse is refused here too rather
@@ -2307,7 +2504,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("studies.send")
         if denied:
             return denied
-        d = request.get_json(silent=True) or {}
+        d = _body()
         pid = d.get("id")
         if not pid:
             return jsonify(ok=False, message="missing 'id'"), 400
@@ -2342,7 +2539,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("studies.delete")
         if denied:
             return denied
-        pid = (request.get_json(silent=True) or {}).get("id")
+        pid = _body().get("id")
         if not pid:
             return jsonify(ok=False, message="missing 'id'"), 400
         res = server.discard_pending(pid)
@@ -2451,7 +2648,7 @@ def create_app(server: PacsServer) -> Flask:
             return jsonify(ok=False, field="admin_password",
                            error=f"the administrator password must be at least "
                                  f"{_MIN_PASSWORD} characters"), 400
-        reachable = not is_loopback_host(web_host_of(server.cfg.web))
+        reachable = web_published(server.cfg.web)
         with server.cfg.mutate():
             if users.profiles_of(server.cfg.users):
                 return jsonify(ok=False,
@@ -2569,7 +2766,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("auth.manage")
         if denied:
             return denied
-        pid = str((request.get_json(silent=True) or {}).get("id") or "")
+        pid = str(_body().get("id") or "")
         with server.cfg.mutate():
             rows = [dict(p.data) for p in users.profiles_of(server.cfg.users)]
             target = next((r for r in rows if r.get("id") == pid), None)
@@ -2591,7 +2788,7 @@ def create_app(server: PacsServer) -> Flask:
         denied = guard.deny("auth.manage")
         if denied:
             return denied
-        want = (request.get_json(silent=True) or {}).get("list_profiles") is True
+        want = _body().get("list_profiles") is True
         with server.cfg.mutate():
             previous = server.cfg.users.get("list_profiles", True)
             server.cfg.users["list_profiles"] = want
@@ -2829,20 +3026,20 @@ def create_app(server: PacsServer) -> Flask:
             return
         actor = guard.current()
         if resp.status_code in (401, 403):
-            server.audit.record(audit.DENIED, actor=actor, target=path, outcome="denied",
-                                source=request.remote_addr or "", method=method,
-                                endpoint=path)
+            _audit_write(resp, audit.DENIED, actor=actor, target=path, outcome="denied",
+                         source=request.remote_addr or "", method=method,
+                         endpoint=path)
             return
         if method == "POST":
-            server.audit.record(audit.STUDY_STORED, actor=actor, target=path,
-                                outcome="ok" if resp.status_code in (200, 202) else "failed",
-                                source=request.remote_addr or "", status=resp.status_code,
-                                endpoint=path)
+            _audit_write(resp, audit.STUDY_STORED, actor=actor, target=path,
+                         outcome="ok" if resp.status_code in (200, 202) else "failed",
+                         source=request.remote_addr or "", status=resp.status_code,
+                         endpoint=path)
         elif method in ("GET", "HEAD") and 200 <= resp.status_code < 300:
             parts = path.split("/")
             target = parts[3] if len(parts) > 3 and parts[2] == "studies" else path
-            server.audit.record(audit.STUDY_READ, actor=actor, target=target,
-                                source=request.remote_addr or "", endpoint=path)
+            _audit_write(resp, audit.STUDY_READ, actor=actor, target=target,
+                         source=request.remote_addr or "", endpoint=path)
 
     @app.after_request
     def _security_headers(resp):
@@ -2856,6 +3053,73 @@ def create_app(server: PacsServer) -> Flask:
 
     # GET endpoints that hand out instance bytes (see _record_to_audit).
     _AUDIT_READS = frozenset({"/api/studies/file", "/api/pending/preview"})
+
+    # Refusals of a caller nobody has identified are recorded once per source
+    # per window, not once per request. Each record is fsync'd and the trail
+    # is never pruned, so recording every one let an anonymous client grow
+    # the audit folder (the config folder, by default) until the disk was
+    # full, and bury the records that matter under its own noise. The first
+    # refusal from an address is still there, which is the trace worth
+    # having; the rest repeat it.
+    #
+    # "Per source" alone is not a bound: one IPv6 host owns a whole /64 and
+    # can send every request from a new address. So an IPv6 source counts
+    # by its /64, and the whole table is also a budget: at most
+    # _ANON_MAX_RECORDS anonymous refusals reach the trail in any window,
+    # whatever addresses they come from. Past that they are dropped until
+    # the oldest record ages out; the table is never emptied to make room,
+    # which would have started every source's window over at once.
+    _ANON_WINDOW = 60.0
+    _ANON_MAX_RECORDS = 64
+    _anon_noted: dict = {}
+    _anon_lock = threading.Lock()
+
+    def _anonymous_refusal(resp) -> bool:
+        """Refused before anyone was identified: no credential (401), the
+        login budget (429), a foreign Host (421), or the write-header and
+        cross-origin gates that run ahead of any identity."""
+        return resp.status_code in (401, 421, 429) or \
+            bool(request.environ.get("carino.gate_refused"))
+
+    def _anon_source(addr: str) -> str:
+        """The key a refusal is counted under: an IPv4 address as it is, an
+        IPv6 one by its /64 (what a single host or LAN is handed)."""
+        import ipaddress
+        try:
+            ip = ipaddress.ip_address(addr.split("%", 1)[0])
+        except ValueError:
+            return addr
+        if ip.version == 6:
+            if ip.ipv4_mapped is not None:
+                return str(ip.ipv4_mapped)
+            return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ip)
+
+    def _anon_record_due(source: str) -> bool:
+        now = time.monotonic()
+        key = _anon_source(source)
+        with _anon_lock:
+            last = _anon_noted.get(key)
+            if last is not None and now - last < _ANON_WINDOW:
+                return False
+            if len(_anon_noted) >= _ANON_MAX_RECORDS:
+                for k in [k for k, t in _anon_noted.items() if now - t >= _ANON_WINDOW]:
+                    _anon_noted.pop(k, None)
+                if len(_anon_noted) >= _ANON_MAX_RECORDS:
+                    return False        # this window's budget is spent
+            _anon_noted[key] = now
+            return True
+
+    def _audit_write(resp, action, **fields) -> None:
+        """server.audit.record, with the anonymous-refusal throttle applied at
+        the point a record would actually be written."""
+        if _anonymous_refusal(resp) and not _anon_record_due(request.remote_addr or ""):
+            return
+        server.audit.record(action, **fields)
+
+    # The path is the caller's own text. A route that exists is short; an
+    # unknown one is whatever was typed, up to the request line's limit.
+    _AUDIT_PATH_MAX = 200
 
     @app.after_request
     def _record_to_audit(resp):
@@ -2871,7 +3135,7 @@ def create_app(server: PacsServer) -> Flask:
         questions an audit trail is uniquely able to answer.
         """
         try:
-            path = request.path
+            path = request.path[:_AUDIT_PATH_MAX]
             if path == "/dicom-web" or path.startswith("/dicom-web/"):
                 _record_dicomweb(path, resp)
                 return resp
@@ -2883,8 +3147,8 @@ def create_app(server: PacsServer) -> Flask:
                 # The raw hand-outs (DICOM bytes, a pending report): recorded as
                 # instance access when audit.log_reads is on (record() drops it
                 # otherwise), the dashboard's half of what DICOMweb records.
-                server.audit.record(
-                    audit.STUDY_READ, actor=guard.current(),
+                _audit_write(
+                    resp, audit.STUDY_READ, actor=guard.current(),
                     target=str(request.args.get("id") or "") if path == "/api/pending/preview"
                     else (str(request.args.get("name") or "") or "study file"),
                     source=request.remote_addr or "", endpoint=path)
@@ -2894,17 +3158,22 @@ def create_app(server: PacsServer) -> Flask:
                 # trace that somebody went looking.
                 if not (resp.status_code == 403 and method in ("GET", "POST")):
                     return resp
-                server.audit.record(
-                    audit.DENIED, actor=guard.current(), target=path,
+                _audit_write(
+                    resp, audit.DENIED, actor=guard.current(), target=path,
                     outcome="denied", source=request.remote_addr or "",
                     method=method)
                 return resp
-            action = _AUDIT_ACTIONS.get(path) or "api" + path[4:].replace("/", ".")
+            # An unknown route gets a fixed action: the caller's path is the
+            # endpoint field, not a new kind of event in the trail.
+            action = _AUDIT_ACTIONS.get(path) or (
+                "api.unknown" if request.url_rule is None
+                else "api" + path[4:].replace("/", "."))
             outcome = ("ok" if 200 <= resp.status_code < 300 else
                        "denied" if resp.status_code in (401, 403) else "failed")
             if outcome == "ok" and path in _AUDIT_SELF:
                 return resp
-            server.audit.record(
+            _audit_write(
+                resp,
                 action if outcome != "denied" else audit.DENIED,
                 actor=guard.current(),
                 target=_audit_target() or path,

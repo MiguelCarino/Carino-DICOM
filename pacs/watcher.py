@@ -132,12 +132,22 @@ def _merge_move(src: str, dst: str) -> None:
 
 
 class FolderWatcher:
+    # How long stop() waits for the worker before returning anyway. Not the
+    # bound on a C-STORE in flight, which carries on past it: see start().
+    _STOP_JOIN = 5.0
+
     def __init__(self, cfg: Config, log: LogBuffer, index=None):
         self.cfg = cfg
         self.log = log
         self.index = index
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        # Serialises start() and stop(); the worker never takes it.
+        self._lifecycle = threading.Lock()
+        # The running worker's own stop flag, see _stopping().
+        self._local = threading.local()
+        # Every worker start() has made; the dead ones are dropped on the next.
+        self._workers: list[threading.Thread] = []
         # path -> last-seen (size, mtime_ns): the stability check. Both have to
         # hold still across two polls — a preallocated copy keeps its size while
         # the bytes behind it are still being written.
@@ -188,34 +198,81 @@ class FolderWatcher:
 
     @property
     def running(self) -> bool:
-        return self._thread is not None and self._thread.is_alive()
+        """A worker is alive and has not been told to stop. One still finishing
+        the C-STORE it was in when Stop was pressed is not running: it will
+        send nothing more, and a Start may already have queued its successor."""
+        t = self._thread
+        return t is not None and t.is_alive() and not self._stop.is_set()
 
     def start(self) -> None:
-        if self.running:
-            return
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name="pacs-watcher", daemon=True)
-        self._thread.start()
+        with self._lifecycle:
+            if self.running:
+                return
+            # Each run owns its stop flag, and a new one is made here rather
+            # than the old one cleared. stop() only waits 5 s, and a C-STORE to
+            # a dead node sits on the wire for 30: clearing a shared flag would
+            # revive a worker that has not got round to noticing it, and two of
+            # them would forward every file twice for the life of the process.
+            # Every earlier worker still alive, not just the last: a Start, Stop,
+            # Start in quick succession leaves the first one sending while the
+            # second has already given up waiting for it.
+            prev = [t for t in self._workers if t.is_alive()]
+            self._stop = threading.Event()
+            self._thread = threading.Thread(target=self._run, args=(self._stop, prev),
+                                            name="pacs-watcher", daemon=True)
+            self._workers = prev + [self._thread]
+            self._thread.start()
 
     def stop(self) -> None:
-        self._stop.set()
-        t = self._thread
+        with self._lifecycle:
+            self._stop.set()
+            t = self._thread
         if t and t.is_alive() and t is not threading.current_thread():
-            t.join(timeout=5)
-        self._thread = None
+            t.join(timeout=self._STOP_JOIN)
+        with self._lifecycle:
+            # A worker still in its last C-STORE stays referenced, so the next
+            # start() hands it to its successor to wait on.
+            if self._thread is t and (t is None or not t.is_alive()):
+                self._thread = None
+        # Whatever the stopped pass delivered is persisted now, not at the end
+        # of a pass that will never finish: shutdown() exits the process right
+        # after this, and a ledger without those sends re-sends all of them.
+        self.state.save()
+
+    def _stopping(self) -> bool:
+        """True once the run this thread belongs to was told to stop.
+
+        Reads the calling worker's OWN flag, never self._stop: a later start()
+        has already replaced that one, and this worker must stay stopped. A
+        caller outside a worker (a test driving _scan_once) reads self._stop."""
+        ev = getattr(self._local, "stop", None)
+        return (ev if ev is not None else self._stop).is_set()
 
     # ------------------------------------------------------------------ loop
-    def _run(self) -> None:
+    def _run(self, stop: Optional[threading.Event] = None, prev=()) -> None:
+        stop = stop if stop is not None else self._stop
+        self._local.stop = stop
+        # Never two passes at once: a worker this one replaces may still be
+        # finishing a C-STORE. Both would read the same entries before either
+        # recorded a success, so the file would go out twice.
+        for t in prev:
+            while t.is_alive() and not stop.is_set():
+                t.join(timeout=0.5)
+        if stop.is_set():
+            return
         watch = self.cfg.resolved("scu", "watch_dir")
         os.makedirs(watch, exist_ok=True)
         self.log.info(f"Watcher started on {watch}", kind="watch")
-        while not self._stop.is_set():
+        while not stop.is_set():
             try:
                 self._scan_once()
             except Exception as exc:
                 self.log.error(f"Watcher pass failed: {exc}", kind="watch")
             interval = float(self.cfg.scu.get("poll_interval", 3) or 3)
-            self._stop.wait(max(1.0, interval))
+            stop.wait(max(1.0, interval))
+        # A pass that returned on the stop flag has put() what it delivered;
+        # this writes it down.
+        self.state.save()
         self.log.info("Watcher stopped", kind="watch")
 
     def _skip_link(self, p: str) -> bool:
@@ -339,7 +396,7 @@ class FolderWatcher:
         converted = []
         link_down = False
         for dest in nodes:
-            if self._stop.is_set():
+            if self._stopping():
                 return
             try:
                 res = c_store(dest, payload, calling_aet, tls_context=tls_ctx)
@@ -603,7 +660,11 @@ class FolderWatcher:
         self._pass_dead = set()
 
         for path in self._candidates(watch, [sent_dir, pending_dir]):
-            if self._stop.is_set():
+            if self._stopping():
+                # What this pass delivered so far is in the entries put() back
+                # after each file; written down here, or the next start (after
+                # a quit, say) forwards every one of them again.
+                self.state.save()
                 return
             if self._config_moved(generation):
                 # Everything from here down — dests, nodes, tls_ctx, the router,
@@ -675,7 +736,8 @@ class FolderWatcher:
             # a name reaching here is one that will be scrubbed.
             scrub = {n for n in todo if decision.needs_deid(n)}
             for name in [n for n in todo if n not in scrub]:
-                if self._stop.is_set():
+                if self._stopping():
+                    self._abandon(path, entry)
                     return
                 # Between two sends of the SAME file as much as between two
                 # files: the config can move while the first association is open,
@@ -694,7 +756,8 @@ class FolderWatcher:
                     from .deid import deidentified_tempfile
                     with deidentified_tempfile(path, deider) as scrubbed:
                         for name in [n for n in todo if n in scrub]:
-                            if self._stop.is_set():
+                            if self._stopping():
+                                self._abandon(path, entry)
                                 return
                             # Checked here too, and returned rather than raised:
                             # the except below turns an exception into a send
@@ -719,6 +782,12 @@ class FolderWatcher:
         # folders behind in the outgoing tree.
         self._archive_pass(watch, sent_dir, pending_dir, on_success, want, evaluated,
                            generation)
+        # No prune of records for files that look gone here. An outgoing share
+        # that is unmounted or drops off the network leaves an empty folder (or
+        # one _run made again), every file looks gone, and with on_success
+        # 'keep' forgetting them would forward the whole folder again, and lose
+        # emergency pins, the moment it comes back. History's Delete forgets
+        # what it removed; a record for a file deleted by hand just stays.
         self.state.save()
 
     # --------------------------------------------------------------- archiving
@@ -1015,6 +1084,44 @@ class FolderWatcher:
                                    expected, set(dicoms))
         finally:
             self._item_seen = seen_now
+
+    def forget_gone(self, under: str) -> int:
+        """Drop the send record of every file under *under* that is no longer
+        on disk; returns how many went.
+
+        The record is keyed by path, size and mtime, so it outlives the file it
+        describes: put the same study back with its mtime kept (Explorer, cp -p,
+        rsync -a, emergency's atomic_copy) and the old entry claims it was
+        already delivered, so it is never sent and the Outgoing tab calls it
+        sent. History's Delete calls this once the files are gone, never a
+        pass: a share that went away would look like every file deleted.
+        Only files that are actually gone: a folder the delete could not remove
+        keeps the record of what it still holds, and so does a file whose check
+        failed any other way (EIO, ESTALE, a folder it may not read). Only a
+        plain "no such file" counts as gone."""
+        try:
+            base = os.path.abspath(under).rstrip(os.sep)
+        except (TypeError, ValueError):
+            return 0
+        if not base:
+            return 0
+        n = 0
+        for key in self.state.paths():
+            if key != base and not key.startswith(base + os.sep):
+                continue
+            try:
+                os.lstat(key)
+                continue
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError):
+                # Not known to be gone; os.path.lexists would call it gone.
+                continue
+            self.state.drop(key)
+            self._sizes.pop(key, None)
+            self.router.cache.forget(key)
+            n += 1
+        return n
 
     def _forget_sent(self, f: str, target: Optional[str]) -> None:
         """Per-file bookkeeping, done as each file lands so a move that fails

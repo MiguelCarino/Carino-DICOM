@@ -131,6 +131,12 @@ _MATCHABLE = {
     "SOPClassUID", "SOPClassesInStudy", "InstanceNumber", "TransferSyntaxUID",
 }
 
+# The matching keys with VR UI. PS3.18 8.3.4.1 lets a client send a UID list as
+# comma-separated values as well as in DICOM's backslash form, and viewers that
+# look up several studies at once send the comma one; see _uid_list.
+_UID_KEYS = {"StudyInstanceUID", "SeriesInstanceUID", "SOPInstanceUID",
+             "SOPClassUID", "SOPClassesInStudy", "TransferSyntaxUID"}
+
 _RESERVED_PARAMS = {"limit", "offset", "includefield", "fuzzymatching", "orderby",
                     "_", "accept"}
 
@@ -359,11 +365,45 @@ def _no_empty_values(obj: dict) -> dict:
     return obj
 
 
+def _json_dict(ds: Dataset) -> dict:
+    """pydicom's Dataset.to_json_dict(suppress_invalid_tags=True), except that
+    the suppression reaches into sequence items. pydicom's only covers the
+    top-level elements: a nested value it cannot write makes the whole top-level
+    sequence fail, so one bad PixelSpacing inside a functional group used to
+    take the Shared or Per-frame Functional Groups Sequence, and with it every
+    frame's geometry, out of the answer. Here only the bad attribute goes."""
+    out: dict = {}
+    for key in ds.keys():
+        try:
+            elem = ds[key]
+            if elem.VR == "SQ":
+                entry = {"vr": "SQ", "Value": [_json_dict(item) for item in elem.value]}
+            else:
+                entry = elem.to_json_dict(bulk_data_element_handler=None,
+                                          bulk_data_threshold=1024)
+        except Exception:
+            continue
+        out[f"{key:08X}"] = entry
+    return out
+
+
 def _to_json(ds: Dataset) -> dict:
     """Serialise *ds*, modifying it in place — every caller here builds a Dataset
-    to be turned into JSON once and then drops it."""
+    to be turned into JSON once and then drops it.
+
+    An element whose value cannot be written as JSON is dropped instead of
+    raising, at any depth (see _json_dict). Modalities send IS/DS values such
+    as "1,5" (a decimal comma) and C-STORE stores them as they are; pydicom
+    reads them, but to_json_dict converts IS/DS to numbers and raised on them,
+    which turned one such instance into a 500 for its whole study's metadata.
+    Losing that one attribute is the lesser harm: the viewer still gets the
+    instance, and the rest of any sequence the attribute sat in. Strict reading,
+    as pydicom's own suppress_invalid_tags does, so a value that cannot be read
+    raises here rather than going out as something it is not."""
     _clean_bulk(ds)
-    return _no_empty_values(ds.to_json_dict())
+    from pydicom import config as _pydicom_config
+    with _pydicom_config.strict_reading():
+        return _no_empty_values(_json_dict(ds))
 
 
 def _warning_header(warnings: list[str]) -> str:
@@ -443,12 +483,31 @@ def _parse_filters(args) -> tuple[dict, list[str]]:
         if kw not in _MATCHABLE:
             warns.append(f"matching on {kw} is not supported and was ignored")
             continue
+        if kw in _UID_KEYS:
+            values = _uid_list(values)
         if not values:
             continue        # universal match: nothing to add
         filters[kw] = values if len(values) > 1 else values[0]
     if str(args.get("fuzzymatching", "")).lower() == "true":
         warns.append("fuzzymatching is not supported; exact/wildcard matching was used")
     return filters, warns
+
+
+def _uid_list(values: list[str]) -> list[str]:
+    """Split UID matching values on ',' as well as on a backslash.
+
+    The index splits a single string on backslash only, so "uid1,uid2" used to
+    reach it as one UID that matches nothing: the client got 204 for two studies
+    the server holds, with no warning to say the list was not understood. A list
+    from repeated parameters is not split by the index at all, so both
+    separators are handled here. A comma can never be part of a UID."""
+    out: list[str] = []
+    for v in values:
+        for item in v.replace("\\", ",").split(","):
+            item = item.strip()
+            if item:
+                out.append(item)
+    return out
 
 
 def _parse_include(args, level: str) -> tuple[list[str], bool]:
@@ -727,14 +786,9 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
     if not _space_ok(root, min_free_mb):
         raise OSError(f"storage volume below the {min_free_mb} MB free-space floor")
 
-    path = dest_path(root, ds, bool(cfg.scp.get("organize", True)))
+    organize = bool(cfg.scp.get("organize", True))
+    path = dest_path(root, ds, organize)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    from .scp import _existing_patient
-    before = _existing_patient(path)
-    if before is not None and before != str(getattr(ds, "PatientID", "") or ""):
-        server.log.warn(f"{source}: {os.path.basename(path)} replaces an instance with a "
-                        f"different PatientID (same SOP Instance UID) — check the sender",
-                        kind="store", path=path)
     # A posted part is a whole Part 10 file, preamble included, which a C-STORE
     # never carries. It is zeroed on the way to disk (dicomfs.clear_preamble);
     # one that held anything is worth a line in the log.
@@ -742,16 +796,28 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
         server.log.warn(f"{source}: {os.path.basename(path)} arrived with a non-empty "
                         f"preamble from {_remote()} — stored with the preamble zeroed",
                         kind="store", path=path)
-    # Through the same writer as C-STORE: crash-safe, and a different object
-    # under a stored SOP Instance UID never silently replaces it.
-    from .scp import CONFLICT_POLICIES, KEPT, default_quarantine_dir, file_instance
+    # Through the same code as C-STORE (scp.store_once): crash-safe, one store
+    # per SOP Instance UID at a time across both protocols, and a different
+    # object under a stored UID never silently replaces it or, with organize
+    # on, gets a second folder of its own.
+    from .scp import CONFLICT_POLICIES, KEPT, default_quarantine_dir, store_once
     qdir = cfg.resolve_path(str(cfg.scp.get("quarantine_dir", "") or "")) \
         or default_quarantine_dir(root)
     policy = cfg.scp.get("on_conflict", "keep")
-    outcome = file_instance(ds, path, quarantine_dir=qdir,
-                            policy=policy if policy in CONFLICT_POLICIES else "keep",
-                            log=server.log, audit=getattr(server, "audit", None),
-                            source=source, sender=_remote())
+    index = getattr(server, "index", None)
+    # The running receiver, when it files into this same root: its memory of
+    # where it put each UID is the only record with the index off, and its
+    # conflict count is the one the dashboard shows.
+    receiver = getattr(server, "scp", None)
+    if receiver is not None and os.path.abspath(str(getattr(receiver, "storage_dir", ""))) \
+            != os.path.abspath(root):
+        receiver = None
+    outcome, path = store_once(ds, path, storage_dir=root, organize=organize,
+                               quarantine_dir=qdir,
+                               policy=policy if policy in CONFLICT_POLICIES else "keep",
+                               log=server.log, audit=getattr(server, "audit", None),
+                               index=index, receiver=receiver,
+                               source=source, sender=_remote())
     if outcome == KEPT:
         # The archive is unchanged, so neither the index nor order matching
         # hears about a copy that was not stored. The client is told it was
@@ -763,7 +829,6 @@ def store_instance(server, ds: Dataset, source: str = "STOW-RS") -> str:
     # background write would make that round trip a race. It is an upsert keyed
     # on the path, so the queued write that _reconcile_study may also schedule is
     # harmless.
-    index = getattr(server, "index", None)
     if index is not None:
         try:
             index.add_dataset(ds, path, "received")
@@ -1286,13 +1351,16 @@ def create_blueprint(server) -> Blueprint:
             path = row.get("path", "")
             if not servable(path):
                 continue
+            # The JSON rendering is inside the try as well as the read: a file
+            # pydicom reads can still fail to serialise, and outside the try
+            # that failure was a 500 for every instance in the study.
             try:
                 ds = dcmread(path, stop_before_pixels=True)
+                obj = _to_json(ds)
             except Exception as exc:
                 stats.bump("errors")
                 server.log.warn(f"DICOMweb metadata: could not read {path}: {exc}", kind="dicomweb")
                 continue
-            obj = _to_json(ds)
             # Bulk data (pixels) is omitted, so the transfer syntax is the only
             # way a viewer can tell how the frames it fetches next are encoded.
             ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
@@ -1481,16 +1549,20 @@ def create_blueprint(server) -> Blueprint:
         # Transfer-Encoding: chunked, so a size check after get_data() is a check
         # on memory already committed — an unbounded chunked POST buffers until the
         # OOM killer takes this process, and with it the SCP, the forwarder and
-        # every other DICOM service in it. Werkzeug enforces max_content_length
-        # while reading, so it must be set before anything touches request.stream
-        # (which caches the limited wrapper on first use).
+        # every other DICOM service in it. _read_stow_body does the bounding
+        # itself, because the per-request limit below does not exist on every
+        # Flask requirements.txt allows.
         #
-        # The extra byte is load-bearing: werkzeug stops the read AT the ceiling
-        # and only raises on the next read, so a body of exactly the ceiling comes
-        # back silently truncated. Reading one byte past the limit turns that into
-        # a length we can test — a truncated multipart would otherwise parse into
-        # fewer instances than the client sent and be answered 200.
-        request.max_content_length = _STOW_MAX_BYTES + 1
+        # Flask 3.1 and later let a request raise its own max_content_length,
+        # which overrides an app-wide MAX_CONTENT_LENGTH that would otherwise cut
+        # the stream short; it must be set before anything touches
+        # request.stream (which caches the limited wrapper on first use). Before
+        # 3.1 the attribute is a read-only property over the app config, and
+        # assigning it raised AttributeError: every STOW answered 500.
+        try:
+            request.max_content_length = _STOW_MAX_BYTES + 1
+        except AttributeError:
+            pass
         # Each STOW holds its body in memory while it is parsed, so the number
         # in flight at once is bounded: a handful of parallel 1 GB uploads would
         # otherwise take the whole process — and the receiver with it — down.
@@ -1505,13 +1577,36 @@ def create_blueprint(server) -> Blueprint:
         finally:
             stow_slots.release()
 
-    def _stow_body(study: Optional[str], boundary: bytes):
-        over = False
+    def _read_stow_body() -> tuple[bytes | bytearray, bool]:
+        """(body, over the limit). Reads at most _STOW_MAX_BYTES + 1 bytes.
+
+        The extra byte is load-bearing: a read that stopped AT the ceiling would
+        hand back a body of exactly the ceiling, silently truncated. One byte
+        past it turns that into a length we can test — a truncated multipart
+        would otherwise parse into fewer instances than the client sent and be
+        answered 200.
+
+        A bytearray rather than bytes: the multipart parser only searches and
+        slices it, and bytes() would copy up to a gigabyte once more."""
+        declared = request.content_length
+        if declared is not None and declared > _STOW_MAX_BYTES:
+            return b"", True                # refused before a byte is read
+        cap = _STOW_MAX_BYTES + 1
+        buf = bytearray()
         try:
-            body = request.get_data(cache=False)
+            stream = request.stream
+            while len(buf) < cap:
+                chunk = stream.read(min(_CHUNK, cap - len(buf)))
+                if not chunk:
+                    break
+                buf += chunk
         except RequestEntityTooLarge:
-            body, over = b"", True          # a declared Content-Length over the ceiling
-        if over or len(body) > _STOW_MAX_BYTES:
+            return b"", True                # werkzeug's own limit, where it has one
+        return buf, len(buf) > _STOW_MAX_BYTES
+
+    def _stow_body(study: Optional[str], boundary: bytes):
+        body, over = _read_stow_body()
+        if over:
             server.log.warn(f"STOW-RS: refused a body over the "
                             f"{_STOW_MAX_BYTES // (1024 * 1024)} MB limit from "
                             f"{request.remote_addr or '?'}", kind="dicomweb")

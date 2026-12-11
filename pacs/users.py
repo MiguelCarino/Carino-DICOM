@@ -890,9 +890,10 @@ def validate_profiles(users: Any, *, network_reachable: bool) -> None:
             if writes:
                 raise ValueError(
                     f"Profile '{p.name}' has no password but can change things "
-                    f"({', '.join(writes)}), and web.host is reachable from the network. "
-                    f"Anyone who can reach the dashboard could use it. Set a password on "
-                    f"it, remove its write access, or bind the dashboard to 127.0.0.1.")
+                    f"({', '.join(writes)}), and the dashboard is reachable from the network "
+                    f"(web.host is not loopback, or web.behind_proxy is on). Anyone who can "
+                    f"reach the dashboard could use it. Set a password on it, remove its "
+                    f"write access, or keep the dashboard on 127.0.0.1 with no proxy.")
 
 
 _READ_ONLY = frozenset({

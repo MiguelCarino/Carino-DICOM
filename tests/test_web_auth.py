@@ -1132,6 +1132,29 @@ def test_a_save_cannot_blank_the_site_key():
     assert "secret_set" not in on_disk
 
 
+def test_a_save_keeps_a_padded_site_key_byte_for_byte():
+    """A hand-edited key with a trailing newline is the key every earlier
+    export was hashed with. The Save wrote back a trimmed copy, which is a
+    different key: the next restart re-pseudonymised every patient."""
+    import json as _json
+    for padded in (SITE_KEY + "\n", "  " + SITE_KEY + " ", "  "):
+        srv, _, c = make(_tmp(), token=TOKEN)
+        srv.cfg.deid["secret"] = padded
+        _login(c)
+        body = c.get("/api/config").get_json()
+        assert body["deid"]["secret_set"] is bool(padded.strip())
+        r = c.post("/api/config", json=body, headers=WRITE)
+        assert r.status_code == 200, r.data
+        assert srv.cfg.deid["secret"] == padded, repr(padded)
+        if padded.strip():
+            # an echo of the trimmed key is the same key, and keeps the stored one
+            body["deid"]["secret"] = padded.strip()
+            assert c.post("/api/config", json=body, headers=WRITE).status_code == 200
+            assert srv.cfg.deid["secret"] == padded, repr(padded)
+        with open(srv.cfg.path, "r", encoding="utf-8") as fh:
+            assert _json.load(fh)["deid"]["secret"] == padded, repr(padded)
+
+
 def test_a_save_cannot_set_the_site_key_either():
     srv, _, c = make(_tmp(), token=TOKEN)
     srv.cfg.deid["secret"] = SITE_KEY
@@ -1635,6 +1658,53 @@ def test_sigterm_unwinds_instead_of_killing():
             raise AssertionError("SIGTERM handler did not raise KeyboardInterrupt")
     finally:
         _signal.signal(_signal.SIGTERM, previous)
+
+
+def test_closing_stdin_stops_serve_cleanly_with_exit_with_stdin():
+    """The desktop shell stops its engine by closing the engine's stdin. On
+    Windows Node's kill() is TerminateProcess, so the SIGTERM path above never
+    runs there and every tray Quit skipped PacsServer.shutdown(). Before the
+    fix nothing watched stdin, the engine kept running and this timed out.
+
+    A real process, because the point is the whole unwind: the reader thread
+    interrupts the main thread, Werkzeug returns, cmd_serve's finally runs and
+    the process exits 0."""
+    import socket
+    import subprocess
+
+    d = _tmp()
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "pacs", "-c", os.path.join(d, "config.json"),
+         "serve", "--exit-with-stdin", "--host", "127.0.0.1", "--port", str(port)],
+        cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        deadline = time.monotonic() + 60
+        up = False
+        while time.monotonic() < deadline and proc.poll() is None:
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=1):
+                    up = True
+                    break
+            except OSError:
+                time.sleep(0.2)
+        assert up, "the dashboard never came up: " + proc.stdout.read().decode(errors="replace")
+        proc.stdin.close()
+        try:
+            code = proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            raise AssertionError("closing stdin did not stop the engine")
+        out = proc.stdout.read().decode(errors="replace")
+        assert code == 0, out
+        assert "Traceback" not in out, out
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
 
 
 # ---------------------------------------------------------------- CLI

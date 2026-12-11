@@ -2524,13 +2524,20 @@ listener ports, so the dashboard and the receiver can no longer be saved onto on
 
 `list of strings` · default `[]`
 
-While the dashboard runs without a credential (loopback, no token, no profiles), a
-request whose `Host` header is not a loopback name (`localhost`, `127.x`, `::1`), the
-bind address or one of these names is refused with `421`. That is what stops a
-DNS-rebinding web page — which is same-origin to its own name and can set any header —
-from reading the config, rewriting it or shutting the engine down. With a token or
-profiles in force the check stays out of the way: the attacker's origin holds no
-credential.
+While getting into the dashboard needs no secret, a request whose `Host` header is not
+a loopback name (`localhost`, `127.x`, `::1`), the bind address or one of these names is
+refused with `421`. That is what stops a DNS-rebinding web page — which is same-origin to
+its own name and can set any header — from reading the config, rewriting it or shutting
+the engine down. "No secret" means no token and no profiles, or, on a loopback bind, any
+enabled profile without a password: picking an open profile asks for nothing, so a token
+set beside it does not turn the check off. A same-host proxy that is not marked with
+`web.behind_proxy`, or a LAN or hosts-file name for a loopback bind, has to be listed here.
+
+A network bind, and a loopback bind with `web.behind_proxy` on, are left out of the check
+once a token or profiles are in force: there an open profile may only read (validation
+refuses one that can change anything), and the public name the proxy forwards is the
+legitimate one. Without a token or profiles a proxied install still needs its public name
+here, which also publishes it unauthenticated: set a token instead.
 
 ### `web.update_check`
 
@@ -2580,7 +2587,11 @@ non-loopback `web.host`.
 
 Behind a proxy, set `web.auth_token` too. The engine only demands a token when `web.host`
 is not loopback, and behind a proxy it is, so it cannot know that the proxy has put it on
-the network.
+the network. Everything else that asks "can people off this machine reach it?" does count
+this as off-box: an open profile may only read (a Save with an open profile that can change
+anything is refused), the preset seeding locks the write-capable presets as it does on a
+LAN bind, and the `web.allowed_hosts` check steps aside once a token or profiles are in
+force, so the public name the proxy forwards is answered.
 
 ### `web.editor_url`
 

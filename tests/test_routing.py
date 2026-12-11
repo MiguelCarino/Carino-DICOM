@@ -3023,6 +3023,20 @@ def test_a_failed_save_cannot_roll_back_over_a_save_that_already_landed():
                 on_disk["scp"]["aet"], srv.cfg.data["scp"]["aet"])
 
 
+def test_a_padded_destination_name_still_gets_its_deidentify_rule():
+    # Hand-edited config.json: the same "Research " on the node and in the rule.
+    # Compared untrimmed on one side, the rule never resolved and the study
+    # reached Research identified through the all-destinations fallback.
+    r = router([rule("res", ["Research "], deid=True, modality="MR")],
+               enabled=["PACS", "Research "])
+    for modality in ("MR", "CT"):
+        d = r._evaluate(attrs(modality=modality))[0]
+        assert "Research " in d.destinations
+        assert d.needs_deid("Research ") or "Research " in d.held, (modality, d)
+    d = r._evaluate(attrs(modality="MR"))[0]
+    assert d.destinations == ("Research ",) and not d.unresolved
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):

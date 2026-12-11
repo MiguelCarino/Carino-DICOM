@@ -284,13 +284,25 @@ const ENGINE_SERVICE_LABEL = {
   "receiver": "Receiver", "print receiver": "Print receiver", "RIS listener": "Emergency RIS",
   "worklist SCP": "Worklist", "Query/Retrieve SCP": "Query/Retrieve", "watcher": "Auto-send",
 };
+// A Save is stored before it is applied, so "it did not all apply" is a 200 with `failed` (a
+// listener that did not come back) and, when applying stopped part-way, `warning` and a "configuration"
+// entry. That is the one signal for a service nothing else on the dashboard draws (a worklist serving
+// outage orders on a port it could not bind), so it is said in red and named, never a green "Saved.".
 function savedSummary(r) {
-  const names = (list) => (list || []).map((x) => T(ENGINE_SERVICE_LABEL[x] || x)).join(", ");
+  const label = (x) => (x === "configuration" ? T("Applying the settings") : T(ENGINE_SERVICE_LABEL[x] || x));
+  const names = (list) => (list || []).map(label).join(", ");
   const parts = [];
   if (r && r.stopped && r.stopped.length) parts.push(TF("{services} stopped", { services: names(r.stopped) }));
   if (r && r.started && r.started.length) parts.push(TF("{services} started", { services: names(r.started) }));
   if (r && r.restarted && r.restarted.length) parts.push(TF("{services} restarted", { services: names(r.restarted) }));
-  return parts.length ? TF("Saved — {changes}", { changes: parts.join("; ") }) : T("Saved.");
+  const failed = (r && Array.isArray(r.failed) ? r.failed : []).filter((f) => f && typeof f === "object");
+  if (!failed.length && r && r.warning) failed.push({ service: "configuration", error: String(r.warning) });
+  if (failed.length) {
+    const failures = failed.map((f) => label(String(f.service || "")) + (f.error ? ": " + f.error : "")).join("; ");
+    const text = TF("Saved, but not everything applied — {failures}", { failures });
+    return { text: parts.length ? text + " (" + parts.join("; ") + ")" : text, ok: false };
+  }
+  return { text: parts.length ? TF("Saved — {changes}", { changes: parts.join("; ") }) : T("Saved."), ok: true };
 }
 
 async function saveConfig() {
@@ -311,7 +323,8 @@ async function saveConfig() {
     await refreshEtagAfterOwnWrite(null, etag || true);
     settingsDirty = false;
     showStale(false);
-    flashNote(savedSummary(r), true);
+    const summary = savedSummary(r);
+    flashNote(summary.text, summary.ok, summary.ok ? undefined : { warn: true });
     pollStatus();
     return true;
   } catch (e) {
@@ -456,9 +469,16 @@ function wireDropZones() {
       const info = droppedFolder(e);
       if (!info.path) { flashNote(T("Folder drop needs the desktop app (browsers hide the path)."), false); return; }
       if (info.isDir === false) { flashNote(T("Please drop a folder, not a file."), false); return; }
-      $(z.input).value = info.path;
-      await saveConfig();
-      flashNote(TF("{label} folder → {path}", { label: T(z.label), path: info.path }), true);
+      const input = $(z.input), before = input.value;
+      input.value = info.path;
+      // Success is said only if the Save went through; saveConfig has already said why it did not.
+      if (await saveConfig()) {
+        flashNote(TF("{label} folder → {path}", { label: T(z.label), path: info.path }), true);
+      } else if (configReadOnly) {
+        input.value = before;           // nothing can be saved here, so the old folder stays shown
+      } else {
+        settingsDirty = true;           // on screen and not saved: an unsaved edit like a typed one
+      }
     });
   });
 }

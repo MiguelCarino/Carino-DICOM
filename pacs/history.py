@@ -297,16 +297,42 @@ def delete_all(root: str, skip=()) -> int:
     if not root or not os.path.isdir(root):
         return 0
     skip_abs = [os.path.realpath(d) for d in skip if d]
+    skip_lex = [os.path.abspath(d) for d in skip if d]
     removed = 0
     for name in os.listdir(root):
         if name.startswith("."):        # keep .carinopacs_state.json etc.
             continue
         p = os.path.join(root, name)
         ap = os.path.realpath(p)
-        if ap in skip_abs:
+        # The skip list first, links included: outgoing/sent may itself be a
+        # link to a bigger disk, configured as the sent archive. Removing it
+        # would orphan the archive and the next move would makedirs an empty
+        # local one in its place. Matching is all it gets: it is kept, never
+        # followed.
+        lp = os.path.abspath(p)
+        if ap in skip_abs or lp in skip_lex:
             continue
-        if any(d.startswith(ap + os.sep) for d in skip_abs) and os.path.isdir(p):
-            removed += delete_all(p, skip_abs)
+        if os.path.islink(p):
+            # A link the configured path goes through (outgoing/queue -> a
+            # bigger disk, pending = outgoing/queue/pending) is kept as well,
+            # and not followed: removing it would take the pending tree with
+            # it. Its own path is what counts, never where it leads, so a
+            # planted link is never above a configured folder.
+            if any(d.startswith(lp + os.sep) for d in skip_lex):
+                continue
+            # The link goes, never what it points at. Anyone who can write the
+            # drop folder can plant one, and following it into a folder that
+            # holds the sent or pending tree used to empty that folder "around"
+            # them: the received storage and config.json beside them included.
+            try:
+                os.remove(p)
+                removed += 1
+            except OSError:
+                pass
+            continue
+        if (any(d.startswith(ap + os.sep) for d in skip_abs)
+                or any(d.startswith(lp + os.sep) for d in skip_lex)) and os.path.isdir(p):
+            removed += delete_all(p, list(skip_abs) + skip_lex)
             continue
         try:
             if os.path.isdir(p):

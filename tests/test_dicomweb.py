@@ -996,6 +996,140 @@ def test_cors_is_off_until_an_origin_is_configured():
         env.close()
 
 
+def test_metadata_survives_an_instance_with_a_malformed_number():
+    """One non-conforming IS/DS value must not cost the whole study its metadata.
+
+    Modalities send a decimal comma in DS ("1,5"); C-STORE stores it as it is
+    and pydicom reads it, but to_json_dict raised on it, and that error was
+    outside the per-instance try: the study's metadata answered 500 and a
+    viewer could not open any of it."""
+    env = Env()
+    try:
+        seed = _seed(env)
+        bad = seed["ct"][0]
+        path = env.server.index.get_instance_path(bad.SOPInstanceUID)
+        bad.SliceThickness = "1.5"
+        _save(bad, path)
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        good_elem = b"\x18\x00\x50\x00DS\x04\x001.5 "
+        assert raw.count(good_elem) == 1
+        with open(path, "wb") as fh:
+            fh.write(raw.replace(good_elem, b"\x18\x00\x50\x00DS\x04\x001,5 "))
+
+        objs = _get_json(env.client.get(f"/dicom-web/studies/{seed['ct_study']}/metadata"))
+        assert len(objs) == 3
+        mine = [o for o in objs if o["00080018"]["Value"] == [bad.SOPInstanceUID]]
+        # The instance is still there; only the attribute that cannot be
+        # written as a JSON number is left out.
+        assert len(mine) == 1 and "00180050" not in mine[0]
+        assert mine[0]["00100010"]["Value"] == [{"Alphabetic": "Smith^John"}]
+        assert len(_get_json(env.client.get(
+            f"/dicom-web/studies/{seed['ct_study']}/series/{seed['ct_series']}/metadata"))) == 2
+    finally:
+        env.close()
+
+
+def test_qido_uid_list_accepts_commas():
+    """PS3.18 8.3.4.1: a UID list may be comma-separated. It used to reach the
+    index as one UID that matched nothing: 204 for two studies we hold."""
+    env = Env()
+    try:
+        seed = _seed(env)
+        c = env.client
+        both = {seed["ct_study"], seed["mr_study"]}
+        for sep in (",", "\\", ", "):
+            got = _get_json(c.get(f"/dicom-web/studies?StudyInstanceUID="
+                                  f"{seed['ct_study']}{sep}{seed['mr_study']}"))
+            assert {o["0020000D"]["Value"][0] for o in got} == both, sep
+        # Repeated parameters, one of them itself a list.
+        got = _get_json(c.get(f"/dicom-web/studies?StudyInstanceUID={seed['ct_study']}"
+                              f"&StudyInstanceUID={seed['mr_study']},1.2.3.4"))
+        assert {o["0020000D"]["Value"][0] for o in got} == both
+        # Series and instance levels take lists the same way.
+        got = _get_json(c.get(f"/dicom-web/series?SeriesInstanceUID="
+                              f"{seed['ct_series']},{seed['mr_series']}"))
+        assert {o["0020000E"]["Value"][0] for o in got} == {seed["ct_series"], seed["mr_series"]}
+        sops = [seed["ct"][0].SOPInstanceUID, seed["mr"].SOPInstanceUID]
+        got = _get_json(c.get("/dicom-web/instances?SOPInstanceUID=" + ",".join(sops)))
+        assert sorted(o["00080018"]["Value"][0] for o in got) == sorted(sops)
+        # A trailing comma is not a second, empty UID.
+        assert len(_get_json(c.get(
+            f"/dicom-web/studies?StudyInstanceUID={seed['ct_study']},"))) == 1
+    finally:
+        env.close()
+
+
+class _FlaskBefore31:
+    """Make flask.Request.max_content_length what it was before Flask 3.1: a
+    read-only property over the app's MAX_CONTENT_LENGTH. requirements.txt
+    allows flask>=2.2, and on those versions assigning it raises."""
+
+    def __enter__(self):
+        import flask.wrappers
+        from flask import current_app
+        self.cls = flask.wrappers.Request
+        self.had = "max_content_length" in self.cls.__dict__
+        self.orig = self.cls.__dict__.get("max_content_length")
+        self.cls.max_content_length = property(
+            lambda self: current_app.config.get("MAX_CONTENT_LENGTH"))
+        return self
+
+    def __exit__(self, *exc):
+        if self.had:
+            self.cls.max_content_length = self.orig
+        else:
+            del self.cls.max_content_length
+
+
+def test_stow_works_where_the_request_limit_is_read_only():
+    """STOW answered 500 for every upload on Flask 2.2-3.0, and its size limit
+    must still hold there: the read is bounded by dicomweb itself."""
+    import socket
+    from pacs import dicomweb
+
+    env = LiveEnv()
+    original = dicomweb._STOW_MAX_BYTES
+    try:
+        with _FlaskBefore31():
+            ds = make_dataset(rows=4, cols=4)
+            r = env.client.post("/dicom-web/studies", data=_stow_body([_as_bytes(ds)]),
+                                content_type='multipart/related; type="application/dicom"; '
+                                             'boundary=carinotest')
+            assert r.status_code == 200, r.get_data(as_text=True)[:300]
+            assert env.server.index.get_instance_path(ds.SOPInstanceUID)
+
+            three = [make_dataset(rows=4, cols=4) for _ in range(3)]
+            body = _stow_body([_as_bytes(d) for d in three])
+            dicomweb._STOW_MAX_BYTES = len(_stow_body([_as_bytes(three[0])])) + 64
+            # Declared length over the limit.
+            r = env.client.post("/dicom-web/studies", data=body,
+                                content_type='multipart/related; type="application/dicom"; '
+                                             'boundary=carinotest')
+            assert r.status_code == 413, r.get_data(as_text=True)[:300]
+            # Chunked, so only the bounded read can catch it.
+            sock = socket.create_connection(("127.0.0.1", env.port), timeout=10)
+            sock.settimeout(10)
+            sock.sendall(_chunked_headers(env.port))
+            for i in range(0, len(body), 2048):
+                sock.sendall(_chunk(body[i:i + 2048]))
+            sock.sendall(b"0\r\n\r\n")
+            resp = _read_all(sock)
+            sock.close()
+            assert resp.startswith(b"HTTP/1.1 413"), resp[:200]
+            for d in three:
+                assert env.server.index.get_instance_path(d.SOPInstanceUID) is None
+            # A body of exactly the limit is still taken whole.
+            dicomweb._STOW_MAX_BYTES = len(_stow_body([_as_bytes(three[0])]))
+            r = env.client.post("/dicom-web/studies", data=_stow_body([_as_bytes(three[0])]),
+                                content_type='multipart/related; type="application/dicom"; '
+                                             'boundary=carinotest')
+            assert r.status_code == 200, r.get_data(as_text=True)[:300]
+    finally:
+        dicomweb._STOW_MAX_BYTES = original
+        env.close()
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

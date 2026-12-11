@@ -570,5 +570,202 @@ def test_a_hold_failure_does_not_stop_order_matching(monkeypatch):
         assert srv.orders.get(order["id"])["status"] == "closed"
 
 
+# ------------------------------------------- stop, start and the send ledger
+class GatedStore(FakeStore):
+    """A store whose first C-STORE blocks until the test lets it go: a send to
+    a dead node, or a big study, still on the wire when Stop is pressed."""
+
+    def __init__(self):
+        super().__init__()
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.threads = set()
+        self._first = True
+        self._mu = threading.Lock()
+
+    def __call__(self, dst, filepath, *a, **k):
+        with self._mu:
+            first, self._first = self._first, False
+            self.threads.add(threading.get_ident())
+        if first:
+            self.entered.set()
+            self.release.wait(10)
+        return super().__call__(dst, filepath, *a, **k)
+
+
+def _live_workers():
+    return [t for t in threading.enumerate() if t.name == "pacs-watcher" and t.is_alive()]
+
+
+def test_stop_then_start_during_a_slow_send_never_runs_two_watchers():
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = make_config(tmp, [dest("A", "10.0.0.1")])
+        cfg.data["scu"]["poll_interval"] = 0.1
+        files = [write_dicom(os.path.join(out_dir(cfg), f"s{i}", "a.dcm")) for i in range(3)]
+        w = watcher(cfg)
+        w._STOP_JOIN = 0.2              # the 5 s join times out, as it does on a dead node
+        store = GatedStore()
+        with fake_store(store):
+            w.start()
+            try:
+                assert store.entered.wait(10)
+                w.stop()
+                assert not w.running            # told to stop, even though still sending
+                w.start()                       # the operator presses Start again
+                assert w.running
+                store.release.set()
+                deadline = time.time() + 15
+                while time.time() < deadline:
+                    if all("A" in (w.state.peek(f) or {}).get("sent", []) for f in files):
+                        break
+                    time.sleep(0.05)
+                time.sleep(1.5)                 # a few more polls for any second worker
+                assert len(_live_workers()) == 1
+            finally:
+                w.stop()
+                store.release.set()
+        sent = sorted(c[3] for c in store.calls)
+        # Every file once. Two workers sharing the folder sent each one twice.
+        assert len(store.calls) == 3, store.calls
+        assert sent == ["a.dcm"] * 3
+        deadline = time.time() + 5
+        while _live_workers() and time.time() < deadline:
+            time.sleep(0.05)
+        assert not _live_workers()
+
+
+def test_a_stop_mid_pass_writes_what_it_delivered_to_disk():
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = make_config(tmp, [dest("A", "10.0.0.1")])
+        files = [write_dicom(os.path.join(out_dir(cfg), f"s{i}", "a.dcm")) for i in range(4)]
+        w = watcher(cfg)
+        store = FakeStore()
+
+        def stopping(dst, filepath, *a, **k):
+            if len(store.calls) == 1:
+                w._stop.set()               # Quit pressed during the second send
+            return store(dst, filepath, *a, **k)
+        with fake_store(stopping):
+            scan(w, 2)
+        assert len(store.calls) == 2
+        # What the next process start reads: nothing else saved it.
+        on_disk = SendState(w.state.path)
+        delivered = [f for f in files if "A" in (on_disk.peek(f) or {}).get("sent", [])]
+        assert len(delivered) == 2, delivered
+
+        # And a fresh watcher on the same folder sends only the other two.
+        w2 = watcher(cfg)
+        store2 = FakeStore()
+        with fake_store(store2):
+            scan(w2, 3)
+        assert len(store2.calls) == 2
+
+
+def test_stop_writes_the_ledger_before_it_returns():
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = make_config(tmp, [dest("A", "10.0.0.1")])
+        f = write_dicom(os.path.join(out_dir(cfg), "s", "a.dcm"))
+        w = watcher(cfg)
+        with fake_store(FakeStore()):
+            scan(w, 2)
+        # Delivered in memory, never written: the pass a quit interrupts.
+        w.state._dirty = True
+        os.remove(w.state.path)
+        w.stop()
+        assert "A" in SendState(w.state.path).peek(f)["sent"]
+
+
+def test_an_emptied_outgoing_folder_forgets_nothing():
+    # An unmounted share leaves its empty mount point behind, and _run makes a
+    # missing one again: the folder is there, every file in it looks gone.
+    # With on_success 'keep' forgetting them would re-send the lot when the
+    # share comes back, and drop the emergency pins.
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = make_config(tmp, [dest("A", "10.0.0.1")])
+        p = write_dicom(os.path.join(out_dir(cfg), "S1", "a.dcm"))
+        w = watcher(cfg)
+        store = FakeStore()
+        with fake_store(store):
+            scan(w, 2)
+            assert len(store.calls) == 1
+            w.state.pin(p, ["A"])
+            w.state.save()
+            aside = out_dir(cfg) + ".offline"
+            os.rename(out_dir(cfg), aside)       # the share dropped off
+            os.makedirs(out_dir(cfg))            # its empty mount point
+            scan(w, 2)
+            assert w.state.peek(p) is not None
+            assert w.state.peek(p).get("pin") == ["A"]
+            assert p in json.load(open(w.state.path))
+            os.rmdir(out_dir(cfg))
+            os.rename(aside, out_dir(cfg))       # and came back, same files
+            scan(w, 3)
+        assert len(store.calls) == 1
+
+
+def test_forget_gone_keeps_a_record_it_could_not_check(monkeypatch):
+    # EIO, ESTALE or a folder it may not read say nothing about the file:
+    # only a plain "no such file" lets the record go.
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = make_config(tmp, [dest("A", "10.0.0.1")])
+        p = write_dicom(os.path.join(out_dir(cfg), "S1", "a.dcm"))
+        q = write_dicom(os.path.join(out_dir(cfg), "S2", "a.dcm"))
+        w = watcher(cfg)
+        with fake_store(FakeStore()):
+            scan(w, 2)
+        real = os.lstat
+
+        def flaky(path, *a, **k):
+            if os.path.abspath(path) == os.path.abspath(p):
+                raise OSError(5, "Input/output error", path)
+            if os.path.abspath(path) == os.path.abspath(q):
+                raise FileNotFoundError(2, "No such file or directory", path)
+            return real(path, *a, **k)
+        monkeypatch.setattr(os, "lstat", flaky)
+        assert w.forget_gone(out_dir(cfg)) == 1
+        assert w.state.peek(p) is not None
+        assert w.state.peek(q) is None
+
+
+def _outgoing_srv(tmp):
+    from pacs.config import Config
+    from pacs.server import PacsServer
+    cfg = Config(os.path.join(tmp, "config.json"))
+    cfg.data["scp"]["enabled"] = False
+    cfg.data["index"]["enabled"] = False
+    cfg.data["destinations"] = [dest("A", "10.0.0.1")]
+    cfg.data["scu"]["on_success"] = "keep"
+    cfg.data["deid"]["profile"] = "off"
+    cfg.save()
+    return PacsServer(cfg)
+
+
+@pytest.mark.parametrize("how", ["one", "all"])
+def test_deleting_an_outgoing_study_forgets_that_it_was_sent(how):
+    with tempfile.TemporaryDirectory() as tmp:
+        srv = _outgoing_srv(tmp)
+        try:
+            study = os.path.join(srv.cfg.resolved("scu", "watch_dir"), "S1")
+            p = write_dicom(os.path.join(study, "a.dcm"))
+            keep = os.path.join(tmp, "copy.dcm")
+            shutil.copy2(p, keep)
+            store = FakeStore()
+            with fake_store(store):
+                scan(srv.watcher, 2)
+                assert len(store.calls) == 1
+                res = (srv.delete_study("outgoing", study) if how == "one"
+                       else srv.delete_all_studies("outgoing"))
+                assert res["ok"], res
+                assert srv.watcher.state.peek(p) is None
+                assert p not in SendState(srv.watcher.state.path).all_entries()
+                # Put back to be sent again (Auto-send is not running in between).
+                os.makedirs(study, exist_ok=True)
+                shutil.copy2(keep, p)
+                scan(srv.watcher, 3)
+            assert len(store.calls) == 2, store.calls
+        finally:
+            srv.shutdown()
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))

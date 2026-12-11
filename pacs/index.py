@@ -14,6 +14,7 @@ that is still on disk; losing the database costs a rescan, never an image.
 
 from __future__ import annotations
 
+import json
 import os
 import queue
 import sqlite3
@@ -337,8 +338,13 @@ def _term(col: str, kind: str, raw: Any) -> Optional[tuple[str, list]]:
         # empty value — including the rows where the attribute is absent.
         return None
 
-    frags: list[str] = []
-    params: list[Any] = []
+    # Each wildcard or range value is its own fragment; every exact value goes
+    # into ONE list per column (see _exact_in). One "col = ?" per value joined
+    # by OR made the expression as deep as the list was long, and SQLite
+    # refuses a tree 1000 deep: an IMAGE-level C-MOVE naming the 1000+ SOP
+    # Instance UIDs of a CT series failed outright.
+    frags: list[tuple[str, list]] = []
+    exact: list[Any] = []
     for v in values:
         if kind in ("date", "time"):
             norm = _norm_date if kind == "date" else _cmp_time
@@ -347,71 +353,99 @@ def _term(col: str, kind: str, raw: Any) -> Optional[tuple[str, list]]:
             if rng is not None:
                 lo, hi = norm(rng[0]), norm(rng[1])
                 if lo and hi:
-                    frags.append(f"({expr} BETWEEN ? AND ? AND {col} != '')")
-                    params += [lo, hi]
+                    frags.append((f"({expr} BETWEEN ? AND ? AND {col} != '')", [lo, hi]))
                 elif lo:
-                    frags.append(f"({expr} >= ? AND {col} != '')")
-                    params.append(lo)
+                    frags.append((f"({expr} >= ? AND {col} != '')", [lo]))
                 elif hi:
-                    frags.append(f"({expr} <= ? AND {col} != '')")
-                    params.append(hi)
+                    frags.append((f"({expr} <= ? AND {col} != '')", [hi]))
                 continue
             if "*" in v or "?" in v:
-                frags.append(f"{col} LIKE ? ESCAPE '\\'")
-                params.append(_like_pattern(v))
+                frags.append((f"{col} LIKE ? ESCAPE '\\'", [_like_pattern(v)]))
             else:
-                frags.append(f"{expr} = ?")
-                params.append(norm(v))
+                exact.append(norm(v))
         elif kind == "num":
             if "*" in v or "?" in v:
-                frags.append(f"CAST({col} AS TEXT) LIKE ? ESCAPE '\\'")
-                params.append(_like_pattern(v))
+                frags.append((f"CAST({col} AS TEXT) LIKE ? ESCAPE '\\'", [_like_pattern(v)]))
             else:
                 n = _norm_num(v)
                 if n is None:
-                    frags.append("0")           # unparseable number matches nothing
+                    frags.append(("0", []))     # unparseable number matches nothing
                 else:
-                    frags.append(f"{col} = ?")
-                    params.append(n)
+                    exact.append(n)
         elif kind == "uid":
             # UIDs are case-sensitive by definition; everything else in DICOM
             # matching is not, and every real-world sender assumes it is not.
             if "*" in v or "?" in v:
-                frags.append(f"{col} GLOB ?")
-                params.append(v.replace("[", "[[]"))
+                frags.append((f"{col} GLOB ?", [v.replace("[", "[[]")]))
             else:
-                frags.append(f"{col} = ?")
-                params.append(v)
+                exact.append(v)
         elif kind == "pn":
             # PN is the one VR whose matching may ignore case (C.2.2.2.1), and
             # trailing empty components are the same name (PS3.5 6.2):
             # 'DOE^JANE^^^' is 'DOE^JANE'.
             if "*" in v or "?" in v:
-                frags.append(f"{col} LIKE ? ESCAPE '\\'")
-                params.append(_like_pattern(v))
+                frags.append((f"{col} LIKE ? ESCAPE '\\'", [_like_pattern(v)]))
             else:
-                frags.append(f"(rtrim({col}, '^=') = ? COLLATE NOCASE)")
-                params.append(_pn_norm(v))
+                exact.append(_pn_norm(v))
         elif kind == "cs":
             if "*" in v or "?" in v:
-                frags.append(f"{col} LIKE ? ESCAPE '\\'")
-                params.append(_like_pattern(v))
+                frags.append((f"{col} LIKE ? ESCAPE '\\'", [_like_pattern(v)]))
             else:
-                frags.append(f"{col} = ? COLLATE NOCASE")
-                params.append(v)
+                exact.append(v)
         else:  # text: case-SENSITIVE (PS3.4 C.2.2.2.1 / C.2.2.2.4)
             # PatientID 'ab123' and 'AB123' are two patients. Matching them
             # case-insensitively pulled another patient's studies into a C-FIND
             # and a PATIENT-level C-MOVE.
             if "*" in v or "?" in v:
-                frags.append(f"{col} GLOB ?")
-                params.append(v.replace("[", "[[]"))
+                frags.append((f"{col} GLOB ?", [v.replace("[", "[[]")]))
             else:
-                frags.append(f"{col} = ?")
-                params.append(v)
+                exact.append(v)
+    if exact:
+        frags.append(_exact_in(col, kind, exact))
     if not frags:
         return None
-    return ("(" + " OR ".join(frags) + ")", params)
+    return _or_tree(frags)
+
+
+def _exact_in(col: str, kind: str, values: list) -> tuple[str, list]:
+    """The exact-value half of a filter: ``expr = ?`` for one value, and for a
+    list ``expr IN (SELECT value FROM json_each(?))``. The list travels as ONE
+    JSON parameter, so neither SQLite's expression depth (1000) nor its bound
+    parameter limit (999 on older builds) caps how many UIDs a query may name.
+    The collation sits on the left operand, which is the side SQLite takes it
+    from for an IN."""
+    if kind == "time":
+        expr = _time_expr(col)
+    elif kind == "pn":
+        # The column is normalised the same way _pn_norm normalises the query
+        # value. rtrim alone only trims the end of the whole string, so a name
+        # padded inside a group ('YAMADA^TAROU^^^=山田^太郎^^^', as some CJK
+        # equipment writes it) never matched, not even its own exact value.
+        # pn_norm is a Python function and costs a call per row, so it only
+        # runs on names that have such padding ('^' just before '='); for the
+        # rest rtrim gives the same answer.
+        expr = (f"(CASE WHEN instr({col}, '^=') THEN pn_norm({col}) "
+                f"ELSE rtrim({col}, '^=') END) COLLATE NOCASE")
+    elif kind == "cs":
+        expr = f"{col} COLLATE NOCASE"
+    else:
+        expr = col
+    if len(values) == 1:
+        return f"({expr} = ?)", [values[0]]
+    return f"({expr} IN (SELECT value FROM json_each(?)))", [json.dumps(values)]
+
+
+def _or_tree(frags: list[tuple[str, list]]) -> tuple[str, list]:
+    """OR the fragments together as a balanced tree. A flat "a OR b OR c ..."
+    is a tree as deep as the list is long, and SQLite refuses one 1000 deep;
+    nested in halves, 1000 wildcard values are only about 10 levels deep."""
+    if len(frags) == 1:
+        sql, params = frags[0]
+        return f"({sql})", list(params)
+    mid = len(frags) // 2
+    lsql, lp = _or_tree(frags[:mid])
+    rsql, rp = _or_tree(frags[mid:])
+    return f"({lsql} OR {rsql})", lp + rp
 
 
 def _build(where: _Where, filters: Optional[dict], levels: set, subquery_key: str = "",
@@ -515,6 +549,9 @@ class InstanceIndex:
         conn = sqlite3.connect(self.path, timeout=30.0, isolation_level=None,
                                check_same_thread=not self.memory)
         conn.row_factory = sqlite3.Row
+        # Exact PatientName matching calls this (see _exact_in). Every
+        # connection needs it, since each thread opens its own.
+        conn.create_function("pn_norm", 1, _pn_norm, deterministic=True)
         try:
             if not self.memory:
                 conn.execute("PRAGMA journal_mode=WAL")
@@ -960,9 +997,22 @@ class InstanceIndex:
                                  "AND name='scan_seen'").fetchone():
                     c.execute("CREATE TEMP TABLE scan_seen (path TEXT PRIMARY KEY)")
                     restarted = True
+                # A file read during the walk may have been deleted since (a
+                # study deleted from the dashboard, a file the watcher moved to
+                # sent), and its row removed already. Every remover deletes the
+                # file BEFORE it drops the row, and both the row removal and
+                # this check hold the write lock, so a file still present here
+                # is one whose removal (if any) comes after this insert and
+                # will take the row with it. A file gone here is not written,
+                # and is left out of "seen" so the purge clears any old row.
+                gone = set()
                 for r in pending:
+                    if not os.path.exists(r[0]):
+                        gone.add(r[0])
+                        continue
                     c.execute(_INSERT, r)
-                c.executemany("INSERT OR IGNORE INTO scan_seen (path) VALUES (?)", seen)
+                c.executemany("INSERT OR IGNORE INTO scan_seen (path) VALUES (?)",
+                              [s for s in seen if s[0] not in gone] if gone else seen)
             try:
                 self._write(work)
             except sqlite3.Error:
