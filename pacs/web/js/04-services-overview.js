@@ -235,7 +235,7 @@ function renderOverview(s) {
   const note = $("ovSetupNote");
   if (note) note.hidden = !setup.needed;
 
-  setAtomic("ovIp", hostIps(s).join(" · "));
+  renderOvIps(hostIps(s));
   // Flag a stopped receiver so nobody points a modality at a dead port.
   setAtomic("ovAetPort", rx.aet
     ? rx.aet + ":" + rx.port + (rx.running ? "" : " · " + T("not listening"))
@@ -621,3 +621,39 @@ async function copyText(text) {
     window.prompt(T("Copy this:"), text);
   }
 }
+
+/* This machine › Address: a PC with Docker, VPNs or several NICs lists a dozen addresses, and one
+   line of them was cut off mid-number. Show the first (the one the navbar leads with) and "+N";
+   a click (or Enter) shows them all, one per line, and the tooltip always has the full list. */
+let ovIpsOpen = false;
+function renderOvIps(ips) {
+  const el = $("ovIp");
+  if (!el) return;
+  const all = ips.join(" · ");
+  el.title = dash(all);
+  const more = ips.length > 1;
+  el.classList.toggle("ov-ips-more", more);
+  el.classList.toggle("open", more && ovIpsOpen);
+  if (more) {
+    el.setAttribute("role", "button");
+    el.tabIndex = 0;
+    el.setAttribute("aria-expanded", ovIpsOpen ? "true" : "false");
+  } else {
+    el.removeAttribute("role");
+    el.removeAttribute("tabindex");
+    el.removeAttribute("aria-expanded");
+  }
+  el.textContent = !ips.length ? dash("") : !more ? ips[0]
+    : ovIpsOpen ? ips.join("\n") : ips[0] + "  +" + (ips.length - 1);
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const el = $("ovIp");
+  if (!el) return;
+  const flip = () => {
+    if (!el.classList.contains("ov-ips-more")) return;
+    ovIpsOpen = !ovIpsOpen;
+    if (lastStatus) renderOvIps(hostIps(lastStatus));
+  };
+  el.addEventListener("click", flip);
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+});

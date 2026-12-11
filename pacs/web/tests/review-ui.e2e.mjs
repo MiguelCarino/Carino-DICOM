@@ -5,7 +5,8 @@
  * Each block below is one finding, and each check failed before its fix:
  *   1. a #devpeer link (reload, bookmark) landed on Home on a --dev-peer build;
  *   2. the log view went quiet after an engine restart (its line numbers start again);
- *   3. two log polls in flight at once drew every line twice;
+ *   3. two log polls in flight at once drew every line twice (and the log is polled fast only
+ *      while it is on screen);
  *   4. a failed background Pending refresh wiped the rows being typed into;
  *   5. a language switch mid-edit relabelled "Save changes" back to "Queue order";
  *   6. a failed worklist Clear said nothing (an unhandled rejection);
@@ -246,6 +247,10 @@ async function main() {
   await cdp.eval("stopPollers(); 1");
   await sleep(300);
 
+  // The log is fetched fast only while it is on screen (js/06-logs.js logInView): read it there.
+  await cdp.eval("goTo('dlgActivity', 'logs'); 1");
+  await sleep(800);
+
   /* ---- 2. log after an engine restart --------------------------------- */
   // A restart is a newest line number below ours; a huge logSeq is exactly that state.
   const before = await cdp.eval("document.querySelectorAll('#log .line').length");
@@ -279,6 +284,27 @@ async function main() {
   check(dup.lines === dup.distinct && dup.lines > 0,
         "two log polls in flight draw each line once: " + JSON.stringify(dup));
   await cdp.eval("window.fetch = window.__realFetch; 1");
+
+  /* ---- 3b. no fast log poll while nobody can see the log -------------- */
+  // Home with Recent activity folded: nothing within 15 s of the last fetch; unfolding fetches at once.
+  const quiet = await cdp.eval(`(async function () {
+    goTo('dlgServices');
+    document.getElementById('ovMore').open = false;
+    await new Promise((r) => setTimeout(r, 300));
+    let n = 0;
+    const real = window.fetch;
+    window.fetch = (url, init) => { if (String(url).indexOf('/api/log?') === 0) n += 1; return real(url, init); };
+    logPolledAt = Date.now();
+    await pollLog(); await pollLog(); await pollLog();
+    const hidden = n;
+    document.getElementById('ovMore').open = true;
+    await new Promise((r) => setTimeout(r, 600));
+    const shown = n;
+    window.fetch = real;
+    return { hidden, shown };
+  })()`);
+  check(quiet.hidden === 0 && quiet.shown >= 1,
+        "the log is not polled while folded away, and is fetched when Recent activity opens: " + JSON.stringify(quiet));
 
   /* ---- 4. Pending: a failed background refresh keeps the typed rows ---- */
   await cdp.eval(`(function () {
