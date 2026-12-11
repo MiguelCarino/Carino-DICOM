@@ -119,16 +119,19 @@ def create_app(server: PacsServer) -> Flask:
     # and could read the config, rewrite it and shut the engine down. Such a
     # request carries the attacker's Host, so anything that is not a loopback
     # name, the bind address or an operator-listed web.allowed_hosts entry is
-    # refused (421) whenever no credential is required. With a token or
-    # profiles in force the attacker's origin holds no credential, so the
-    # check stays out of the way of LAN and proxy names.
+    # refused (421) whenever getting in needs no secret.
     #
-    # Except that an OPEN profile is a credential anybody can mint: the
-    # rebinding page reads the public picker and posts /api/login with the
-    # Administrator's id. The seeded presets ship open, so "profiles exist"
-    # used to switch this guard off at exactly the moment the box started to
-    # look protected. On a loopback bind with any enabled open profile the
-    # check therefore stays on. A network bind is left alone: validation
+    # That is not only "no token and no profiles". An OPEN profile is a
+    # credential anybody can mint: the rebinding page reads the public picker
+    # and posts /api/login with the Administrator's id, and a token set beside
+    # it changes nothing, since picking the profile does not ask for the
+    # token. The seeded presets ship open, so "profiles exist" used to switch
+    # this guard off at exactly the moment the box started to look protected.
+    # On a loopback bind with any enabled open profile the check therefore
+    # stays on, token or not, and a same-host proxy or a LAN or hosts-file
+    # name has to be listed in web.allowed_hosts. Only when every profile has
+    # a password (or there is just the token) does the attacker's origin hold
+    # nothing, and the check steps aside. A network bind is left alone: validation
     # already refuses an open profile that can change anything there, and a
     # read-only one (the waiting-room screen) is meant to be reachable by
     # whatever name the LAN uses.
@@ -2987,8 +2990,16 @@ def create_app(server: PacsServer) -> Flask:
     # full, and bury the records that matter under its own noise. The first
     # refusal from an address is still there, which is the trace worth
     # having; the rest repeat it.
+    #
+    # "Per source" alone is not a bound: one IPv6 host owns a whole /64 and
+    # can send every request from a new address. So an IPv6 source counts
+    # by its /64, and the whole table is also a budget: at most
+    # _ANON_MAX_RECORDS anonymous refusals reach the trail in any window,
+    # whatever addresses they come from. Past that they are dropped until
+    # the oldest record ages out; the table is never emptied to make room,
+    # which would have started every source's window over at once.
     _ANON_WINDOW = 60.0
-    _ANON_MAX_SOURCES = 1024
+    _ANON_MAX_RECORDS = 64
     _anon_noted: dict = {}
     _anon_lock = threading.Lock()
 
@@ -2999,19 +3010,33 @@ def create_app(server: PacsServer) -> Flask:
         return resp.status_code in (401, 421, 429) or \
             bool(request.environ.get("carino.gate_refused"))
 
+    def _anon_source(addr: str) -> str:
+        """The key a refusal is counted under: an IPv4 address as it is, an
+        IPv6 one by its /64 (what a single host or LAN is handed)."""
+        import ipaddress
+        try:
+            ip = ipaddress.ip_address(addr.split("%", 1)[0])
+        except ValueError:
+            return addr
+        if ip.version == 6:
+            if ip.ipv4_mapped is not None:
+                return str(ip.ipv4_mapped)
+            return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ip)
+
     def _anon_record_due(source: str) -> bool:
         now = time.monotonic()
+        key = _anon_source(source)
         with _anon_lock:
-            last = _anon_noted.get(source)
+            last = _anon_noted.get(key)
             if last is not None and now - last < _ANON_WINDOW:
                 return False
-            if len(_anon_noted) >= _ANON_MAX_SOURCES:
-                for key in [k for k, t in _anon_noted.items() if now - t >= _ANON_WINDOW]:
-                    _anon_noted.pop(key, None)
-                if len(_anon_noted) >= _ANON_MAX_SOURCES:
-                    # Forgetting only costs one more record per address.
-                    _anon_noted.clear()
-            _anon_noted[source] = now
+            if len(_anon_noted) >= _ANON_MAX_RECORDS:
+                for k in [k for k, t in _anon_noted.items() if now - t >= _ANON_WINDOW]:
+                    _anon_noted.pop(k, None)
+                if len(_anon_noted) >= _ANON_MAX_RECORDS:
+                    return False        # this window's budget is spent
+            _anon_noted[key] = now
             return True
 
     def _audit_write(resp, action, **fields) -> None:

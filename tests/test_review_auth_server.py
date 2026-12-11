@@ -100,6 +100,23 @@ def test_a_rebound_name_cannot_log_in_to_an_open_preset_on_loopback():
     assert me.get("/api/config").status_code == 200
 
 
+def test_a_token_beside_an_open_preset_keeps_the_host_check_on():
+    """Picking an open profile does not ask for the token, so a token set
+    beside the open presets leaves a rebinding page as able to log in as
+    before. Such a setup answers a proxy or LAN name only once it is listed
+    in web.allowed_hosts."""
+    srv, app, ids = _with_profiles([], web__auth_token=TOKEN)
+    c = app.test_client()
+    r = c.post("/api/login", json={"profile": ids["Administrator"]}, headers=WRITE,
+               base_url=REBOUND)
+    assert r.status_code == 421
+    assert c.get("/api/status", base_url="http://pacs.lan:8042").status_code == 421
+    srv, app, ids = _with_profiles([], web__auth_token=TOKEN,
+                                   web__allowed_hosts=["pacs.lan"])
+    me = _login(app, ids["Administrator"], base_url="http://pacs.lan:8042")
+    assert me.get("/api/config", base_url="http://pacs.lan:8042").status_code == 200
+
+
 def test_every_profile_locked_leaves_the_host_check_out_of_the_way():
     """With no credential anyone can mint, a foreign origin holds nothing, so
     the check must not get in the way of a proxy or LAN name."""
@@ -179,6 +196,31 @@ def test_anonymous_refusals_do_not_fill_the_audit_trail():
         assert "A" * 300 not in str(rec)
     size = sum(os.path.getsize(f) for f in srv.audit.files())
     assert size < 20000
+
+
+def test_rotating_ipv6_addresses_in_one_64_count_as_one_source():
+    srv, app, c = make(_tmp(), token=TOKEN)
+    for i in range(200):
+        r = c.post("/api/shutdown", headers=WRITE,
+                   environ_base={"REMOTE_ADDR": f"2001:db8:1:2::{i + 1:x}"})
+        assert r.status_code == 401
+    assert len(_records(srv)) == 1
+
+
+def test_anonymous_refusals_from_many_addresses_are_capped_per_window():
+    """A source that rotates past the per-address throttle (a /48, a botnet)
+    still meets a ceiling on how much it can write, and the flood does not
+    reset the throttle for the addresses already counted."""
+    srv, app, c = make(_tmp(), token=TOKEN)
+    first = {"REMOTE_ADDR": "10.0.0.1"}
+    assert c.post("/api/shutdown", headers=WRITE, environ_base=first).status_code == 401
+    for i in range(2000):
+        c.post("/api/shutdown", headers=WRITE,
+               environ_base={"REMOTE_ADDR": f"2001:db8:{i:x}::1"})
+    n = len(_records(srv))
+    assert n <= 64, n
+    c.post("/api/shutdown", headers=WRITE, environ_base=first)
+    assert len(_records(srv)) == n
 
 
 def test_an_unknown_route_is_recorded_under_a_fixed_action():

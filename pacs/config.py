@@ -264,9 +264,12 @@ DEFAULTS: dict[str, Any] = {
         "tls_cert": "",         # server certificate chain (PEM); relative paths resolve against this file's folder
         "tls_key": "",          # its private key (PEM, unencrypted — the service starts unattended)
         "behind_proxy": False,  # true ONLY behind the reverse proxy in deploy/: trust its X-Forwarded-For/-Proto/-Host
-        # Extra Host names the dashboard answers to while no credential is
-        # required (loopback, no token): anything that is not a loopback name or
-        # one of these is refused, which is what stops a DNS-rebinding page.
+        # Extra Host names the dashboard answers to on a loopback bind while
+        # anyone can get in without a secret: no token and no profiles, or any
+        # enabled open (passwordless) profile, token or not. Anything that is
+        # not a loopback name or one of these is refused (421), which is what
+        # stops a DNS-rebinding page. A same-host proxy or a hosts-file name
+        # for a loopback dashboard with the open presets belongs here.
         "allowed_hosts": [],
     },
     "logs_dir": "./logs",       # dated log files (one per day) live here
