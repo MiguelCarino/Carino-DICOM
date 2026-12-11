@@ -142,5 +142,58 @@ def test_the_printer_as_a_whole_has_a_ceiling(monkeypatch):
     assert _n_set(scp, b, fb.box_uids[1], _gray(0), position=2) == 0
 
 
+# ------------------------------------------------------------ concurrency
+class _LockedOnly(dict):
+    """A film_boxes dict that fails if it is changed without the printer's
+    lock held: _reserve walks every association's film boxes under that lock,
+    so a change made outside it can land mid-walk in another thread and raise
+    "dictionary changed size during iteration"."""
+    def __init__(self, lock):
+        super().__init__()
+        self._lock = lock
+
+    def __setitem__(self, k, v):
+        assert self._lock.locked(), "film box added without the lock"
+        super().__setitem__(k, v)
+
+    def pop(self, *a):
+        assert self._lock.locked(), "film box removed without the lock"
+        return super().pop(*a)
+
+
+def test_film_boxes_change_only_under_the_lock():
+    printed = []
+    scp = P.PrintSCP(aet="PRINT", bind="127.0.0.1", port=1, log=LogBuffer(),
+                     on_output=lambda *a: printed.append(a))
+    a = _assoc()
+    job = scp._job(ns(assoc=a))
+    job.film_boxes = _LockedOnly(scp._lock)
+
+    def create():
+        attrs = Dataset()
+        attrs.ImageDisplayFormat = "STANDARD\\1,1"
+        ev = ns(assoc=a, attribute_list=attrs, context=ns(abstract_syntax=""),
+                request=ns(AffectedSOPClassUID=P.BasicFilmBox, AffectedSOPInstanceUID=""))
+        status, ds = scp._handle_n_create(ev)
+        assert status == 0
+        return ds.AffectedSOPInstanceUID
+
+    # N-CREATE then N-DELETE.
+    uid = create()
+    assert uid in job.film_boxes
+    scp._handle_n_delete(ns(assoc=a, request=ns(RequestedSOPInstanceUID=uid,
+                                                RequestedSOPClassUID=P.BasicFilmBox)))
+    assert uid not in job.film_boxes
+
+    # N-CREATE, fill it, then N-ACTION prints it and clears it.
+    uid = create()
+    box = job.film_boxes[uid].box_uids[0]
+    assert _n_set(scp, a, box, _gray(0), position=1) == 0
+    status, _ = scp._handle_n_action(ns(assoc=a, action_type=1, request=ns(
+        RequestedSOPInstanceUID=uid, RequestedSOPClassUID=P.BasicFilmBox, ActionTypeID=1)))
+    assert status == 0 and printed
+    assert uid not in job.film_boxes
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

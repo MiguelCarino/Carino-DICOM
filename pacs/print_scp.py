@@ -671,7 +671,10 @@ class PrintSCP:
                 item.ReferencedSOPClassUID = box_cls
                 item.ReferencedSOPInstanceUID = buid
                 seq.append(item)
-            job.film_boxes[film_uid] = fb
+            # Under the lock: _reserve sums every association's film boxes, and
+            # a dict growing under another thread's loop makes that loop raise.
+            with self._lock:
+                job.film_boxes[film_uid] = fb
             job.last_film = film_uid
             resp = Dataset()
             resp.ImageDisplayFormat = fmt
@@ -877,7 +880,8 @@ class PrintSCP:
         pj_uid = uid_gen()
         job.print_jobs.add(pj_uid)
         for f in films:
-            job.film_boxes.pop(f.uid, None)
+            with self._lock:       # see N-CREATE: _reserve reads these dicts
+                job.film_boxes.pop(f.uid, None)
             for buid, fuid in list(job.box_to_film.items()):
                 if fuid == f.uid:
                     job.box_to_film.pop(buid, None)
@@ -908,7 +912,8 @@ class PrintSCP:
             if sop_class == BasicFilmSession:
                 job.identity_hints = {}
                 job.session_label = ""
-        job.film_boxes.pop(target, None)
+        with self._lock:           # see N-CREATE: _reserve reads these dicts
+            job.film_boxes.pop(target, None)
         for buid, fuid in list(job.box_to_film.items()):
             if fuid == target:
                 job.box_to_film.pop(buid, None)
