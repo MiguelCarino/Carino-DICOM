@@ -45,6 +45,63 @@ mimetypes.add_type("application/wasm", ".wasm")
 _FIELD_AT_START = re.compile(r"^'?([a-z_]+(?:\.[a-z_]+)*)'?(?=[\s\[]|$)")
 _CONFIG_SECTIONS = frozenset(DEFAULTS) | {"destinations", "modalities"}
 
+
+class _CappedStream:
+    """A request body that raises RequestEntityTooLarge once more than `limit`
+    bytes have come through it, instead of quietly ending there: a body cut at
+    the limit would parse into a shorter form than the client sent."""
+
+    def __init__(self, stream, limit: int):
+        self._stream = stream
+        self._left = limit
+
+    def read(self, size: int = -1) -> bytes:
+        # One byte past what is left is asked for, so a body that goes over is
+        # seen as over rather than as one that ended exactly at the limit.
+        want = self._left + 1 if size is None or size < 0 else min(size, self._left + 1)
+        chunk = self._stream.read(want)
+        self._left -= len(chunk)
+        if self._left < 0:
+            raise RequestEntityTooLarge()
+        return chunk
+
+    def readline(self, size: int = -1) -> bytes:
+        want = self._left + 1 if size is None or size < 0 else min(size, self._left + 1)
+        line = self._stream.readline(want)
+        self._left -= len(line)
+        if self._left < 0:
+            raise RequestEntityTooLarge()
+        return line
+
+    def __iter__(self):
+        while True:
+            line = self.readline()
+            if not line:
+                return
+            yield line
+
+
+def _cap_request_body(limit: int) -> None:
+    """Bound this request's body to `limit` bytes before its form is parsed.
+
+    Flask 3.1 and later let a request raise its own max_content_length, and
+    werkzeug then enforces it while reading, which a check after parsing cannot
+    (Transfer-Encoding: chunked has no Content-Length to look at first). Before
+    3.1 the attribute is a read-only property over the app config, assigning it
+    raises AttributeError, and requirements.txt allows those versions: there
+    every upload answered 500. So where it cannot be set, the body is wrapped
+    here instead, before anything has read request.stream (which caches it)."""
+    try:
+        request.max_content_length = limit
+        return
+    except AttributeError:
+        pass
+    if request.content_length is not None and request.content_length > limit:
+        raise RequestEntityTooLarge()
+    req = request._get_current_object()
+    if "stream" not in req.__dict__:
+        req.__dict__["stream"] = _CappedStream(req.stream, limit)
+
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 # When frozen by PyInstaller the package modules live in the archive; the web/
 # assets are unpacked under _MEIPASS/pacs/web instead.
@@ -1603,9 +1660,10 @@ def create_app(server: PacsServer) -> Flask:
         if denied:
             return denied
         # Bounded before the form is parsed, as STOW-RS does (dicomweb.py):
-        # werkzeug enforces it while reading, which a check afterwards cannot.
-        request.max_content_length = _EYE_PHOTOS_MAX_BYTES
+        # the limit holds while the body is read, which a check afterwards
+        # cannot. _cap_request_body raises inside the try on its own path.
         try:
+            _cap_request_body(_EYE_PHOTOS_MAX_BYTES)
             oid = request.form.get("id")
             ups = request.files.getlist("file")
         except RequestEntityTooLarge:
@@ -1905,8 +1963,8 @@ def create_app(server: PacsServer) -> Flask:
         # Bounded before the form is parsed (werkzeug enforces it while
         # reading), like the eye-photo and STOW routes: up.read() holds the
         # whole upload in memory.
-        request.max_content_length = _ATTACH_MAX_BYTES
         try:
+            _cap_request_body(_ATTACH_MAX_BYTES)
             group = request.form.get("group", "received")
             path = _resolve_handle(request.form.get("path"))
             up = request.files.get("file")
