@@ -30,6 +30,7 @@ from pacs.ris import (  # noqa: E402
     RisListener,
     _decode_hl7,
     _parse_error_ack,
+    order_control,
     parse_order,
 )
 
@@ -117,6 +118,46 @@ def test_obr_without_orc_still_splits():
                               "OBR|1|PL1|F1|A^ONE", "OBR|2|PL2|F2|B^TWO"]) + "\r")
     got = [parse_order(g)["accession"] for g in m.order_groups()]
     assert got == ["F1", "F2"]
+
+
+ONE_ORC_TWO_OBRS = "\r".join([
+    MSH,
+    "PID|||P-1||DOE^JANE||19800101|F",
+    "ORC|NW|PL1|F1",
+    "OBR|1|PL1|F1|CT1^CT HEAD|||20260809093000|||||||||REF^DOC||||||||CT",
+    "OBR|2|PL2|F2|CT2^CT CHEST|||20260809100000|||||||||REF^DOC||||||||CT",
+]) + "\r"
+
+
+def test_obrs_under_one_orc_keep_its_order_control():
+    """One ORC carrying several OBRs: every OBR is under that ORC's control
+    code, so a cancel cancels them all and never files a new order."""
+    m = HL7Message(ONE_ORC_TWO_OBRS.replace("ORC|NW", "ORC|CA"))
+    groups = m.order_groups()
+    assert [order_control(g) for g in groups] == ["CA", "CA"]
+    # The ORC's own numbers belong to the first order, not the copied one.
+    assert [parse_order(g)["placer_order_number"] for g in groups] == ["PL1", "PL2"]
+    assert [parse_order(g)["accession"] for g in groups] == ["F1", "F2"]
+
+
+def test_a_cancel_with_one_orc_and_two_obrs_files_no_new_order():
+    s = store()
+    lis = listener(s)
+    lis._process(ONE_ORC_TWO_OBRS.encode(), "test")
+    assert s.counts()["open"] == 2
+    for code in ("CA", "DC", "OC"):
+        lis._process(ONE_ORC_TWO_OBRS.replace("ORC|NW", f"ORC|{code}").encode(), "test")
+        assert s.counts()["open"] == 0
+    assert lis.order_count == 2
+    assert lis.cancelled_count == 2
+
+
+def test_a_cancel_of_unknown_orders_puts_nothing_on_the_worklist():
+    s = store()
+    lis = listener(s)
+    lis._process(ONE_ORC_TWO_OBRS.replace("ORC|NW", "ORC|CA").encode(), "test")
+    assert s.counts()["open"] == 0
+    assert lis.order_count == 0
 
 
 def test_a_single_group_message_is_itself():

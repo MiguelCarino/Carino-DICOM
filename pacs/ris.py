@@ -315,16 +315,33 @@ class HL7Message:
         whole message had been accepted.
 
         A group starts at each ORC, or at an OBR when the current group already
-        has one (a sender that leaves ORC out). The segments before the first
-        group (MSH, PID, PV1…) belong to every group. A message with at most
-        one group comes back as itself."""
+        has one (a sender that leaves ORC out, or one ORC that carries several
+        OBRs). The segments before the first group (MSH, PID, PV1…) belong to
+        every group. A message with at most one group comes back as itself.
+
+        A group that starts at an OBR gets a copy of the last ORC seen, so it
+        keeps the order control code: without it, the second OBR under
+        'ORC|CA' read as a new order and a cancel put a fresh exam on the
+        worklist. ORC-2 and ORC-3 are left out of the copy, since they number
+        the first order, not this one; the OBR carries its own."""
         head: list[list[str]] = []
         groups: list[list[list[str]]] = []
+        last_orc: list[str] | None = None
         for s in self.segments:
             name = s[0] if s else ""
-            if name == "ORC" or (name == "OBR" and (
-                    not groups or any(x and x[0] == "OBR" for x in groups[-1]))):
+            if name == "ORC":
+                last_orc = s
                 groups.append([s])
+            elif name == "OBR" and (
+                    not groups or any(x and x[0] == "OBR" for x in groups[-1])):
+                if last_orc is not None and groups:
+                    orc = list(last_orc)
+                    for i in (2, 3):
+                        if i < len(orc):
+                            orc[i] = ""
+                    groups.append([orc, s])
+                else:
+                    groups.append([s])
             elif groups:
                 groups[-1].append(s)
             else:
