@@ -40,6 +40,7 @@ stream.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import socket
@@ -176,10 +177,11 @@ CANCEL_CONTROLS = frozenset({
 class HL7Message:
     """A parsed HL7 v2 message — segments split on their field separator.
 
-    Deliberately minimal: it does not model repetitions/components beyond what
-    order intake needs (``field(seg, n)`` returns the raw field; ``component``
-    splits on ``^``).  Encoding characters from MSH-2 are honoured for the
-    common ``^~\\&`` default.
+    Deliberately minimal. ``field(seg, n)`` and ``component`` return what was on
+    the wire, which is right for MSH and for anything echoed back to the
+    sender. Values that are stored or shown go through ``text``/``name``
+    instead, which take the first repetition and decode HL7's escape sequences.
+    Encoding characters come from MSH-2.
     """
 
     def __init__(self, raw: str):
@@ -189,6 +191,8 @@ class HL7Message:
         self.field_sep = "|"
         self.comp_sep = "^"
         self.rep_sep = "~"
+        self.esc = "\\"
+        self.sub_sep = "&"
         for line in raw.replace("\r\n", "\r").replace("\n", "\r").split("\r"):
             if not line:
                 continue
@@ -200,6 +204,10 @@ class HL7Message:
                     self.comp_sep = enc[0]
                 if len(enc) >= 2:
                     self.rep_sep = enc[1]
+                if len(enc) >= 3:
+                    self.esc = enc[2]
+                if len(enc) >= 4:
+                    self.sub_sep = enc[3]
                 fields = line.split(self.field_sep)
                 # Re-insert the separator as MSH-1 so field(2)=encoding chars,
                 # field(9)=message type, etc. line up with the HL7 numbering.
@@ -227,6 +235,126 @@ class HL7Message:
             return ""
         parts = raw.split(self.comp_sep)
         return parts[comp - 1].strip() if comp - 1 < len(parts) else ""
+
+    # ---- decoded values ----------------------------------------------------
+    # A RIS writes "CT ABDOMEN & PELVIS" as "CT ABDOMEN \T\ PELVIS". Stored raw,
+    # the worklist dropped the backslashes DICOM cannot carry and the modality
+    # burned "CT ABDOMEN T PELVIS" into the exam. The order of the steps
+    # matters: split on the separators first and decode each piece after, so an
+    # escaped "^" stays text and never becomes a component break.
+
+    def components(self, seg_name: str, index: int) -> list[str]:
+        """The decoded components of a field's FIRST repetition.
+
+        Only the first, because a repeating field is several values: PID-5
+        "DOE^JOHN~DOE^J" (a name and an alias) kept whole went out with
+        "JOHN~DOE" as the given name."""
+        raw = self.field(seg_name, index)
+        if not raw:
+            return []
+        first = raw.split(self.rep_sep, 1)[0] if self.rep_sep else raw
+        return [self.unescape(p).strip() for p in first.split(self.comp_sep)]
+
+    def text(self, seg_name: str, index: int, comp: int = 1) -> str:
+        """One decoded component (1-based) of a field's first repetition."""
+        parts = self.components(seg_name, index)
+        return parts[comp - 1] if comp - 1 < len(parts) else ""
+
+    def name(self, seg_name: str, index: int) -> str:
+        """An XPN/XCN name, decoded, as a "^"-joined string.
+
+        Joined with "^" whatever separator the sender used, because that is
+        what everything downstream (and DICOM PN) splits on. A "^" that was
+        escaped inside one component becomes a space for the same reason: it is
+        text, and left as it was it would read as a component break."""
+        parts = [p.replace("^", " ").strip() for p in self.components(seg_name, index)]
+        return "^".join(parts).rstrip("^")
+
+    def unescape(self, value: str) -> str:
+        """Decode the HL7 v2 escape sequences in one component.
+
+        \\F\\ \\S\\ \\T\\ \\R\\ \\E\\ give back the delimiter characters, \\.br\\ a
+        space (a stored field is one line) and \\Xhh…\\ the bytes it spells.
+        The formatting ones (\\H\\, \\N\\, \\.sp\\ and the rest) are dropped:
+        they style the text and are not part of it. An escape character with
+        no closing one is kept as it is rather than guessed at."""
+        esc = self.esc
+        if not esc or esc not in value:
+            return value
+        plain = {"F": self.field_sep, "S": self.comp_sep, "T": self.sub_sep,
+                 "R": self.rep_sep, "E": esc, ".br": " "}
+        out, i = [], 0
+        while i < len(value):
+            end = value.find(esc, i + 1) if value[i] == esc else -1
+            if end == -1:
+                out.append(value[i])
+                i += 1
+                continue
+            seq = value[i + 1:end]
+            if seq in plain:
+                out.append(plain[seq])
+            elif seq[:1] == "X" and len(seq) > 1:
+                try:
+                    data = bytes.fromhex(seq[1:])
+                except ValueError:
+                    data = b""
+                try:
+                    out.append(data.decode("utf-8"))
+                except UnicodeDecodeError:
+                    out.append(data.decode("latin-1"))
+            i = end + 1
+        return "".join(out)
+
+    def order_groups(self) -> list["HL7Message"]:
+        """One message per ORDER group, each with the segments they share.
+
+        An ORM^O01 may repeat its order group (an ORC and the OBR that details
+        it), and a RIS that batches one patient's procedures sends them that
+        way. Every reader here looks at the first segment of a name, so every
+        procedure after the first used to vanish while the sender was told the
+        whole message had been accepted.
+
+        A group starts at each ORC, or at an OBR when the current group already
+        has one (a sender that leaves ORC out, or one ORC that carries several
+        OBRs). The segments before the first group (MSH, PID, PV1…) belong to
+        every group. A message with at most one group comes back as itself.
+
+        A group that starts at an OBR gets a copy of the last ORC seen, so it
+        keeps the order control code: without it, the second OBR under
+        'ORC|CA' read as a new order and a cancel put a fresh exam on the
+        worklist. ORC-2 and ORC-3 are left out of the copy, since they number
+        the first order, not this one; the OBR carries its own."""
+        head: list[list[str]] = []
+        groups: list[list[list[str]]] = []
+        last_orc: list[str] | None = None
+        for s in self.segments:
+            name = s[0] if s else ""
+            if name == "ORC":
+                last_orc = s
+                groups.append([s])
+            elif name == "OBR" and (
+                    not groups or any(x and x[0] == "OBR" for x in groups[-1])):
+                if last_orc is not None and groups:
+                    orc = list(last_orc)
+                    for i in (2, 3):
+                        if i < len(orc):
+                            orc[i] = ""
+                    groups.append([orc, s])
+                else:
+                    groups.append([s])
+            elif groups:
+                groups[-1].append(s)
+            else:
+                head.append(s)
+        if len(groups) <= 1:
+            return [self]
+        out = []
+        for g in groups:
+            m = HL7Message.__new__(HL7Message)
+            m.__dict__.update(self.__dict__)
+            m.segments = head + g
+            out.append(m)
+        return out
 
     @property
     def message_type(self) -> str:
@@ -256,18 +384,23 @@ def parse_order(msg: HL7Message) -> dict:
     is best-effort — a sparse ORM still yields a usable order the operator can
     complete by hand.
     """
-    accession = msg.field("OBR", 3) or msg.field("ORC", 3) or msg.field("OBR", 2) or msg.field("ORC", 2)
+    # Names, identifiers and descriptions are read decoded (msg.text/name, not
+    # field): what is stored here is what the worklist serves and the modality
+    # burns into the exam, so "\T\" must arrive as the "&" it stands for.
+    accession = (msg.text("OBR", 3) or msg.text("ORC", 3)
+                 or msg.text("OBR", 2) or msg.text("ORC", 2))
+    patient_name = msg.name("PID", 5)
     order = {
-        "accession": accession.split(msg.comp_sep)[0].strip(),
-        "patient_id": msg.component("PID", 3, 1),
-        "patient_name": msg.field("PID", 5),
-        "patient": _fmt_hl7_name(msg.field("PID", 5), msg.comp_sep),
+        "accession": accession,
+        "patient_id": msg.text("PID", 3, 1),
+        "patient_name": patient_name,
+        "patient": _fmt_hl7_name(patient_name),
         "patient_birthdate": msg.field("PID", 7),  # DICOM DA (YYYYMMDD)
         "patient_sex": msg.field("PID", 8),        # M | F | O
-        "study_desc": msg.component("OBR", 4, 2) or msg.component("OBR", 4, 1),
+        "study_desc": msg.text("OBR", 4, 2) or msg.text("OBR", 4, 1),
         "modality": msg.field("OBR", 24),          # Diagnostic Serv Sect ID (US, CT, MR…)
         "scheduled_dt": msg.field("OBR", 7) or msg.field("ORC", 9),
-        "referring": _fmt_hl7_name(msg.field("OBR", 16) or msg.field("ORC", 12), msg.comp_sep),
+        "referring": _fmt_hl7_name(msg.name("OBR", 16) or msg.name("ORC", 12)),
         "priority": msg.component("OBR", 27, 6) or msg.field("ORC", 7),
         # Placer/filler order numbers double as procedure/step ids for MWL.
         "procedure_id": msg.field("OBR", 2) or msg.field("ORC", 2),
@@ -275,8 +408,8 @@ def parse_order(msg: HL7Message) -> dict:
         # The identity fields, kept as their own values rather than folded into
         # `accession`. First component only: these are EI datatypes and the
         # namespace/universal-id components after the ^ are not part of the id.
-        "placer_order_number": _first_component(msg.field("ORC", 2) or msg.field("OBR", 2), msg.comp_sep),
-        "filler_order_number": _first_component(msg.field("ORC", 3) or msg.field("OBR", 3), msg.comp_sep),
+        "placer_order_number": msg.text("ORC", 2) or msg.text("OBR", 2),
+        "filler_order_number": msg.text("ORC", 3) or msg.text("OBR", 3),
         # station_aet / station_name / study_uid: not carried by ORM — the
         # operator picks the target modality; study_uid is generated on add().
     }
@@ -338,12 +471,57 @@ def _hl7_escape(value: str, fs: str = "|", enc: str = "^~\\&") -> str:
     return out
 
 
+# MSH-18 character set names (HL7 v2 table 0211) and the codec each means.
+# Anything not here is read as UTF-8 when it is valid UTF-8 (see _decode_hl7).
+_HL7_CHARSETS = {
+    "ASCII": "ascii",
+    "8859/1": "latin-1", "8859/2": "iso8859-2", "8859/3": "iso8859-3",
+    "8859/4": "iso8859-4", "8859/5": "iso8859-5", "8859/6": "iso8859-6",
+    "8859/7": "iso8859-7", "8859/8": "iso8859-8", "8859/9": "iso8859-9",
+    "8859/15": "iso8859-15",
+    "UNICODE UTF-8": "utf-8", "UNICODE": "utf-8", "UTF-8": "utf-8",
+    "WINDOWS-1252": "cp1252", "CP1252": "cp1252",
+}
+
+
+def _decode_hl7(payload: bytes) -> str:
+    """The text of one HL7 message, read in the character set it declares.
+
+    Reading every message as UTF-8 turned an ISO-8859-1 feed's "MUÑOZ" into
+    "MU?OZ" (a replacement character for the Ñ), which the worklist then served and the modality burned into
+    the exam, while the sender got an AA. MSH-18 says what the bytes are, and
+    the MSH segment itself is ASCII, so it can be read before the rest is
+    decoded. When MSH-18 is empty or unknown: strict UTF-8 first, since plain
+    ASCII and UTF-8 feeds both pass it, and Windows-1252 (a superset of
+    ISO-8859-1 for every printable character) when that fails — a byte that
+    is not UTF-8 is far more likely a Latin-1 letter than noise."""
+    declared = ""
+    first = payload.replace(b"\n", b"\r").split(b"\r", 1)[0]
+    if first[:3] == b"MSH" and len(first) > 3:
+        fields = first.split(first[3:4])
+        if len(fields) > 17:
+            # MSH-18 is element 17 (MSH-1 is the separator itself) and may
+            # repeat; the first repetition is the message's own character set.
+            declared = fields[17].split(b"~", 1)[0].decode("ascii", "replace").strip().upper()
+    codec = _HL7_CHARSETS.get(declared)
+    if codec:
+        return payload.decode(codec, errors="replace")
+    try:
+        return payload.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return payload.decode("cp1252")
+    except UnicodeDecodeError:
+        return payload.decode("latin-1")
+
+
 def _parse_error_ack(payload: bytes, text: str) -> str:
     """AR for a message that would not parse, still echoing its MSH-10 when it
     can be extracted, so the sender can correlate the reject."""
     ctrl = ""
     try:
-        raw = payload.decode("utf-8", errors="replace")
+        raw = _decode_hl7(payload)
         first = raw.replace("\n", "\r").split("\r", 1)[0]
         if first.startswith("MSH") and len(first) > 3:
             fs = first[3]
@@ -353,7 +531,14 @@ def _parse_error_ack(payload: bytes, text: str) -> str:
                 ctrl = ""
     except Exception:
         ctrl = ""
-    return f"MSH|^~\\&|CARINORIS|||||ACK|{ctrl}|P|2.3\rMSA|AR|{ctrl}|{text}\r"
+    # The same field layout as build_ack. This used to be written out by hand
+    # with one empty field too few, which put "ACK" in MSH-8 and the control id
+    # in MSH-9 (the message type), so a strict engine could not read the reject.
+    # MSA-2 echoes the sender's id or stays empty; MSH-10 is this ACK's own id
+    # and is never empty.
+    msh = "|".join(["MSH", "^~\\&", "CARINORIS", "", "", "", "", "", "ACK",
+                    ctrl or uuid.uuid4().hex[:12], "P", "2.3"])
+    return msh + "\r" + "|".join(["MSA", "AR", ctrl, _hl7_escape(text)]) + "\r"
 
 
 # --------------------------------------------------------------- order store
@@ -908,6 +1093,17 @@ class OrderStore:
             for o in opens:
                 if _norm(o.get("study_uid")) == su:
                     return dict(o)
+            # A Study UID some order already owns or already reconciled to is
+            # that order's exam, and the fallbacks below are not for it. Every
+            # instance of a study is matched, so instance 2 arrives after
+            # instance 1 closed its order; without this the accession step then
+            # found ANOTHER open order sharing the accession (two exams under
+            # one accession, or a hand-keyed order beside the RIS's) and closed
+            # it as "matched" before its exam was done. The Patient-ID step had
+            # the same hole and this check used to live there alone.
+            if any(_norm(o.get("study_uid")) == su or _norm(o.get("matched_study")) == su
+                   for o in everything):
+                return None
         if acc:
             for o in opens:
                 if _norm(o.get("accession")) == acc:
@@ -916,12 +1112,9 @@ class OrderStore:
         # no Study UID any order knows. A study with an accession that matches
         # nothing is a different exam, and later instances of a study whose
         # order already matched (and closed) must not close the patient's NEXT
-        # order. With more than one open order for the patient the pick would
-        # be arbitrary, so nothing is auto-matched.
+        # order (see above). With more than one open order for the patient the
+        # pick would be arbitrary, so nothing is auto-matched.
         if pid and self.match_on == "accession_or_patient" and not acc:
-            if su and any(_norm(o.get("study_uid")) == su or _norm(o.get("matched_study")) == su
-                          for o in everything):
-                return None
             cands = [o for o in opens if _norm(o.get("patient_id")) == pid]
             if len(cands) == 1:
                 return dict(cands[0])
@@ -969,6 +1162,19 @@ def _utc_stamp() -> str:
     """ISO-ish UTC timestamp. Isolated so it's trivial to stub in tests."""
     import datetime
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _host_key(host) -> str:
+    """One spelling per address: IPv4-mapped IPv6 unwrapped, zone dropped,
+    IPv6 compressed. Text that is not an address comes back as it was."""
+    s = str(host or "").strip()
+    try:
+        ip = ipaddress.ip_address(s.split("%", 1)[0])
+    except ValueError:
+        return s
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return str(ip)
 
 
 # ----------------------------------------------------------- MLLP listener
@@ -1020,6 +1226,20 @@ class RisListener:
     @property
     def running(self) -> bool:
         return self._sock is not None
+
+    def host_allowed(self, peer: str) -> bool:
+        """Whether a connecting address is on ``allowed_hosts`` (or there is
+        no list).
+
+        Compared as addresses, not strings. Bound to "::" the socket is dual
+        stack, and an IPv4 sender then arrives as "::ffff:10.0.0.5", so the RIS
+        listed as "10.0.0.5" was refused on every connection. IPv6 spellings
+        ("::1" and "0:0:0:0:0:0:0:1") and a zone suffix are settled the same
+        way. An entry that is not an address is still compared as text."""
+        if not self.allowed_hosts:
+            return True
+        want = _host_key(peer)
+        return any(_host_key(h) == want for h in self.allowed_hosts)
 
     def start(self) -> None:
         if self.running:
@@ -1079,7 +1299,7 @@ class RisListener:
                 except OSError:
                     break
                 peer = addr[0] if addr else "?"
-                if self.allowed_hosts and peer not in self.allowed_hosts:
+                if not self.host_allowed(peer):
                     self.log.warn(f"RIS: refused connection from {peer} (not allowed)", kind="ris")
                     try:
                         conn.close()
@@ -1174,8 +1394,7 @@ class RisListener:
         with self._lock:
             self.received_count += 1
         try:
-            raw = payload.decode("utf-8", errors="replace")
-            msg = HL7Message(raw)
+            msg = HL7Message(_decode_hl7(payload))
         except Exception as exc:
             with self._lock:
                 self.error_count += 1
@@ -1186,26 +1405,11 @@ class RisListener:
         mtype = (msg.message_type.split("^")[0] or "").upper()
         if mtype in self.accept_types:
             try:
-                _order, action = self.store.apply_hl7(msg, source=f"HL7 {peer}")
-                with self._lock:
-                    if action == "created":
-                        self.order_count += 1
-                    elif action == "updated":
-                        self.updated_count += 1
-                    elif action == "cancelled":
-                        self.cancelled_count += 1
-                    else:
-                        # cancel-unknown / already-closed / ignored-closed. Not
-                        # errors — the feed is entitled to talk about orders this
-                        # machine never saw — but counted so a feed that is all
-                        # no-ops does not read as silence.
-                        self.noop_count += 1
-                if action == "cancel-unknown":
-                    self.log.warn(
-                        f"RIS: {peer} cancelled an order this PACS never received "
-                        f"(ORC-1 {order_control(msg) or '—'}) — nothing to cancel",
-                        kind="ris",
-                    )
+                # Every order group in the message, not just the first: an
+                # ORM may carry several procedures, and the AA below tells the
+                # sender all of them were filed.
+                for group in msg.order_groups():
+                    self._file(group, peer)
                 return build_ack(msg, "AA")
             except Exception as exc:
                 with self._lock:
@@ -1215,6 +1419,29 @@ class RisListener:
         # Not an order we handle — acknowledge so the sender isn't left hanging.
         self.log.info(f"RIS: received {mtype or 'unknown'} from {peer} (not an order — ignored)", kind="ris")
         return build_ack(msg, "AA")
+
+    def _file(self, msg: HL7Message, peer: str) -> None:
+        """File one order group and count what it did."""
+        _order, action = self.store.apply_hl7(msg, source=f"HL7 {peer}")
+        with self._lock:
+            if action == "created":
+                self.order_count += 1
+            elif action == "updated":
+                self.updated_count += 1
+            elif action == "cancelled":
+                self.cancelled_count += 1
+            else:
+                # cancel-unknown / already-closed / ignored-closed. Not
+                # errors — the feed is entitled to talk about orders this
+                # machine never saw — but counted so a feed that is all
+                # no-ops does not read as silence.
+                self.noop_count += 1
+        if action == "cancel-unknown":
+            self.log.warn(
+                f"RIS: {peer} cancelled an order this PACS never received "
+                f"(ORC-1 {order_control(msg) or '—'}) — nothing to cancel",
+                kind="ris",
+            )
 
     def stop(self) -> None:
         if not self.running:
