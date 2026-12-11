@@ -1132,6 +1132,29 @@ def test_a_save_cannot_blank_the_site_key():
     assert "secret_set" not in on_disk
 
 
+def test_a_save_keeps_a_padded_site_key_byte_for_byte():
+    """A hand-edited key with a trailing newline is the key every earlier
+    export was hashed with. The Save wrote back a trimmed copy, which is a
+    different key: the next restart re-pseudonymised every patient."""
+    import json as _json
+    for padded in (SITE_KEY + "\n", "  " + SITE_KEY + " ", "  "):
+        srv, _, c = make(_tmp(), token=TOKEN)
+        srv.cfg.deid["secret"] = padded
+        _login(c)
+        body = c.get("/api/config").get_json()
+        assert body["deid"]["secret_set"] is bool(padded.strip())
+        r = c.post("/api/config", json=body, headers=WRITE)
+        assert r.status_code == 200, r.data
+        assert srv.cfg.deid["secret"] == padded, repr(padded)
+        if padded.strip():
+            # an echo of the trimmed key is the same key, and keeps the stored one
+            body["deid"]["secret"] = padded.strip()
+            assert c.post("/api/config", json=body, headers=WRITE).status_code == 200
+            assert srv.cfg.deid["secret"] == padded, repr(padded)
+        with open(srv.cfg.path, "r", encoding="utf-8") as fh:
+            assert _json.load(fh)["deid"]["secret"] == padded, repr(padded)
+
+
 def test_a_save_cannot_set_the_site_key_either():
     srv, _, c = make(_tmp(), token=TOKEN)
     srv.cfg.deid["secret"] = SITE_KEY

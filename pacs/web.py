@@ -940,17 +940,26 @@ def create_app(server: PacsServer) -> Flask:
             # exported after that gets different pseudonyms and different date
             # shifts — the old exports stop lining up with the new ones and
             # nothing says why.
+            #
+            # The key goes back exactly as stored. A hand-edited "key\n" is the
+            # key every earlier export was made with, so writing back a trimmed
+            # copy would itself be the re-pseudonymisation this guards against.
+            # An echo is matched modulo that whitespace (a form may trim it).
             secret = deid_secret_of(stored.get("deid"))
             offered = deid.get("secret")
             if offered is not None and not (isinstance(offered, str)
-                                            and offered.strip() == secret):
+                                            and offered.strip() == secret.strip()):
                 raise _Refused(400, dict(
                     error="deid.secret cannot be set from here — it is redacted from "
                           "GET /api/config so a Save has nothing to send back, and "
                           "changing it re-pseudonymises every future export. "
                           "Use POST /api/deid/secret."))
-            if secret:
-                deid["secret"] = secret
+            # Even a blank one ("  "), which is no key but is still what the
+            # mapping has been hashed with; dropping it would move that too.
+            stored_deid = stored.get("deid")
+            kept = stored_deid.get("secret") if isinstance(stored_deid, dict) else None
+            if isinstance(kept, str) and kept:
+                deid["secret"] = kept
             else:
                 deid.pop("secret", None)    # never write an empty key into the file
 

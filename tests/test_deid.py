@@ -947,18 +947,51 @@ def test_person_identification_codes_do_not_survive():
         assert out.PatientIdentityRemoved == "YES"
 
 
-def test_secret_is_trimmed_like_everywhere_else():
-    """config.deid_secret_of and the dashboard Save treat the trimmed value as
-    the key. A hand-edited key with a trailing newline must map the same, or
-    the first Save silently re-pseudonymises every patient."""
+def test_a_padded_secret_keeps_the_pseudonyms_it_always_had():
+    """The stored string is the key, whitespace and all, as it was before
+    anything trimmed it. Trimming it on read moved every pseudonym, UID and
+    date shift of an install whose hand-edited key ends in a newline the
+    moment it upgraded. The expected values were taken from the release that
+    hashed the raw string, so this fails if the derivation drifts at all."""
+    assert Deidentifier(profile="basic", secret="sitekey\n").pseudo_id("MRN1") == "ANON916CF9D80E7D"
+    assert Deidentifier(profile="basic", secret="sitekey").pseudo_id("MRN1") == "ANON69F373FB7BD8"
     plain = Deidentifier(profile="basic", secret="mysitekey12345")
     for padded in ("mysitekey12345\n", " mysitekey12345 ", "\tmysitekey12345"):
         d = Deidentifier(profile="basic", secret=padded)
-        assert d.pseudo_id("pid:1") == plain.pseudo_id("pid:1"), repr(padded)
-        assert d.date_offset("pid:1") == plain.date_offset("pid:1"), repr(padded)
-        assert d.map_uid(STUDY_UID) == plain.map_uid(STUDY_UID), repr(padded)
+        assert d.has_secret, repr(padded)
+        assert d.pseudo_id("pid:1") != plain.pseudo_id("pid:1"), repr(padded)
+        assert d.date_offset("pid:1") != plain.date_offset("pid:1"), repr(padded)
+        assert d.map_uid(STUDY_UID) != plain.map_uid(STUDY_UID), repr(padded)
+        # ...and from_config hands it over untouched
+        via = Deidentifier.from_config({"profile": "basic", "secret": padded})
+        assert via.pseudo_id("pid:1") == d.pseudo_id("pid:1"), repr(padded)
     assert not Deidentifier(profile="basic", secret="  \n").has_secret
     assert not Deidentifier(profile="basic", secret=None).has_secret
+
+
+def test_a_padded_secret_is_reported_not_fixed():
+    class _Log:
+        def __init__(self):
+            self.lines = []
+
+        def warn(self, msg, **kw):
+            self.lines.append(msg)
+
+    log = _Log()
+    Deidentifier(profile="basic", secret="mysitekey12345\n", log=log)
+    assert any("whitespace" in m for m in log.lines), log.lines
+    log = _Log()
+    Deidentifier(profile="basic", secret="mysitekey12345", log=log)
+    assert not any("whitespace" in m for m in log.lines), log.lines
+
+
+def test_config_hands_back_the_key_as_stored():
+    from pacs.config import deid_secret_of
+    assert deid_secret_of({"secret": "sitekey\n"}) == "sitekey\n"
+    assert deid_secret_of({"secret": " sitekey "}) == " sitekey "
+    assert deid_secret_of({"secret": "  \n"}) == ""
+    assert deid_secret_of({"secret": 7}) == ""
+    assert deid_secret_of(None) == ""
 
 
 def _rmtree(path: str) -> None:
