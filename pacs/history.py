@@ -302,6 +302,17 @@ def delete_all(root: str, skip=()) -> int:
         if name.startswith("."):        # keep .carinopacs_state.json etc.
             continue
         p = os.path.join(root, name)
+        if os.path.islink(p):
+            # The link goes, never what it points at. Anyone who can write the
+            # drop folder can plant one, and following it into a folder that
+            # holds the sent or pending tree used to empty that folder "around"
+            # them: the received storage and config.json beside them included.
+            try:
+                os.remove(p)
+                removed += 1
+            except OSError:
+                pass
+            continue
         ap = os.path.realpath(p)
         if ap in skip_abs:
             continue

@@ -230,6 +230,13 @@ class SendState:
         # so a watcher mutating an entry cannot change a dict mid-iteration.
         return json.dumps(self._data)
 
+    def paths(self) -> list[str]:
+        """Every path the ledger holds an entry for. Keys only, so a caller
+        that just needs to know which files are recorded (the per-pass prune
+        of files that are gone) does not copy every entry to find out."""
+        with self._lock:
+            return list(self._data)
+
     def all_entries(self) -> dict:
         """A copy of every (path -> entry) pair, for read-only scans (the
         'stuck sends' view). Entries are copied so callers can't mutate state

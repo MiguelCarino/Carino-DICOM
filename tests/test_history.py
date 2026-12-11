@@ -512,6 +512,24 @@ def test_delete_study_refuses_the_root_and_anything_outside_it():
         assert scan_studies(root) == []
 
 
+def test_delete_all_removes_a_link_never_the_folder_it_points_at():
+    with tempfile.TemporaryDirectory() as tmp:
+        base = os.path.join(tmp, "pacs")
+        for d in ("sent", "pending", os.path.join("storage", "s1")):
+            os.makedirs(os.path.join(base, d))
+        with open(os.path.join(base, "config.json"), "w") as fh:
+            fh.write("{}")
+        out = os.path.join(tmp, "share", "outgoing")
+        write_instance(os.path.join(out, "study1", "a.dcm"))
+        # Planted by someone who can write the drop folder: a link to the folder
+        # holding the sent and pending trees.
+        os.symlink(base, os.path.join(out, "x"))
+        history.delete_all(out, skip=[os.path.join(base, "sent"), os.path.join(base, "pending")])
+        assert os.listdir(out) == []
+        assert os.path.isdir(os.path.join(base, "storage", "s1"))
+        assert os.path.isfile(os.path.join(base, "config.json"))
+
+
 if __name__ == "__main__":
     fns = [(n, f) for n, f in sorted(globals().items())
            if n.startswith("test_") and callable(f)]

@@ -338,6 +338,8 @@ class Router:
         self._warned: set[str] = set()
         self.enabled: tuple[str, ...] = ()
         self._enabled_set: frozenset[str] = frozenset()
+        # Rule destination (as a rule spells it, trimmed) -> the enabled name.
+        self._by_rule_name: dict[str, str] = {}
         self.rules: tuple[dict, ...] = ()
         self.enabled_flag = False
         self.cfg = None
@@ -465,6 +467,15 @@ class Router:
                    or profile != self._deid_seen)
         self.enabled = tuple(names)
         self._enabled_set = frozenset(names)
+        # A rule's destinations are trimmed when read, so the enabled names have
+        # to be looked up trimmed as well. Compared untrimmed, a hand-edited
+        # "Research " on both sides never matched: the deidentify rule dropped
+        # through to the all-destinations fallback and Research was sent
+        # identified copies by the very rule that exists to scrub them.
+        by_rule: dict[str, str] = {}
+        for n in names:
+            by_rule.setdefault(n.strip(), n)
+        self._by_rule_name = by_rule
         self.rules = rules
         self.enabled_flag = bool(cfg.get("enabled"))
         # De-identification is a property of the NODE (PS3.15 Annex E: the
@@ -473,7 +484,9 @@ class Router:
         # including the fallbacks and routes some other rule produced. Matched by
         # name case-insensitively, so a 'research' typo in the rule still protects
         # 'Research'.
-        low = {n.lower(): n for n in names}
+        low: dict[str, str] = {}
+        for n in names:
+            low.setdefault(n.strip().lower(), n)
         deid_nodes: set[str] = set()
         if self.enabled_flag:
             for rule in rules:
@@ -637,8 +650,8 @@ class Router:
                 trace.append(row)
                 continue
 
-            resolved = [d for d in wanted if d in self._enabled_set]
-            missing = [d for d in wanted if d not in self._enabled_set]
+            resolved = [self._by_rule_name[d] for d in wanted if d in self._by_rule_name]
+            missing = [d for d in wanted if d not in self._by_rule_name]
             for d in missing:
                 unresolved.append("%s -> %s" % (name, d))
             row["unresolved"] = missing
