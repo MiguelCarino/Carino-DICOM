@@ -916,8 +916,8 @@ async function loadPending(opts) {
   const drafts = new Map();
   if (!merge) list.querySelectorAll(".pend-row").forEach((r) => drafts.set(r.dataset.id, pendSnapshot(r)));
   if (!merge || !list.querySelector(".pend-row")) listLoading(list);
+  const seq = ++pendLoadSeq;
   try {
-    const seq = ++pendLoadSeq;
     const data = await api("/api/pending");
     if (seq !== pendLoadSeq) return;
     const items = data.items || [];
@@ -925,6 +925,12 @@ async function loadPending(opts) {
     [...pendGone].forEach((id) => { if (!listed.has(id)) pendGone.delete(id); });
     renderPending(items.filter((it) => !pendGone.has(it.id)), merge ? null : drafts);
   } catch (e) {
+    if (seq !== pendLoadSeq) return;      // a newer request owns the list
+    /* A background refresh that fails must not wipe rows the operator is typing into (their
+       edits live only on the rows). Keep them, and mark the count as unknown (-1, never a real
+       count; null would mean "no baseline" and stop refreshes) so the next status poll tries
+       again instead of waiting for another file to arrive. */
+    if (merge && list.querySelector(".pend-row")) { lastPendN = -1; return; }
     listError(list, failText(e));
   }
 }

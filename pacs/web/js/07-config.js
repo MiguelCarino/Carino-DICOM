@@ -195,7 +195,8 @@ function syncTlsFields() {
   });
 }
 
-// Unsaved Settings edits, so "Re-run service setup" can warn before it reloads the form.
+// Unsaved edits in any config pane (Settings, Destinations, Rules, Equipment), so "Re-run service
+// setup" can warn before it reloads the form and a sign-in after a 401 does not overwrite them.
 let settingsDirty = false;
 
 // ---- web.auth_token ----

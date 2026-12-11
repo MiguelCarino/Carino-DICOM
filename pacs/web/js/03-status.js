@@ -26,13 +26,21 @@ function renderNetInfo(s, rx) {
   ni.textContent = "";
   // Compact navbar form: first IP + count, then the receiver AE:port; the tooltip lists them all.
   const ips = hostIps(s);
+  const v = (t) => { const el = document.createElement("span"); el.className = "v"; el.textContent = t; return el; };
   if (ips.length) {
     ni.classList.remove("offline");
-    const v = (t) => { const el = document.createElement("span"); el.className = "v"; el.textContent = t; return el; };
     ni.append(v(ips[0]));
     if (ips.length > 1) ni.append(" +" + (ips.length - 1));
     ni.append(" · ", v(rx.aet + ":" + rx.port));
     ni.title = ips.join(" · ") + " — " + rx.aet + ":" + rx.port;
+  } else if (!("host_ip" in s) && !("host_ips" in s)) {
+    // The addresses are config.read's (_STATUS_GATES): absent means "not yours", not "no network".
+    // The receiver's AE:port is for everyone, so that much still shows.
+    ni.classList.remove("offline");
+    if (rx) {
+      ni.append(v(rx.aet + ":" + rx.port));
+      ni.title = rx.aet + ":" + rx.port;
+    } else ni.title = "";
   } else {
     ni.classList.add("offline");
     ni.textContent = T("offline");
@@ -266,7 +274,13 @@ function renderStatus(s) {
   // Gated sections are dropped (not blanked) for profiles without the capability, so absent
   // means "off or not yours"; applyCapabilities only runs when `me` changes, so redraw here.
   const nextPeer = !!(s.dev_peer && s.dev_peer.available);
-  if (nextPeer !== devPeerAvailable) { devPeerAvailable = nextPeer; applyCapabilities(); }
+  if (nextPeer !== devPeerAvailable) {
+    devPeerAvailable = nextPeer;
+    applyCapabilities();
+    // A #devpeer link (a reload, a bookmark) is resolved before the first status says the panel
+    // exists, so it landed on Home with #devpeer still in the address bar. Now it can open.
+    if (nextPeer && activePanel !== "dlgDevPeer" && hashPanel(location.hash) === "dlgDevPeer") resolveHash(location.hash);
+  }
   if (activePanel === "dlgDevPeer") renderDevPeer(s.dev_peer || null);
 
   renderStatusBadges(s, rs);

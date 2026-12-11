@@ -456,9 +456,16 @@ function wireDropZones() {
       const info = droppedFolder(e);
       if (!info.path) { flashNote(T("Folder drop needs the desktop app (browsers hide the path)."), false); return; }
       if (info.isDir === false) { flashNote(T("Please drop a folder, not a file."), false); return; }
-      $(z.input).value = info.path;
-      await saveConfig();
-      flashNote(TF("{label} folder → {path}", { label: T(z.label), path: info.path }), true);
+      const input = $(z.input), before = input.value;
+      input.value = info.path;
+      // Success is said only if the Save went through; saveConfig has already said why it did not.
+      if (await saveConfig()) {
+        flashNote(TF("{label} folder → {path}", { label: T(z.label), path: info.path }), true);
+      } else if (configReadOnly) {
+        input.value = before;           // nothing can be saved here, so the old folder stays shown
+      } else {
+        settingsDirty = true;           // on screen and not saved: an unsaved edit like a typed one
+      }
     });
   });
 }
