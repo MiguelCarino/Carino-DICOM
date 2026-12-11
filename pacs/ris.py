@@ -323,7 +323,15 @@ class HL7Message:
         keeps the order control code: without it, the second OBR under
         'ORC|CA' read as a new order and a cancel put a fresh exam on the
         worklist. ORC-2 and ORC-3 are left out of the copy, since they number
-        the first order, not this one; the OBR carries its own."""
+        the first order, not this one; the OBR carries its own.
+
+        The groups of one message are separate procedures even when they share
+        a number (OBR-2 must repeat ORC-2, so OBRs under one ORC all carry its
+        placer; a RIS that uses the accession as filler number gives every
+        procedure of the exam the same OBR-3). Filing them one by one would let
+        the second find the order the first just made and rewrite it, so the
+        caller passes the ids each group filed as ``skip`` to the next one: see
+        :meth:`OrderStore.apply`."""
         head: list[list[str]] = []
         groups: list[list[list[str]]] = []
         last_orc: list[str] | None = None
@@ -842,8 +850,17 @@ class OrderStore:
             )
 
     # ---- identity ----------------------------------------------------------
-    def _find_identity_locked(self, fields: dict, origin: str = "") -> Optional[dict]:
-        """The stored order these fields are about, or None.
+    def _find_identity_locked(self, fields: dict, origin: str = "",
+                              skip=()) -> Optional[dict]:
+        """The stored order these fields are about, or None. See
+        :meth:`_named_locked`, whose first order this is."""
+        named = self._named_locked(fields, origin=origin, skip=skip)[1]
+        return named[0] if named else None
+
+    def _named_locked(self, fields: dict, origin: str = "",
+                      skip=()) -> tuple[str, list]:
+        """``(key, orders)``: the identifier that matched and every stored order
+        it names, best match first; ``("", [])`` when none does.
 
         Tries each identifier in turn rather than building one composite key:
         the filler order number is routinely absent from the first message and
@@ -854,14 +871,27 @@ class OrderStore:
         order whose Patient ID differs (both non-empty) is never the same
         order, and an HL7 message is never matched to a manual or test order
         by accession alone — the RIS's placer number and a hand-typed accession
-        live in different namespaces."""
+        live in different namespaces.
+
+        Nor is a placer number or an accession enough when both sides have a
+        filler number and the two differ: the filler numbers each procedure, the
+        placer may number several (every OBR under one ORC repeats ORC-2), and
+        taking that order would rewrite another procedure's exam. When several
+        orders share the number, the ones whose placer number agrees come first.
+
+        ``skip`` holds the ids already filed by earlier groups of the same
+        message, which are other procedures by definition (see
+        :meth:`HL7Message.order_groups`)."""
         pid = _norm(fields.get("patient_id"))
+        filler = _norm(fields.get("filler_order_number"))
+        placer = _norm(fields.get("placer_order_number"))
         for key in IDENTITY_FIELDS:
             want = _norm(fields.get(key))
             if not want:
                 continue
+            found = []
             for o in self._orders.values():
-                if _norm(o.get(key)) != want:
+                if _norm(o.get(key)) != want or o.get("id") in skip:
                     continue
                 other = _norm(o.get("patient_id"))
                 if pid and other and pid != other:
@@ -869,21 +899,31 @@ class OrderStore:
                 if (origin and key == "accession" and origin_of(o) != origin
                         and ORIGIN_RIS in (origin, origin_of(o))):
                     continue
-                return o
-        return None
+                theirs = _norm(o.get("filler_order_number"))
+                if filler and theirs and filler != theirs:
+                    continue
+                found.append(o)
+            if found:
+                agree = [o for o in found
+                         if not placer or not _norm(o.get("placer_order_number"))
+                         or placer == _norm(o.get("placer_order_number"))]
+                return key, agree + [o for o in found if o not in agree]
+        return "", []
 
     def find_identity(self, fields: dict) -> Optional[dict]:
         with self._lock:
             found = self._find_identity_locked(fields)
             return dict(found) if found else None
 
-    def apply_hl7(self, msg: HL7Message, source: str) -> tuple[Optional[dict], str]:
+    def apply_hl7(self, msg: HL7Message, source: str, skip=(),
+                  touched: Optional[list] = None) -> tuple[Optional[dict], str]:
         """File one HL7 order message. Returns ``(order, action)``."""
         return self.apply(parse_order(msg), order_control(msg), source=source,
-                          origin=ORIGIN_RIS)
+                          origin=ORIGIN_RIS, skip=skip, touched=touched)
 
     def apply(self, fields: dict, control: str = "", source: str = "hl7",
-              origin: str = ORIGIN_RIS) -> tuple[Optional[dict], str]:
+              origin: str = ORIGIN_RIS, skip=(),
+              touched: Optional[list] = None) -> tuple[Optional[dict], str]:
         """Upsert one order message, honouring its ORC-1 order control code.
 
         This is the difference between an emergency trickle and a live feed. A
@@ -897,10 +937,36 @@ class OrderStore:
         Actions returned: ``created``, ``updated``, ``cancelled``,
         ``already-closed`` (a cancel for an order that is already shut),
         ``ignored-closed`` (an amendment for one that is), ``cancel-unknown``.
+
+        ``skip`` names orders this call must not match: the ones the earlier
+        order groups of the same message filed, so a second procedure is filed
+        as its own order and not as an amendment of the first.
+
+        A cancel that names its order only by placer number or accession, with
+        no filler number, cancels every open order carrying that number: the
+        placer names the whole request, and each procedure filed under it is
+        an order of its own (closing just the first would leave the rest on
+        the worklist while the sender gets AA). ``touched``, when given,
+        collects the id of every order this call filed, amended or closed.
         """
         cancelling = (control or "").strip().upper() in CANCEL_CONTROLS
+        also: list = []
         with self._lock:
-            existing = self._find_identity_locked(fields, origin=origin)
+            # Skip guards a new procedure against an earlier one of its own
+            # message; a cancel may name orders an earlier group already
+            # closed, which is "already closed", not "never received".
+            key, named = self._named_locked(fields, origin=origin,
+                                            skip=() if cancelling else skip)
+            existing = named[0] if named else None
+            if (cancelling and named and key != "filler_order_number"
+                    and not _norm(fields.get("filler_order_number"))):
+                placer = _norm(fields.get("placer_order_number"))
+                same = [o for o in named
+                        if not placer or not _norm(o.get("placer_order_number"))
+                        or placer == _norm(o.get("placer_order_number"))] or named
+                shut = [o for o in same if o.get("status") != "closed"]
+                if shut:
+                    existing, also = shut[0], shut[1:]
 
             if existing is None:
                 if cancelling:
@@ -920,7 +986,10 @@ class OrderStore:
                 action = "already-closed" if cancelling else "ignored-closed"
             elif cancelling:
                 self._close_locked(existing, reason=CLOSE_BY_RIS)
+                for o in also:
+                    self._close_locked(o, reason=CLOSE_BY_RIS)
                 snapshot = dict(existing)
+                also = [dict(o) for o in also]
                 action = "cancelled"
             else:
                 # An amendment. Only non-empty values are written: a sparse
@@ -933,10 +1002,13 @@ class OrderStore:
                 action = "updated"
             if action in ("created", "cancelled", "updated"):
                 self._save_locked()
+            if touched is not None:
+                touched.extend(o.get("id") for o in [snapshot] + also)
 
         # Logging is file I/O and belongs outside the lock. A live feed arrives
         # in bursts, and this is the one path every message in a burst takes.
-        self._log_action(snapshot, action, source)
+        for o in [snapshot] + also:
+            self._log_action(o, action, source)
         return snapshot, action
 
     def _log_action(self, order: dict, action: str, source: str) -> None:
@@ -1407,9 +1479,12 @@ class RisListener:
             try:
                 # Every order group in the message, not just the first: an
                 # ORM may carry several procedures, and the AA below tells the
-                # sender all of them were filed.
+                # sender all of them were filed. Each group is its own
+                # procedure, so none may match an order an earlier group of
+                # this message filed.
+                filed: set = set()
                 for group in msg.order_groups():
-                    self._file(group, peer)
+                    self._file(group, peer, filed)
                 return build_ack(msg, "AA")
             except Exception as exc:
                 with self._lock:
@@ -1420,16 +1495,23 @@ class RisListener:
         self.log.info(f"RIS: received {mtype or 'unknown'} from {peer} (not an order — ignored)", kind="ris")
         return build_ack(msg, "AA")
 
-    def _file(self, msg: HL7Message, peer: str) -> None:
-        """File one order group and count what it did."""
-        _order, action = self.store.apply_hl7(msg, source=f"HL7 {peer}")
+    def _file(self, msg: HL7Message, peer: str, filed: set | None = None) -> None:
+        """File one order group and count what it did. ``filed`` collects the
+        ids of the orders this message has touched so far."""
+        touched: list = []
+        order, action = self.store.apply_hl7(msg, source=f"HL7 {peer}",
+                                             skip=filed if filed is not None else (),
+                                             touched=touched)
+        if filed is not None:
+            filed.update(touched)
         with self._lock:
             if action == "created":
                 self.order_count += 1
             elif action == "updated":
                 self.updated_count += 1
             elif action == "cancelled":
-                self.cancelled_count += 1
+                # A placer-only cancel closes every procedure under it.
+                self.cancelled_count += len(touched) or 1
             else:
                 # cancel-unknown / already-closed / ignored-closed. Not
                 # errors — the feed is entitled to talk about orders this

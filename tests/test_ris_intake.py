@@ -160,6 +160,95 @@ def test_a_cancel_of_unknown_orders_puts_nothing_on_the_worklist():
     assert lis.order_count == 0
 
 
+# One ORC with several OBRs: HL7 v2 has OBR-2 repeat ORC-2, so every procedure
+# carries the same placer number and only the filler number tells them apart.
+SHARED_PLACER = "\r".join([
+    MSH,
+    "PID|||P-1||DOE^JANE||19800101|F",
+    "ORC|NW|P1",
+    "OBR|1|P1|F1|CT1^CT ABD|||20260809093000|||||||||REF^DOC||||||||CT",
+    "OBR|2|P1|F2|CT2^CT CHEST|||20260809100000|||||||||REF^DOC||||||||CT",
+]) + "\r"
+
+# Two groups with the accession as their filler number: one exam, two procedures.
+SHARED_ACCESSION = "\r".join([
+    MSH,
+    "PID|||P-1||DOE^JANE||19800101|F",
+    "ORC|NW|P1|ACC9",
+    "OBR|1|P1|ACC9|CT1^CT ABD|||20260809093000|||||||||REF^DOC||||||||CT",
+    "ORC|NW|P2|ACC9",
+    "OBR|2|P2|ACC9|CT2^CT CHEST|||20260809100000|||||||||REF^DOC||||||||CT",
+]) + "\r"
+
+
+def _descs(s: OrderStore, status: str = "open") -> dict:
+    return {o["placer_order_number"] + "/" + o["filler_order_number"]: o["study_desc"]
+            for o in s.list(status)}
+
+
+def test_obrs_sharing_the_orc_placer_are_each_their_own_order():
+    s = store()
+    lis = listener(s)
+    assert "MSA|AA|CTRL9" in lis._process(SHARED_PLACER.encode(), "test")
+    assert _descs(s) == {"P1/F1": "CT ABD", "P1/F2": "CT CHEST"}
+    assert {o["accession"] for o in s.list("open")} == {"F1", "F2"}
+    assert lis.order_count == 2 and lis.updated_count == 0
+
+
+def test_groups_sharing_an_accession_are_each_their_own_order():
+    s = store()
+    lis = listener(s)
+    lis._process(SHARED_ACCESSION.encode(), "test")
+    assert _descs(s) == {"P1/ACC9": "CT ABD", "P2/ACC9": "CT CHEST"}
+    assert lis.order_count == 2 and lis.updated_count == 0
+
+
+def test_a_resent_shared_number_message_amends_each_order_in_place():
+    for text in (SHARED_PLACER, SHARED_ACCESSION):
+        s = store()
+        lis = listener(s)
+        lis._process(text.encode(), "test")
+        lis._process(text.replace("ORC|NW", "ORC|XO")
+                     .replace("CT CHEST", "CT CHEST WITH CONTRAST").encode(), "test")
+        assert sorted(_descs(s).values()) == ["CT ABD", "CT CHEST WITH CONTRAST"]
+        assert lis.order_count == 2 and lis.updated_count == 2
+
+
+def test_a_cancel_of_shared_number_groups_cancels_every_order_named():
+    for text in (SHARED_PLACER, SHARED_ACCESSION):
+        s = store()
+        lis = listener(s)
+        lis._process(text.encode(), "test")
+        lis._process(text.replace("ORC|NW", "ORC|CA").encode(), "test")
+        assert s.counts() == {"open": 0, "closed": 2, "total": 2}
+        assert lis.cancelled_count == 2 and lis.order_count == 2
+
+
+def test_the_copied_orc_does_not_make_a_later_obr_match_the_first_order():
+    """The second OBR repeats the placer and carries no filler of its own: it is
+    still another procedure, not an amendment of the first."""
+    s = store()
+    lis = listener(s)
+    lis._process(("\r".join([
+        MSH, "PID|||P-1||DOE^JANE",
+        "ORC|NW|P1|F1", "OBR|1|P1|F1|CT1^CT ABD", "OBR|2|P1||CT2^CT CHEST",
+    ]) + "\r").encode(), "test")
+    assert sorted(o["study_desc"] for o in s.list("open")) == ["CT ABD", "CT CHEST"]
+    assert lis.order_count == 2
+
+
+def test_a_later_procedure_under_a_known_placer_is_a_new_order():
+    """A placer number that matches, with a filler number that does not, is
+    another procedure of the same request: filed, not written over the first."""
+    s = store()
+    lis = listener(s)
+    lis._process(SHARED_PLACER.encode(), "test")
+    lis._process(("\r".join([
+        MSH, "PID|||P-1||DOE^JANE", "ORC|NW|P1|F3", "OBR|1|P1|F3|MR1^MR KNEE",
+    ]) + "\r").encode(), "test")
+    assert _descs(s) == {"P1/F1": "CT ABD", "P1/F2": "CT CHEST", "P1/F3": "MR KNEE"}
+
+
 def test_a_single_group_message_is_itself():
     m = HL7Message("\r".join([MSH, "PID|||P-1", "ORC|NW|PL1|F1", "OBR|1|PL1|F1|X",
                               "NTE|1||note"]) + "\r")
