@@ -98,8 +98,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!window.confirm(T("Turn on profiles? Everyone will sign in as themselves from now on, and this browser will be signed in as the Administrator. The access token keeps working."))) return;
     const btn = e.currentTarget;
     btn.disabled = true;
+    const pwWrap = $("peopleSeedPwWrap"), pw = $("peopleSeedPw");
+    const asked = pwWrap && !pwWrap.hidden;
     try {
-      const r = await post("/api/profiles/seed", {});
+      const r = await post("/api/profiles/seed", asked ? { admin_password: pw.value } : {});
+      if (pw) pw.value = "";
       peopleState = Object.assign({}, peopleState, r);
       profilesOn = true;
       renderPeople();
@@ -107,7 +110,17 @@ document.addEventListener("DOMContentLoaded", () => {
       await pollStatus();
       flashNote(T("Profiles are on. You are signed in as Administrator."), true);
     } catch (err) {
-      flashNote(err.message, false);
+      // Reachable from the network (or behind a proxy), the engine will not create an open
+      // Administrator: ask for its password here and send it with the next click.
+      if (err.field === "admin_password" && pwWrap) {
+        const first = pwWrap.hidden;
+        pwWrap.hidden = false;
+        pw.focus();
+        flashNote(first ? T("This dashboard can be reached from the network, so the Administrator needs a password. Type one and press Turn on profiles again.")
+                        : err.message, false);
+      } else {
+        flashNote(err.message, false);
+      }
     } finally { btn.disabled = false; }
   });
   bind("peopleAdd", "click", () => {

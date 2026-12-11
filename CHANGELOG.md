@@ -37,6 +37,12 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Changed
+- **Behind a reverse proxy, a profile without a password may only read,** as on a LAN bind:
+  `web.behind_proxy` counts as reachable from the network. A Save with an open profile that can
+  change anything is refused, and seeding the presets needs an Administrator password. In exchange
+  the DNS-rebinding Host check steps aside once a token or profiles are in force, as on a LAN
+  bind; a plain loopback install with an open profile keeps it, and `web.allowed_hosts` lists
+  other names to accept (README, CONFIGURATION.md, `deploy/`).
 - **The dashboard has five sections instead of six, and one level of tabs instead of three.**
   Overview and Services are now one **Home**: the counting tiles on top, then *This machine*
   (addresses, receiver, version, folders) and *Destinations*, open, then a small card per
@@ -69,6 +75,249 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 - The desktop icons were rendered again from the current mark.
 
 ### Fixed
+- **STOW-RS uploads get the same duplicate check as C-STORE.** A different object posted under a
+  stored SOP Instance UID (another PatientID, Study or Series) was filed in a second folder. It is
+  now quarantined (or, with `on_conflict: replace`, replaces the stored copy), audited and
+  counted, whichever protocol brought either copy (`pacs/scp.py` `store_once`,
+  `pacs/dicomweb.py`).
+- **WADO-RS metadata keeps a sequence that holds one malformed number.** A decimal comma inside a
+  functional group cost the whole Shared or Per-frame Functional Groups Sequence, and with it
+  every frame's geometry. Now only that attribute is left out (`pacs/dicomweb.py`).
+- **One HL7 procedure no longer overwrites another.** A placer number or accession no longer
+  matches an order whose filler number is different, so a new procedure under a known placer
+  number is filed as its own order. A cancel that names only the placer number closes every
+  procedure under it; one that carries a filler number closes only that procedure (`pacs/ris.py`).
+- **Delete all on Outgoing keeps a sent or pending folder that is a link,** or that the configured
+  path goes through (an outgoing/sent linked to a bigger disk). Other links in the outgoing folder
+  are still removed without being followed (`pacs/history.py`).
+- **A Save that was stored but did not fully apply is shown in red,** naming what failed (a
+  worklist that could not take its new port, a listener that did not come back), instead of a
+  green "Saved." (`pacs/web/js/07-config.js`).
+- **Turn on profiles asks for the Administrator's password when the dashboard is reachable from
+  the network or behind a proxy,** where the engine refuses to create an open Administrator. The
+  button used to fail with a message about the API (`pacs/web/js/14-boot.js`).
+- **A DNS-rebinding page could log in to an open profile on a loopback dashboard.** Once profiles
+  existed, the Host allow-list was switched off. The seeded presets ship open, so a page whose
+  name rebinds to 127.0.0.1 could read the picker and sign in as Administrator. The Host check now
+  stays on for a loopback bind while any enabled profile has no password (`pacs/web.py`).
+- **Anyone could make logout stop revoking sessions.** `/api/logout` is public, and it recorded
+  whatever cookie arrived, signed or not. 100,000 forged far-future values filled the revocation
+  table, after which a real logout no longer ended a copied cookie. Now only a session that
+  verifies is revoked or recorded. Entries never outlive the session TTL, and a full table drops
+  its oldest entry instead of the new revocation (`pacs/auth.py`).
+- **Anonymous clients could fill the disk through the audit trail.** Every refused,
+  unauthenticated request was written to the fsync'd trail, carrying its full attacker-chosen
+  path. A refusal made before anyone is identified is now recorded once per address per minute.
+  Paths are cut to 200 characters, and unknown routes are recorded as `api.unknown`. Failed logins
+  refused by a standing rate-limit block are not recorded one by one (`pacs/web.py`,
+  `pacs/auth.py`).
+- **With token-only auth, the audit trail blamed refused requests on the API token.** A request
+  without the token was attributed to the token's service identity, so a stranger's refused
+  shutdown read as the integration's. It is now recorded as anonymous, and so is a failed token
+  login (`pacs/auth.py`).
+- **config.write could rewrite the failover policy and arm or disarm through a config Save.**
+  Changing `emergency.activate_by` or `emergency.notify` in a Save now needs `auth.manage`.
+  Changing `emergency.armed` or `emergency.auto_activate` needs `emergency.activate` and a place
+  in the current `activate_by`, the same rule `/api/emergency` applies (`pacs/web.py`).
+- **A config Save that had been saved was reported as failed.** When a step after the save failed
+  (for example, a worklist serving outage orders could not take its new port), the Save answered
+  400 "could not apply config". It also sent no new ETag, so the dashboard's retry got a 409, and
+  the audit trail said "failed". It now answers 200 with the new ETag and the failure listed
+  (`pacs/web.py`).
+- **Malformed requests gave 500 instead of 400.** A JSON array body on `/api/emergency`,
+  `/api/receiver`, `/api/setup`, `/api/login` and other write endpoints, a null port on
+  `/api/echo`, `?limit=abc` on `/api/worklist/caught` and a non-object `users` in a config Save
+  each crashed. They now answer with the usual 400, or with 401 for login (`pacs/web.py`,
+  `pacs/auth.py`).
+- **A different object under a stored SOP Instance UID is caught in the organized layout too.**
+  With `scp.organize` on (the default), the folder path carries PatientID, Study and Series UID. A
+  resend with any of those changed got a fresh path and was stored beside the first copy, with no
+  conflict, no quarantine and no audit record, so Q/R and WADO could return two objects under one
+  UID. The receiver now looks up where the UID is already filed (its recent stores, then the
+  index) and compares against that copy. Under `keep` the incoming copy is quarantined. Under
+  `replace` the old copy is quarantined and the new one is filed under its own folders
+  (`pacs/scp.py`).
+- **The different-PatientID warning says what happened.** Under the default `keep` policy it said
+  the resend "replaces" the stored file, when the stored copy was kept and the incoming one was
+  quarantined. It is now logged after the outcome is known and names it (`pacs/scp.py`).
+- **16-bit grayscale images import with their grey levels.** A 16-bit PNG (or a 32-bit grayscale
+  image) was converted to 8 bits by clipping, so the Secondary Capture came out almost all white.
+  These are now stored as 16-bit MONOCHROME2 with a window over the data range (`pacs/ingest.py`).
+- **Imported photos follow their EXIF orientation.** A portrait phone or camera JPEG was stored
+  sideways, because DICOM viewers do not read EXIF. Its pixels are now rotated the way the user
+  saw the picture before the Secondary Capture is built (`pacs/ingest.py`).
+- **Stopping and restarting Auto-send during a slow send no longer runs two forwarders.** `stop()`
+  waited only 5 s and then forgot the worker, and `start()` cleared the shared stop flag. A worker
+  still in a C-STORE to a dead node therefore came back to life next to its replacement, and every
+  file went out twice for the life of the process. Each run now has its own stop flag and waits
+  for the run it replaces to finish before scanning (`pacs/watcher.py`).
+- **Stopping or quitting mid-pass no longer re-sends what that pass already delivered.** The stop
+  exits in the forwarder returned without saving the send ledger, so after a quit every completed
+  C-STORE of that pass was sent again. A stopped pass now saves what it delivered, and `stop()`
+  writes the ledger before it returns (`pacs/watcher.py`).
+- **Deleting an outgoing study now forgets that it was sent.** History's Delete and Delete all
+  left the send records behind. The same files put back with their mtime kept (Explorer, `cp -p`,
+  `rsync -a`) were then never forwarded and were shown as sent. The records are now dropped on
+  delete. A file the check cannot read (an I/O error, a folder it may not open) keeps its record,
+  and an outgoing folder that only looks empty (an unmounted share) forgets nothing, so nothing is
+  sent twice and no emergency hold-and-forward pin is lost (`pacs/watcher.py`, `pacs/server.py`,
+  `pacs/state.py`).
+- **Delete all on the Outgoing tab no longer follows symlinks.** A directory link planted in the
+  drop folder and pointing at the data folder made Delete all empty that folder around the sent
+  and pending trees, received storage and `config.json` included. A link is now removed itself and
+  never followed (`pacs/history.py`).
+- **A deidentify rule now matches a destination whose name has surrounding spaces.** In a hand-
+  edited config, `"Research "` on both the node and the rule never matched, because only the rule
+  side was trimmed. The rule then fell through to the all-destinations fallback, and that node
+  received identified copies. Both sides are now compared trimmed (`pacs/routing.py`).
+- **A second image of an exam no longer closes another order with the same accession.** When two
+  open orders shared an accession (two exams under one accession, or an order typed in here
+  alongside the RIS's), the first image of a study closed its own order, and every later image
+  fell through to the accession and closed the other order as "matched" before its exam was done.
+  A Study Instance UID that an order already owns or was matched to now matches nothing else
+  (`pacs/ris.py`, `OrderStore.match`).
+- **An HL7 order message with several procedures now files all of them.** An ORM^O01 that repeats
+  its ORC/OBR order group (a RIS batching one patient's exams) used to create only the first order
+  and still answer AA, so the other exams never reached the worklist. Each order group is now
+  filed on its own, sharing the message's PID, and a batched cancel cancels every order it names
+  (`pacs/ris.py`, `HL7Message.order_groups`).
+- **HL7 escape sequences and repetitions no longer reach the worklist raw.** `\T\`, `\S\`, `\F\`
+  and the other escapes were stored as written, so "CT ABDOMEN \T\ PELVIS" reached the modality as
+  "CT ABDOMEN T PELVIS", and a PID-5 with an alias name (`DOE^JOHN~DOE^J`) went out with
+  "JOHN~DOE" as the given name. Names, identifiers and descriptions are now decoded component by
+  component, keeping only the first repetition (`pacs/ris.py`, `parse_order`).
+- **HL7 feeds in ISO-8859-1 keep their accents.** Every message was read as UTF-8 with replacement
+  characters, so MUÑOZ became "MU�OZ" on the order, on the worklist and in the exam, and the
+  sender still got AA. The listener now decodes in the character set MSH-18 declares, and when
+  MSH-18 is empty it tries strict UTF-8 first and Windows-1252 next (`pacs/ris.py`,
+  `_decode_hl7`).
+- **The HL7 reject ACK is well formed.** The AR sent for an oversized or unparseable message was
+  missing one empty field, so "ACK" landed in MSH-8 and the control id in MSH-9. It now uses the
+  same layout as every other ACK, and MSH-10 always carries a control id (`pacs/ris.py`,
+  `_parse_error_ack`).
+- **`ris.allowed_hosts` works with a dual-stack `ris.bind` of `::`.** On that socket an IPv4
+  sender arrives as `::ffff:10.0.0.5`, which never equalled the configured `10.0.0.5`, so the
+  allowed RIS was refused on every connection. Peers are now compared as addresses, with
+  IPv4-mapped addresses unwrapped (`pacs/ris.py`, `RisListener.host_allowed`).
+- **A C-FIND, C-MOVE or C-GET with a list of about 1000 values or more no longer fails.** Each
+  value became its own `col = ?` joined by OR, and SQLite refuses an expression nested 1000 deep.
+  An IMAGE-level retrieve naming the SOP Instance UIDs of a large CT series was refused as an
+  "unreadable identifier" (0xA900), and a long C-FIND UID list failed with 0xC000. Exact values
+  now go into one `IN` list, passed as a single JSON parameter, and wildcard or range values are
+  ORed as a balanced tree, so a list of any length works. A Modality list such as `mr\ct` now also
+  ignores case on older SQLite versions, as a single value always did (`pacs/index.py`).
+- **An exact PatientName query now finds names padded inside their component groups.** Some CJK
+  equipment writes names like `YAMADA^TAROU^^^=山田^太郎^^^`. The stored name was only trimmed at its
+  very end, while the query value was trimmed group by group, so such a name never matched, not
+  even when the exact value was sent back. Both sides are now normalised the same way
+  (`pacs/index.py`).
+- **A study deleted while a rescan is running no longer comes back.** The rescan held up to 500
+  parsed files before writing them, and wrote them even if a study was deleted from the dashboard
+  (or a file was archived to sent) in the meantime. The study then stayed in C-FIND, QIDO and the
+  index stats until the next rescan. The rescan now skips any file that is gone by the time it
+  writes (`pacs/index.py`).
+- **WADO-RS metadata no longer fails a whole study over one malformed number.** An instance with a
+  non-conforming IS/DS value, such as a decimal comma in SliceThickness ("1,5"), made `GET
+  .../studies/<uid>/metadata` and the series metadata answer 500, so a viewer could open none of
+  the study. That attribute is now left out of the JSON and the instance is still returned. Any
+  other failure to render one instance skips and logs that instance only (`pacs/dicomweb.py`).
+- **STOW-RS works on every Flask `requirements.txt` allows.** Before Flask 3.1
+  `request.max_content_length` is read-only, so on Flask 2.2 to 3.0 every STOW upload answered
+  500. The per-request limit is now set only where Flask supports it, and the body is read through
+  a bounded loop of dicomweb's own. The 1 GB ceiling, chunked uploads included, holds on every
+  version (`pacs/dicomweb.py`).
+- **QIDO-RS accepts comma-separated UID lists.** `?StudyInstanceUID=<uid1>,<uid2>` (the PS3.18
+  8.3.4.1 form) used to reach the index as one UID and answered 204 for studies the server holds.
+  UID matching keys now split on commas as well as backslashes (`pacs/dicomweb.py`).
+- **Printed films keep each image in its own cell.** The film render used to place images in the
+  order they arrived, so an empty or unreadable image box in the middle of a sheet moved every
+  later image one cell earlier, and the captured film no longer matched the print. Each image now
+  goes in the cell its ImageBoxPosition (or its image box) names, and empty or failed boxes stay
+  blank (`pacs/print_scp.py`).
+- **The print receiver can no longer be made to run out of memory with tiny image boxes.** Image
+  boxes claiming up to 1 MB were padded freely, so a few bytes of pixel data held about a megabyte
+  until the association ended, and 2048 boxes per association could take down the whole process.
+  Free padding now stops at 64 KB, and decoded images count against a 512 MB per-association and a
+  1 GB printer-wide budget. An N-SET over either budget is refused with C605 and logged
+  (`pacs/print_scp.py`).
+- **De-identified copies no longer carry staff ID codes and names.** A forwarded object stamped
+  PatientIdentityRemoved=YES used to keep the full staff code (an NPI or employee number) and the
+  name in CodeMeaning inside OperatorIdentificationSequence,
+  RequestingPhysicianIdentificationSequence and other Person Identification items, even under
+  `strict`, because code attributes are not in the action table. An X/D sequence is now removed,
+  and each PersonIdentificationCodeSequence item is replaced with a dummy code (`pacs/deid.py`).
+- **A site key with stray whitespace no longer re-pseudonymises everything on the next Save.** The
+  dashboard trimmed `deid.secret` when it saved the configuration, while the de-identifier hashed
+  the key as written, so a hand-edited key ending in a newline changed every pseudonym, remapped
+  UID and date offset the first time any setting was saved. A Save now writes the key back exactly
+  as it was, the de-identifier keeps using it as written (so no install's pseudonyms change on
+  upgrade), and the engine logs a warning about a padded key. Only a new key set in Settings is
+  trimmed (`pacs/deid.py`, `pacs/config.py`, `pacs/web.py`).
+- **Profiles without `logs.read` no longer fill the audit trail.** The dashboard polled `/api/log`
+  every 1.5 s for every profile, so a Reception screen left open wrote a `denied` audit record
+  each time, about 2400 an hour. It now skips the log poll when the profile cannot read the log
+  (`pacs/web/js/06-logs.js`).
+- **The log view picks up again after an engine restart.** The engine numbers its lines from 1
+  again in a new process, but the page kept asking for lines after its old number, so the new
+  process's lines, startup errors included, stayed hidden. When the newest line number is below
+  the page's, the page now starts again from the first line. Two polls in flight at once also no
+  longer draw every line twice (`pacs/web/js/06-logs.js`).
+- **The navbar no longer says a red "offline" to profiles without `config.read`.** Their status
+  has no host addresses (gated), and that was read as "no network". It now shows the receiver's
+  AE:port (`pacs/web/js/03-status.js`).
+- **A folder dropped on the Receiver or Auto-send card reports success only when the Save
+  worked.** A refused Save (someone else saved first, an invalid field, no permission) was covered
+  by a green "Storage folder → …" note. Now the refusal stays on screen
+  (`pacs/web/js/08-actions.js`).
+- **A wrong password at the profile picker keeps the profile picked.** The refusal went through
+  the session-expiry path, which unpicked the profile and hid the password field, so every retry
+  meant picking again. It now stays on the password field (`pacs/web/js/01-core.js`).
+- **Signing in again after a session expiry or restart keeps unsaved configuration edits.** The
+  sign-in reloaded every form from the stored config and dropped what was being typed in Settings,
+  Destinations, Rules or Equipment. The same person now gets their edits back, and a Save built on
+  an old copy still gets the stale-config warning. Someone else signing in gets the stored config
+  (`pacs/web/js/02-auth.js`, `pacs/web/js/14-boot.js`).
+- **A failed background refresh of Studies › Pending no longer wipes the rows being filled in.**
+  Before, it replaced them with "Could not load", and an older failed request could overwrite a
+  newer list. The rows now stay and the next status poll tries again
+  (`pacs/web/js/09-studies.js`).
+- **A `#devpeer` link opens the Dev peer panel on a `--dev-peer` build.** A reload or bookmark
+  always landed on Home, because the link was resolved before the first status said the panel
+  exists (`pacs/web/js/03-status.js`).
+- **The worklist probe and query Clear buttons follow `services.control`.** They showed to
+  profiles that cannot use them, and a refused or failed Clear said nothing. They are now hidden
+  without the permission, and a failure shows a red note (`pacs/web/index.html`,
+  `pacs/web/js/14-boot.js`).
+- **People › "show profiles on the sign-in screen" goes back to the real setting when its Save is
+  refused.** Before, it kept showing the refused value (`pacs/web/js/14-boot.js`).
+- **Switching language while editing an order keeps the button saying "Save changes".** The
+  language pass put "Queue order" back on a button that updates the order being edited. The
+  "Editing the order for …" line is now translated too (`pacs/web/js/10-orders.js`).
+- **Creating a dev peer no longer turns off the primary's outgoing connection log.** The peer's
+  engine used to install its own sending journal in place of the primary's, and discarding the
+  peer cleared it for the rest of the process. After that, Log > Troubleshooting showed no
+  outgoing associations and Connection check could not explain a failed send. The primary now
+  keeps its journal through create, discard and a failed create (`pacs/devpeer.py`).
+- **Quitting the desktop app now shuts the engine down cleanly on Windows.** Tray Quit used
+  `kill()`, which on Windows is TerminateProcess: associations in flight were cut, listeners were
+  not stopped and the index writer's backlog was dropped. The shell now starts the engine with the
+  new `serve --exit-with-stdin` flag, closes its stdin to stop it, and waits for
+  `PacsServer.shutdown()` before quitting. It kills the engine only if the engine has not exited
+  after 10 seconds. If the shell itself crashes, its engine now stops instead of keeping the ports
+  (`desktop/main.js`, `pacs/__main__.py`).
+- **Pending > Preview works in the desktop app when sign-in is on.** The link opened in the system
+  browser, which has no session, so it came back as "not permitted". The engine's own `/api/`
+  links now open in an in-app window that has the session (`desktop/main.js`).
+- **Launching the app again during the first-run folder question no longer leaves a stuck
+  window.** It used to create a second window that stayed on "Starting the DICOM engine…", and
+  closing that window hid the real dashboard. Nothing is created until startup has made the
+  window, and each window's close button hides that window (`desktop/main.js`).
+- **A saved data folder on an unmounted drive is no longer replaced by an empty archive.** The
+  desktop app used to create a fresh folder tree on the wrong disk and start the engine there as a
+  never-configured install. It now asks to try again, choose another folder or quit
+  (`desktop/main.js`, `desktop/i18n.js`).
+- **`pacs transcode` with a missing IN and an existing OUT exits 2 with a message.** It used to
+  crash with a FileNotFoundError traceback (`pacs/__main__.py`).
 - Times that were left blank now show: *Received and sent counted since*, a card's last problem,
   the index's last write and Home's last received and sent. The shared clock script no longer
   formats times for the page, and the dashboard had no fallback.

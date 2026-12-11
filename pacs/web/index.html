@@ -975,6 +975,12 @@
               <p data-i18n>Right now there is one credential — the access token — and it can do everything: read every study, change every destination, and shut the engine down. Anyone who needs any part of the dashboard needs all of it.</p>
               <p data-i18n>Turning profiles on gives each person their own sign-in, their own set of permissions, and their own name in the audit trail. The access token keeps working as an administrator, so nothing that uses it breaks.</p>
               <p class="hint" data-i18n>You will start with four editable presets: Administrator, IT, Radiologist and Reception. They are ordinary entries — rename them, re-permission them or delete them.</p>
+              <!-- Shown when the engine refuses open presets (reachable from the network, or behind a proxy):
+                   the Administrator is then created with this password. -->
+              <label class="people-seed-pw" id="peopleSeedPwWrap" hidden>
+                <span data-i18n>Administrator password (at least 8 characters)</span>
+                <input type="password" id="peopleSeedPw" autocomplete="new-password" />
+              </label>
               <button class="btn" id="peopleSeed" data-i18n>Turn on profiles</button>
             </div>
             <div id="peopleOn" hidden>
