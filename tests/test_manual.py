@@ -162,5 +162,24 @@ def test_the_assets_the_manual_borrows_from_the_dashboard_are_present(client):
         assert client.get("/" + asset).status_code == 200, asset
 
 
+@pytest.mark.parametrize("lang", LANGS)
+def test_every_script_the_manual_runs_is_labelled_for_librejs(lang):
+    """GNU LibreJS runs a page's external scripts only when the page's
+    rel="jslicense" link leads to a row for each one. The manual links to its
+    own manual/jslicense.html, the one copy both hosts serve at the same place;
+    a script added to the pages without a row there would be blocked."""
+    html = open(os.path.join(MANUAL_DIR, lang, "index.html"), encoding="utf-8").read()
+    link = re.search(r'<a href="([^"]+)" rel="jslicense"', html)
+    assert link, f"manual/{lang} has no rel=\"jslicense\" link"
+    page = urljoin("/manual/" + lang, link.group(1))
+    assert page == "/manual/jslicense.html", page
+    labels = open(os.path.join(MANUAL_DIR, "jslicense.html"), encoding="utf-8").read()
+    rows = {urljoin(page, h) for h in re.findall(r'<tr><td><a href="([^"]+)"', labels)}
+    for src in re.findall(r'<script[^>]*\ssrc="([^"]+)"', html):
+        assert urljoin("/manual/" + lang, src) in rows, f"manual/{lang}: {src} has no row in manual/jslicense.html"
+    # carino-navbar.js loads the clock itself.
+    assert urljoin(page, "../carino-clock.js") in rows
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
