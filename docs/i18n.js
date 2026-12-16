@@ -12,7 +12,7 @@
 
 const I18N = {
     es: {
-        'JavaScript licence information': 'Información de licencias de JavaScript',
+        'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: cada script que ejecuta esta página es software libre, listado con su licencia y su código fuente para GNU LibreJS.',
         // Install commands, privacy line and footer
         "Copy": "Copiar",
         "Copied": "Copiado",
@@ -116,7 +116,7 @@ const I18N = {
         'Every service is off until you turn it on. The tag on each card is the release it ships in.': 'Cada servicio está apagado hasta que usted lo enciende. La etiqueta de cada tarjeta es la versión en la que sale.',
     },
     'pt-BR': {
-        'JavaScript licence information': 'Informações de licença do JavaScript',
+        'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: cada script que esta página executa é software livre, listado com sua licença e seu código-fonte para o GNU LibreJS.',
         // Install commands, privacy line and footer
         "Copy": "Copiar",
         "Copied": "Copiado",
@@ -211,7 +211,7 @@ const I18N = {
         'Every service is off until you turn it on. The tag on each card is the release it ships in.': 'Cada serviço fica desligado até você ligá-lo. A etiqueta de cada cartão é a versão em que ele sai.',
     },
     ja: {
-        'JavaScript licence information': 'JavaScriptのライセンス情報',
+        'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript：このページが実行するスクリプトはすべて自由ソフトウェアです。GNU LibreJS 向けに、それぞれのライセンスとソースを掲載しています。',
         // Install commands, privacy line and footer
         "Copy": "コピー",
         "Copied": "コピーしました",
@@ -306,7 +306,7 @@ const I18N = {
         'Every service is off until you turn it on. The tag on each card is the release it ships in.': '各サービスは有効にするまで停止しています。カードのタグは、その機能が入るリリースを示します。',
     },
     ru: {
-        'JavaScript licence information': 'Сведения о лицензиях JavaScript',
+        'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: все скрипты этой страницы — свободные программы; их лицензии и исходный код перечислены для GNU LibreJS.',
         // Install commands, privacy line and footer
         "Copy": "Копировать",
         "Copied": "Скопировано",
