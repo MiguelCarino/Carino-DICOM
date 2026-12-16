@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../../carino-ui.css" />
   <link rel="stylesheet" href="../manual.css" />
   <script>
+    // @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
     /* Este manual é escrito em português do Brasil; o seletor de idioma da
        barra superior vale para o site inteiro, então usamos ele para levar o
        leitor ao manual DO idioma dele em vez de deixá-lo aqui. Agora existe
@@ -38,10 +39,15 @@
         document.documentElement.lang = HERE;
       });
     })();
+    // @license-end
   </script>
   <!-- O relógio é carregado aqui com o caminho certo para esta profundidade;
        carino-navbar.js detecta pelo [data-carino-clock] e não repete. -->
   <script src="../../carino-clock.js" data-carino-clock async></script>
+  <!-- The navbar's About window shows this in its Licence tab. -->
+  <div data-carino-licence hidden>
+    <p class="cn-third"><span>JavaScript: cada script que esta página executa é software livre, listado com sua licença e seu código-fonte para o GNU LibreJS.</span> <a href="../jslicense.html" rel="jslicense">jslicense.html</a></p>
+  </div>
   <script src="../../carino-navbar.js" data-app="DICOM" data-repo="Carino-DICOM" data-license="AGPL-3.0-or-later" data-mark="../../logo.svg" defer></script>
   <script src="../../carino-lang.js" defer></script>
 </head>

@@ -26,6 +26,7 @@
        (shared across *.carino.systems) > localStorage > Gold & Black. -->
   <meta name="theme-color" content="#050505" id="carinoThemeColor">
   <script>
+  // @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
   (function () {
     var d = document.documentElement, t = null;
     function pick(v) { return v === 'gold' ? 'gold' : (v === 'color' || v === 'colour') ? 'color' : null; }
@@ -38,6 +39,7 @@
     var meta = document.getElementById('carinoThemeColor');
     if (meta) meta.content = t === 'gold' ? '#050505' : (dark ? '#0e1420' : '#eef3fc');
   })();
+  // @license-end
   </script>
   <link rel="stylesheet" href="fonts/carino-fonts.css" />
   <link rel="stylesheet" href="carino-ui.css" />
@@ -217,6 +219,7 @@
   </div>
   <div data-carino-licence hidden>
     <p><a href="https://github.com/MiguelCarino/Carino-DICOM#licence" target="_blank" rel="noopener" data-i18n>Third-party notices</a></p>
+    <p class="cn-third"><span data-i18n>JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.</span> <a href="jslicense.html" rel="jslicense">jslicense.html</a></p>
   </div>
 
   <!-- ── Server chooser ────────────────────────────────────────────────
@@ -457,10 +460,12 @@
        site. Forward those two shapes and leave every other fragment alone —
        this page has its own. -->
   <script>
+    // @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
     (function () {
       var m = /^#(sample|case)=/.test(location.hash || '');
       if (m) location.replace('https://dcm.carino.systems/' + location.hash);
     })();
+    // @license-end
   </script>
   <script src="app.js"></script>
 </body>
