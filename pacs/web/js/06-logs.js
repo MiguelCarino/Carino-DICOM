@@ -153,11 +153,26 @@ function logToNewest() {
 /* One request at a time: the timer does not wait for a slow answer, and two requests sent with
    the same `since` would both append the same lines. */
 let logBusy = false;
+let logPolledAt = 0;
+function logInView() {
+  if (document.hidden) return false;
+  if (activePanel === "dlgActivity") return activeTab.dlgActivity === "logs";
+  const more = $("ovMore");
+  return activePanel === "dlgServices" && !!(more && more.open);
+}
 async function pollLog() {
   if (gateOpen || logBusy) return;
   // Without logs.read the engine answers 403, and every refusal is an audit record: a front-desk
   // screen polling all day buried the trail in "denied" lines. Nothing to show, so do not ask.
   if (!can("logs.read")) return;
+  // Every 1.5 s only while someone can read the lines: the Log tab, or Home's Recent activity
+  // (its ticker). Otherwise every 15 s, which keeps the buffer warm without a request per screen
+  // per second and a half on every wall-mounted dashboard; a hidden browser tab not at all.
+  // Opening either place polls at once (js/13-panels.js, js/14-boot.js).
+  if (!logInView()) {
+    if (document.hidden || Date.now() - logPolledAt < 15000) return;
+  }
+  logPolledAt = Date.now();
   logBusy = true;
   try {
     let data = await api("/api/log?since=" + logSeq);

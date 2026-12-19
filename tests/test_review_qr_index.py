@@ -500,3 +500,33 @@ def test_a_tls_destination_is_never_dialled_in_plaintext():
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_the_per_store_lookup_searches_by_sop_uid():
+    """Every incoming image is looked up by its SOP Instance UID (the duplicate
+    check). With a group filter and ORDER BY mtime, SQLite chose ix_inst_grp,
+    which matches nearly every row, and read the whole group: 65 ms per image at
+    300,000 instances. The plan must search ix_inst_sop."""
+    import sqlite3
+    from pacs.index import InstanceIndex
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        db = os.path.join(tmp, "index.db")
+        idx = InstanceIndex(db)
+        idx.start()
+        try:
+            idx.stats()
+            seen = []
+            real = idx._read
+            idx._read = lambda sql, params=(): (seen.append((sql, params)), real(sql, params))[1]
+            idx.get_instance_path("1.2.3.4", group="received")
+            idx.instance_paths(sop_uid="1.2.3.4", group="received", existing_only=False)
+            assert len(seen) == 2
+            con = sqlite3.connect(db)
+            try:
+                for sql, params in seen:
+                    plan = " ".join(r[3] for r in con.execute("EXPLAIN QUERY PLAN " + sql, params))
+                    assert "ix_inst_sop" in plan, (sql, plan)
+            finally:
+                con.close()
+        finally:
+            idx.close()

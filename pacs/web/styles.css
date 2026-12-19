@@ -397,13 +397,35 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
   0%   { border-color: var(--amber); box-shadow: 0 0 10px var(--amber); }
   100% { border-color: var(--accent); }
 }
+/* A phone: the sidebar is one bar of icon buttons with a small label under each, like an app's tab
+   bar, instead of two columns of full-size rows that filled the first screen before any content.
+   Count badges sit on the button's corner. Who is signed in stays, as one line under the bar. */
 @media (max-width: 640px) {
-  .shell { flex-direction: column; }
-  .sidebar { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; }
-  /* Two rows a line, each allowed to shrink: a row's badges must stay on screen, not its full label. */
-  .navrow { flex: 1 1 calc(50% - 6px); min-width: 0; }
-  .navrow:has(> .badge:not([hidden])) { flex-basis: 100%; }
-  .navbtn { width: auto; flex: 1 1 auto; }
+  .shell { flex-direction: column; gap: 10px; }
+  .sidebar { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; gap: 6px; overflow: visible; }
+  .navrow, .navrow.navrow-stack { flex: 1 1 0; min-width: 0; flex-direction: row; position: relative; gap: 6px; }
+  .navrow.navrow-stack { flex-grow: 2; }
+  .navrow:has(> .badge:not([hidden])),
+  .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) { display: flex; gap: 6px; }
+  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn {
+    flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px;
+    padding: 8px 2px 6px; font-size: .64rem; font-weight: 600; text-align: center; border-radius: 9px; }
+  .navbtn .nav-ico { width: 18px; height: 18px; }
+  .navbtn > span:not(.nav-ico) { max-width: 100%; }
+  .navrow .badge, .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .badge {
+    position: absolute; top: -5px; right: -3px; z-index: 1; height: 18px; min-width: 18px;
+    padding: 0 4px; justify-content: center; font-size: .6rem; line-height: 1; border-radius: 9px; }
+  /* Both of Studies' counts up: the second sits under the first. */
+  .navrow .badge:not([hidden]) ~ .badge:not([hidden]) { top: 15px; }
+  .whoami { order: 10; flex: 1 1 100%; margin: 0; padding: 2px 4px 0; border-top: 0; font-size: .7rem; }
+}
+/* Under 420px seven labels cannot fit ("Ho…", "Stu…"): icons only. The label stays in the button for
+   screen readers, so each button keeps its name. */
+@media (max-width: 420px) {
+  .navbtn > span:not(.nav-ico) { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn { padding: 10px 2px; }
+  .navbtn .nav-ico { width: 20px; height: 20px; }
 }
 
 /* ---- Tab strips inside a merged panel ---- */
@@ -1537,3 +1559,15 @@ html[lang="ru"] .svc-h, html[lang="ja"] .svc-h { letter-spacing: .04em; }
 .people-seed-pw { display: flex; flex-direction: column; gap: 4px; max-width: 320px; margin: 0 0 10px; font-size: .8rem; color: var(--soft); }
 .people-seed-pw[hidden] { display: none; }
 .people-seed-pw input { background: var(--field); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 9px; font: inherit; }
+
+/* Home: each box takes its own height (Destinations was stretched to This machine's, half empty). */
+.ov-host { align-items: start; }
+/* This machine › Address: the first one and "+N"; open, one per line. */
+#ovIp.ov-ips-more { cursor: pointer; }
+#ovIp.ov-ips-more:hover, #ovIp.ov-ips-more:focus-visible { color: var(--accent); outline: none; }
+#ovIp.ov-ips-more.open { white-space: pre-line; overflow: visible; text-overflow: clip; }
+
+/* Home's counts two to a row on a phone, not seven full-width tiles before anything else. */
+@media (max-width: 640px) {
+  .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
