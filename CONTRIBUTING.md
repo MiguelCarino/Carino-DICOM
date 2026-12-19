@@ -433,9 +433,16 @@ node pacs/web/tests/eye-photos.e2e.mjs         # order → editor Create → pho
 node pacs/web/tests/order-form-layout.e2e.mjs  # the New order form fits its panel, 10 widths × 5 languages
 node pacs/web/tests/list-rows-layout.e2e.mjs   # Orders and Studies rows keep their buttons inside the panel
 node pacs/web/tests/order-queue-twice.e2e.mjs  # Queue pressed again after a lost answer makes one order
+node pacs/web/tests/people-seed.e2e.mjs        # Turn on profiles asks for a password behind a proxy
 node pacs/web/editor/tests/pn-roundtrip.e2e.mjs   # PN survives the bundled editor
 node docs/tests/check-i18n.js                     # the project website's own locales
 ```
+
+CI runs every `pacs/web/tests/*.e2e.mjs` in Playwright's image (the `dashboard` job in
+`.forgejo/workflows/ci.yml`). Podman and Docker give a container 64 MB of `/dev/shm`, and
+Chromium's renderer crashes in it on the heavier pages; the crash shows up as a test timing out
+on `document.readyState`. So every e2e test starts Chromium with `--disable-dev-shm-usage`
+(that memory goes in `/tmp`); keep the flag in a new test, since the runner ignores `--shm-size`.
 
 Most of `tests/` needs no network: the index, the auth and web-auth guards,
 DICOMweb, de-identification (`test_deid.py` also re-parses the bundled editor's

@@ -491,6 +491,9 @@ class PacsServer:
         self.index: Optional[InstanceIndex] = None
         self._index_thread: Optional[threading.Thread] = None
         self._index_stop: Optional[threading.Event] = None
+        # A storage folder that moved while a walk was already running: that walk
+        # read the old roots, so one more pass is owed when it ends.
+        self._index_again = False
         self._index_stats_at = 0.0
         self._index_stats: dict = {}
         self._build_index()
@@ -595,6 +598,7 @@ class PacsServer:
         with self._lock:
             stop, t = self._index_stop, self._index_thread
             self._index_stop = self._index_thread = None
+            self._index_again = False
             idx = self.index
         # Joined OUTSIDE the lock: a rescan pass takes it to publish its result.
         if stop is not None:
@@ -623,16 +627,33 @@ class PacsServer:
                     kind="index",
                 )
         with self._lock:
-            if self._index_stop is stop:
+            if self._index_stop is not stop:
+                return
+            again = self._index_again and not stop.is_set() and self.index is idx
+            self._index_again = False
+            if not again:
                 self._index_stop = self._index_thread = None
+                return
+            # The roots changed during this walk: walk them again, on a fresh
+            # thread so this one ends and the new pass gets its own cancel flag.
+            nstop = threading.Event()
+            t = threading.Thread(target=self._rescan_run, args=(idx, nstop),
+                                 name="pacs-index-scan", daemon=True)
+            self._index_stop, self._index_thread = nstop, t
+            t.start()
 
-    def rescan_index(self) -> dict:
+    def rescan_index(self, *, follow_up: bool = False) -> dict:
         """Kick a reconciliation walk from the dashboard. Returns immediately —
         the result lands in the Activity log (kind='index')."""
         if self.index is None:
             return {"ok": False, "message": "the instance index is disabled — enable it in Settings"}
         with self._lock:
             if self._index_thread and self._index_thread.is_alive():
+                if follow_up:
+                    # A folder moved mid-walk (often the start-up walk): the running
+                    # walk read the old roots, so it must not stand in for this one.
+                    self._index_again = True
+                    return {"ok": True, "message": "Rescanning the storage folders…"}
                 return {"ok": False, "message": "a rescan is already running"}
             stop = threading.Event()
             t = threading.Thread(target=self._rescan_run, args=(self.index, stop),
@@ -656,7 +677,7 @@ class PacsServer:
             # holds an archive the index has never seen: rescan, and the purge
             # drops the rows of the folder that is no longer configured.
             if old is not None and prev_roots is not None and prev_roots != roots:
-                self.rescan_index()
+                self.rescan_index(follow_up=True)
             return
         self.stop_index()
         self._build_index()

@@ -316,7 +316,7 @@ async function statusFor() {
 async function main() {
   await startEngine();
   chrome = spawn(findChrome(), [
-    "--headless=new", "--disable-gpu", "--no-sandbox",
+    "--headless=new", "--disable-dev-shm-usage", "--disable-gpu", "--no-sandbox",
     "--remote-debugging-port=" + devPort,
     "--user-data-dir=" + path.join(tmp, "chrome"),
     "about:blank",

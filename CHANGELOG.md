@@ -87,6 +87,11 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 - The desktop icons were rendered again from the current mark.
 
 ### Fixed
+- **A storage folder changed while the index was walking is indexed too.** The walk at start-up
+  (or one started from the dashboard) read the old folders, and the rescan a Save asked for was
+  refused as "already running", so studies in the new folder stayed out of C-FIND, QIDO and the
+  index stats until the next restart. The Save now queues one more walk, which starts when the
+  running one ends (`pacs/server.py`).
 - **Receiving no longer slows down as the archive grows.** The duplicate-UID check looks each
   incoming image up in the index, and SQLite answered that lookup through the folder-group index,
   which matches nearly every row: about 65 ms per image at 300,000 instances, and growing. It now
