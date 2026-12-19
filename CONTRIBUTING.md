@@ -439,9 +439,10 @@ node docs/tests/check-i18n.js                     # the project website's own lo
 ```
 
 CI runs every `pacs/web/tests/*.e2e.mjs` in Playwright's image (the `dashboard` job in
-`.forgejo/workflows/ci.yml`). In a container of your own, give Chromium room: Podman and Docker
-default to 64 MB of `/dev/shm`, the renderer crashes in it on the heavier pages, and the crash
-shows up as a test timing out on `document.readyState`. `--shm-size=1g` fixes it.
+`.forgejo/workflows/ci.yml`). Podman and Docker give a container 64 MB of `/dev/shm`, and
+Chromium's renderer crashes in it on the heavier pages; the crash shows up as a test timing out
+on `document.readyState`. So every e2e test starts Chromium with `--disable-dev-shm-usage`
+(that memory goes in `/tmp`); keep the flag in a new test, since the runner ignores `--shm-size`.
 
 Most of `tests/` needs no network: the index, the auth and web-auth guards,
 DICOMweb, de-identification (`test_deid.py` also re-parses the bundled editor's

@@ -175,7 +175,7 @@ a.release(); print(n)
   check(api.indexOf("SYNTHETIC") < 0 && api.indexOf("E2E7731") < 0, "no patient value in the record");
 
   chrome = spawn(findChrome(), [
-    "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-extensions",
+    "--headless=new", "--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-extensions",
     "--remote-debugging-port=" + devPort, "--user-data-dir=" + path.join(tmp, "chrome"), "about:blank",
   ], { stdio: ["ignore", "ignore", process.env.VERBOSE ? "inherit" : "ignore"] });
   let wsUrl = null;

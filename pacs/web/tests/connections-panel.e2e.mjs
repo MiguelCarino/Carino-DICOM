@@ -191,7 +191,7 @@ print("rejected" if a.is_rejected else "other")
   check(String(py.stdout).trim() === "rejected", "the receiver turned US_ROOM2 away");
 
   chrome = spawn(findChrome(), [
-    "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-extensions",
+    "--headless=new", "--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-extensions",
     "--remote-debugging-port=" + devPort, "--user-data-dir=" + path.join(tmp, "chrome"), "about:blank",
   ], { stdio: ["ignore", "ignore", process.env.VERBOSE ? "inherit" : "ignore"] });
   let wsUrl = null;

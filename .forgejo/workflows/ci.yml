@@ -131,17 +131,18 @@ jobs:
   # the engine's requirements in a venv on top (Ubuntu's python3 refuses pip
   # installs into itself). Chromium is pinned by the image tag.
   #
-  # --shm-size: the container default is 64 MB of /dev/shm, and Chromium's
-  # renderer crashes in it on the heavier pages. The crash looks like a test
-  # timing out ("timed out waiting for: document.readyState === 'complete'"),
-  # which is how it passed for flakiness for a while.
+  # /dev/shm: the container default is 64 MB, and Chromium's renderer crashes
+  # in it on the heavier pages. The crash looks like a test timing out ("timed
+  # out waiting for: document.readyState === 'complete'", or the next test's
+  # "chromium did not expose a devtools endpoint"). The runner does not apply
+  # `options: --shm-size`, so the tests start Chromium with
+  # --disable-dev-shm-usage instead, which keeps that memory in /tmp.
   dashboard:
     name: dashboard (browser tests)
     needs: lint
     runs-on: docker
     container:
       image: mcr.microsoft.com/playwright:v1.49.0-noble
-      options: --shm-size=1g
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
