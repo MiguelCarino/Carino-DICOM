@@ -349,6 +349,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   retitleWatcherWarn();
   hideNavLanguageTab();
+  // Recent activity holds the log ticker, and a returning tab may have missed lines: poll now.
+  const more = $("ovMore");
+  if (more) more.addEventListener("toggle", () => { if (more.open) pollLog(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollLog(); });
   setupCardDetails();
   // Independent of auth: reads nothing from the engine.
   initDesktopShell();

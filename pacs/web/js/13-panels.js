@@ -78,7 +78,7 @@ const tabLoaders = {
   dlgLanguage: renderLangPick,
   dlgAudit: loadAudit,
   // Lines arrive by the log poll; opening the tab only refreshes which day files can be downloaded.
-  dlgLogs: loadLogDays,
+  dlgLogs: () => { loadLogDays(); pollLog(); },
   // No fetch: registry comes with the config; redraw in case another tab's Save rewrote it.
   dlgModalities: () => renderMods(loadedModalities),
   // Each part keeps its own capability: connections need logs.read, the worklist parts config.read.
@@ -204,6 +204,8 @@ function showPanel(id, opts) {
   runActiveLoader();
   // Home's summary is drawn by the status poll; repaint from the last one instead of blank for up to 2s.
   if (id === "dlgServices" && lastStatus) renderOverview(lastStatus);
+  // The log poll slows down while no one can see the lines; catch up the moment someone can.
+  if (id === "dlgActivity" || id === "dlgServices") pollLog();
   if (!(opts && opts.silent)) writeHash();
 }
 // The first-run chooser reaches Services before capabilities mean anything.

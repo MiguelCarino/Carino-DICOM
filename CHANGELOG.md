@@ -37,6 +37,18 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Changed
+- **The log is fetched every 1.5 s only while someone can see it** (the Log tab, or Home's Recent
+  activity), every 15 s otherwise, and not at all from a hidden browser tab. Opening either place,
+  or coming back to the tab, fetches at once. The status poll is unchanged: it is what announces a
+  new order (`pacs/web/js/06-logs.js`).
+- **Home: This machine shows the first address and "+N"** on a PC with many network interfaces,
+  instead of a line cut off mid-number; a click lists them all. The Destinations box no longer
+  stretches to This machine's height (`pacs/web/js/04-services-overview.js`,
+  `pacs/web/styles.css`).
+- **On a phone the sidebar is one bar of icon buttons** with small labels (icons only under 420
+  px), with count badges on the corners and who is signed in on the line below, instead of two
+  columns of full-size rows that filled the first screen. Home's counts sit two to a row
+  (`pacs/web/styles.css`).
 - **Behind a reverse proxy, a profile without a password may only read,** as on a LAN bind:
   `web.behind_proxy` counts as reachable from the network. A Save with an open profile that can
   change anything is refused, and seeding the presets needs an Administrator password. In exchange
@@ -80,6 +92,12 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   refused as "already running", so studies in the new folder stayed out of C-FIND, QIDO and the
   index stats until the next restart. The Save now queues one more walk, which starts when the
   running one ends (`pacs/server.py`).
+- **Receiving no longer slows down as the archive grows.** The duplicate-UID check looks each
+  incoming image up in the index, and SQLite answered that lookup through the folder-group index,
+  which matches nearly every row: about 65 ms per image at 300,000 instances, and growing. It now
+  searches by SOP Instance UID (0.01 ms), so do C-MOVE and C-GET, and a rescan refreshes the
+  planner's statistics so searches that combine a group with other keys pick the right index too
+  (`pacs/index.py`).
 - **STOW-RS uploads get the same duplicate check as C-STORE.** A different object posted under a
   stored SOP Instance UID (another PatientID, Study or Series) was filed in a second folder. It is
   now quarantined (or, with `on_conflict: replace`, replaces the stored copy), audited and

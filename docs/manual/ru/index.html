@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../../carino-ui.css" />
   <link rel="stylesheet" href="../manual.css" />
   <script>
+    // @license magnet:?xt=urn:btih:0b31508aeb0634b347b8270c7bee4d411b5d4109&dn=agpl-3.0.txt AGPL-3.0-or-later
     /* Это руководство написано по-русски; переключатель языка в верхней панели
        общий для всего сайта, поэтому мы используем его, чтобы увести читателя в
        руководство НА ЕГО языке, а не оставлять здесь. Руководство теперь есть на
@@ -38,10 +39,15 @@
         document.documentElement.lang = HERE;
       });
     })();
+    // @license-end
   </script>
   <!-- Часы подключаются здесь с путём, верным для этой глубины;
        carino-navbar.js видит [data-carino-clock] и не загружает их повторно. -->
   <script src="../../carino-clock.js" data-carino-clock async></script>
+  <!-- The navbar's About window shows this in its Licence tab. -->
+  <div data-carino-licence hidden>
+    <p class="cn-third"><span>JavaScript: все скрипты этой страницы — свободные программы; их лицензии и исходный код перечислены для GNU LibreJS.</span> <a href="../jslicense.html" rel="jslicense">jslicense.html</a></p>
+  </div>
   <script src="../../carino-navbar.js" data-app="DICOM" data-repo="Carino-DICOM" data-license="AGPL-3.0-or-later" data-mark="../../logo.svg" defer></script>
   <script src="../../carino-lang.js" defer></script>
 </head>
