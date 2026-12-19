@@ -32,6 +32,7 @@ over one DICOM port — or, for `send`, two watchers forwarding one folder.
 from __future__ import annotations
 
 import argparse
+import errno
 import os
 import shutil
 import signal
@@ -360,6 +361,12 @@ def _bounded_handler():
                 return
             try:
                 super().handle()
+            except OSError as e:
+                # EBADF: the engine is shutting down and closed this connection's
+                # socket while its thread was still reading it. Nobody is left to
+                # answer, so end quietly instead of printing a traceback.
+                if e.errno != errno.EBADF:
+                    raise
             finally:
                 slots.release()
 
