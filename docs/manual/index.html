@@ -918,9 +918,11 @@ openssl rand -base64 32</code></pre>
       <dl>
         <dt>What it does</dt>
         <dd>Receives HL7 orders over MLLP, and also lets you <strong>hand-key</strong> them into the
-          dashboard when nothing upstream is alive. When the study comes back by C-STORE it is matched to
-          its order by accession number (patient ID as a fallback), and the order is closed and archived
-          for the trail — never erased.</dd>
+          dashboard when nothing upstream is alive. An order typed with no accession number gets one,
+          <code>EM-</code> with the date and a number, so the study can be found in the archive and the RIS
+          later. When the study comes back by C-STORE it is matched to its order by the Study UID the
+          worklist gave the modality (then accession number, then patient ID if you allow it), and the
+          order is closed and archived for the trail — never erased.</dd>
         <dt>Turn it on when</dt>
         <dd>The RIS is down, or you are testing an integration.</dd>
         <dt>What it guarantees</dt>
@@ -943,11 +945,16 @@ openssl rand -base64 32</code></pre>
       <p class="port">C-ECHO monitoring of the destination marked primary</p>
       <dl>
         <dt>What it does</dt>
-        <dd>Mark a destination as primary and arm the monitor: Carino C-ECHOes it periodically and
-          watches forward failures. If it stays unreachable past the threshold you get the prompt to
+        <dd>Mark a destination as primary and arm the monitor: Carino C-ECHOes it periodically. If it stays unreachable past the threshold you get the prompt to
           <em>activate the emergency RIS</em>. Activating starts the local worklist so technologists keep
           scanning, <strong>holds</strong> every study received during the outage, and
-          <strong>forwards</strong> it once the primary is back. You decide when to stand down.</dd>
+          <strong>forwards</strong> it once the primary is back. The banner then offers
+          <em>+ New order</em> to reception. You decide when to stand down: <em>Resume normal</em> asks
+          first while the primary is still unreachable.</dd>
+        <dt>After the outage</dt>
+        <dd>Orders typed during the outage are marked <em>outage · not in the RIS</em>: the RIS was down
+          and never heard of them. The Orders panel lists them with <em>Copy the list</em>, to enter them
+          in the RIS, and <em>Entered in the RIS</em> once that is done.</dd>
         <dt>Turn it on when</dt>
         <dd>This machine is the gateway to a PACS you depend on. It is why the word "continuity" is in
           the first line of this manual.</dd>

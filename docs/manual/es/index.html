@@ -969,9 +969,11 @@ openssl rand -base64 32</code></pre>
       <dl>
         <dt>Qué hace</dt>
         <dd>Recibe órdenes HL7 por MLLP y también permite <strong>teclearlas a mano</strong> en el panel
-          cuando no queda nada vivo aguas arriba. Cuando el estudio vuelve por C-STORE, se concilia con
-          su orden por número de accession (con el ID de paciente como reserva) y la orden se cierra y
-          se archiva para la traza — nunca se borra.</dd>
+          cuando no queda nada vivo aguas arriba. Una orden tecleada sin número de accession recibe uno,
+          <code>EM-</code> con la fecha y un número, para que el estudio pueda encontrarse después en el
+          archivo y en el RIS. Cuando el estudio vuelve por C-STORE, se concilia con su orden por el Study
+          UID que la worklist dio a la modalidad (luego el accession, y el ID de paciente si lo permites)
+          y la orden se cierra y se archiva para la traza — nunca se borra.</dd>
         <dt>Cuándo activarlo</dt>
         <dd>Durante una caída del RIS, o en pruebas de integración.</dd>
         <dt>Qué garantiza</dt>
@@ -995,12 +997,16 @@ openssl rand -base64 32</code></pre>
       <p class="port">Vigilancia por C-ECHO del PACS marcado como principal</p>
       <dl>
         <dt>Qué hace</dt>
-        <dd>Marca un destino como principal y arma el monitor: Carino le hace C-ECHO periódicamente y
-          observa los fallos de reenvío. Si sigue inalcanzable pasado el umbral, avisa y ofrece
+        <dd>Marca un destino como principal y arma el monitor: Carino le hace C-ECHO periódicamente. Si sigue inalcanzable pasado el umbral, avisa y ofrece
           <em>activar el RIS de emergencia</em>. Al activarlo arranca la worklist local para que los
           técnicos sigan estudiando, <strong>retiene</strong> lo que llega durante la caída y lo
-          <strong>reenvía</strong> automáticamente cuando el principal vuelve. Vuelves a la normalidad
-          cuando tú lo decides.</dd>
+          <strong>reenvía</strong> automáticamente cuando el principal vuelve. El aviso ofrece entonces
+          <em>+ Nueva orden</em> a recepción. Vuelves a la normalidad cuando tú lo decides:
+          <em>Reanudar normal</em> pide confirmación mientras el principal siga inalcanzable.</dd>
+        <dt>Después de la caída</dt>
+        <dd>Las órdenes tecleadas durante la caída se marcan <em>caída · no está en el RIS</em>: el RIS
+          estaba caído y nunca supo de ellas. El panel de órdenes las lista con <em>Copiar la lista</em>,
+          para darlas de alta en el RIS, y <em>Dadas de alta en el RIS</em> cuando ya está hecho.</dd>
         <dt>Cuándo activarlo</dt>
         <dd>En la máquina que hace de pasarela hacia un PACS del que dependes. Es la razón por la que
           existe la palabra «continuidad» en la primera línea de este manual.</dd>

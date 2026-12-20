@@ -53,7 +53,14 @@ function renderNetInfo(s, rx) {
 function renderStatusBadges(s, rs) {
   const nPend = s.pending || 0, nStuck = s.stuck || 0, nOrd = (rs.counts && rs.counts.open) || 0;
   setBadge("pendingBadge", nPend, "", TN(nPend, "{n} pending imports"));
-  setBadge("stuckBadge", nStuck, "⚠", TN(nStuck, "{n} stuck sends"));
+  // During an emergency the primary's sends are held on purpose: that count is the plan working,
+  // not a fault, so it is not painted as a warning.
+  const em = (s.emergency && s.emergency.state) || "";
+  const held = em === "active" || em === "recovering";
+  setBadge("stuckBadge", nStuck, held ? "→" : "⚠",
+           held ? TN(nStuck, "{n} images held for the primary") : TN(nStuck, "{n} stuck sends"));
+  const sb = $("stuckBadge");
+  if (sb) sb.classList.toggle("warn", !held);
   setBadge("ordersBadge", nOrd, "", TN(nOrd, "{n} open orders"));
 }
 
@@ -332,6 +339,7 @@ function renderStatus(s) {
 
 // ---- Emergency failover: banner, activation pop-up, card visibility ----
 let emgPromptShown = false;
+let emgState = "off";          // the failover state from the last poll (the Orders panel reads it)
 function renderEmergency(emg, rs, mw) {
   // Worklist + Emergency-RIS cards show only when running, enrolled or failover is armed.
   const rsCard = $("risCard"), mwCard = $("mwlCard");
@@ -345,6 +353,7 @@ function renderEmergency(emg, rs, mw) {
 
   const banner = $("emgBanner");
   const state = emg.state || "off";
+  if (state !== emgState) { emgState = state; if (typeof paintOutageNotice === "function") paintOutageNotice(); }
   const who = emg.trigger_dest || "primary";
   // may_activate is absent without profiles, where anyone may answer.
   const allowed = emg.may_activate !== false;
@@ -355,9 +364,11 @@ function renderEmergency(emg, rs, mw) {
     if (state === "active") {
       // Report the engine's worklist_serving; absent (older engine) reads as serving.
       text = emg.worklist_serving === false
-        ? TF("EMERGENCY ACTIVE — '{who}' unreachable. The worklist is NOT serving, so orders will not reach the modalities; received studies are held for forward.", { who })
-        : TF("EMERGENCY ACTIVE — '{who}' unreachable. Worklist is serving; received studies are held for forward.", { who });
-      actions = [[T("Resume normal"), "resume", "btn"]];
+        ? TF("EMERGENCY — '{who}' cannot be reached, and this appliance's worklist is NOT running, so orders typed here reach no scanner. Images that arrive are kept here.", { who })
+        : TF("EMERGENCY — '{who}' cannot be reached. Type new orders here: the scanners get them from this appliance. Images are kept here and sent to '{who}' when it is back.", { who });
+      // Reception's next step first. Resume is quiet while the primary is still down: pressing it then
+      // stops holding images for the primary, and the alarm comes straight back.
+      actions = [[T("+ New order"), "neworder", "btn"], [T("Resume normal"), "resume", "btn ghost"]];
     } else if (state === "recovering") {
       text = TF("↩ '{who}' is back — flushing held studies to it. Click Resume when done.", { who });
       // held_remaining (when the engine can count it cheaply) says when "done" is.
@@ -375,16 +386,20 @@ function renderEmergency(emg, rs, mw) {
     const wrap = $("emgBannerActions");
     wrap.innerHTML = "";
     // Only someone who may answer gets the buttons; the others would click into a refusal.
-    (allowed ? actions : []).forEach(([label, action, cls]) => {
-      const b = document.createElement("button");
-      b.className = cls + " tiny";
-      b.textContent = label;
-      b.addEventListener("click", () => {
-        if (action === "disarm" && !confirm(T("Disarm failover? Nothing watches the primary archive until it is armed again in Settings."))) return;
-        emergencyAction(action);
+    // New order is reception's (orders.write); the failover decisions are the designated people's.
+    actions.filter(([, action]) => action === "neworder" ? can("orders.write") : allowed)
+      .forEach(([label, action, cls]) => {
+        const b = document.createElement("button");
+        b.className = cls + " tiny";
+        b.textContent = label;
+        b.addEventListener("click", () => {
+          if (action === "neworder") { openNewOrder(); return; }
+          if (action === "disarm" && !confirm(T("Disarm failover? Nothing watches the primary archive until it is armed again in Settings."))) return;
+          if (action === "resume" && state === "active" && !confirm(TF("'{who}' still cannot be reached. Resume normal anyway?\n\nImages stop being held for it, and the alarm comes back at its next check. Use this only if '{who}' is not coming back and you have stopped relying on it.", { who }))) return;
+          emergencyAction(action);
+        });
+        wrap.appendChild(b);
       });
-      wrap.appendChild(b);
-    });
   } else {
     banner.hidden = true;
   }
@@ -405,7 +420,7 @@ function renderEmergency(emg, rs, mw) {
 /* Role-specific failover guidance (role is admin-typed; unknown roles get none).
    Activate follows emergency.activate_by (server-enforced); others see who can answer. */
 const EMG_GUIDANCE = {
-  receptionist: "Orders are not reaching the modalities. Key new orders in here (Orders → New order) and give the technologist the accession number to type into the modality.",
+  receptionist: "The RIS cannot reach the scanners. Type new orders in here (Orders → New order): the scanners pick them up from this appliance's worklist, with an accession number made for each one.",
   radiologist: "Studies arriving now are held on this appliance. If a read cannot wait, forward that study to an alternate destination from History. Nothing is lost — held studies back-fill when the primary returns.",
   it: "The primary is failing its health probe. If the address changed rather than the node going down, correct the destination and the monitor clears on the next probe.",
   admin: "Activating starts the local worklist and holds incoming studies for the primary. Dismissing leaves this appliance receiving and queueing, but serving no worklist.",
@@ -454,10 +469,22 @@ function closeEmgPrompt() {
   if (wrap && !gateOpen) wrap.inert = false;
 }
 
+// What each answer did, in words (the engine answers with the state, not a sentence).
+function emergencyDoneText(action) {
+  switch (action) {
+    case "activate": return T("Emergency worklist on — new orders typed here reach the scanners.");
+    case "resume": return T("Back to normal.");
+    case "arm": return T("Failover armed — the primary archive is being watched.");
+    case "disarm": return T("Failover disarmed — nothing watches the primary archive.");
+    case "dismiss": return T("Noted — the alert stays in the banner.");
+    default: return T("Done");
+  }
+}
+
 async function emergencyAction(action) {
   try {
     const r = await post("/api/emergency", { action });
-    flashNote(r.message || TF("Emergency: {action}", { action }), r.ok !== false);
+    flashNote(r.message || emergencyDoneText(action), r.ok !== false);
     closeEmgPrompt();
     syncArmedFlag();
     pollStatus();

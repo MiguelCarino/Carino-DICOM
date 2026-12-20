@@ -964,9 +964,11 @@ openssl rand -base64 32</code></pre>
       <dl>
         <dt>O que faz</dt>
         <dd>Recebe pedidos HL7 por MLLP e também permite <strong>digitá-los à mão</strong> no painel
-          quando não sobrou nada vivo do lado de cima. Quando o estudo volta por C-STORE, ele é conciliado
-          com o pedido pelo accession number (com o ID do paciente como reserva) e o pedido é fechado e
-          arquivado para a trilha — nunca apagado.</dd>
+          quando não sobrou nada vivo do lado de cima. Um pedido digitado sem accession number recebe um,
+          <code>EM-</code> com a data e um número, para que o estudo possa ser achado depois no arquivo e
+          no RIS. Quando o estudo volta por C-STORE, ele é conciliado com o pedido pelo Study UID que a
+          worklist deu à modalidade (depois o accession, e o ID do paciente se você permitir) e o pedido
+          é fechado e arquivado para a trilha — nunca apagado.</dd>
         <dt>Quando ligar</dt>
         <dd>Durante uma queda do RIS, ou em testes de integração.</dd>
         <dt>O que ele garante</dt>
@@ -990,12 +992,16 @@ openssl rand -base64 32</code></pre>
       <p class="port">Vigilância por C-ECHO do PACS marcado como principal</p>
       <dl>
         <dt>O que faz</dt>
-        <dd>Marque um destino como principal e arme o monitor: o Carino faz C-ECHO periodicamente e
-          observa as falhas de encaminhamento. Se ele seguir inalcançável além do limite, você recebe o
+        <dd>Marque um destino como principal e arme o monitor: o Carino faz C-ECHO periodicamente. Se ele seguir inalcançável além do limite, você recebe o
           aviso e a oferta de <em>ativar o RIS de emergência</em>. Ao ativar, sobe a worklist local para
           os técnicos continuarem examinando, <strong>segura</strong> o que chega durante a queda e
-          <strong>encaminha</strong> automaticamente quando o principal volta. Você decide quando voltar
-          ao normal.</dd>
+          <strong>encaminha</strong> automaticamente quando o principal volta. O aviso então oferece
+          <em>+ Novo pedido</em> à recepção. Você decide quando voltar ao normal: <em>Retomar normal</em>
+          pede confirmação enquanto o principal continuar inalcançável.</dd>
+        <dt>Depois da queda</dt>
+        <dd>Os pedidos digitados durante a queda ficam marcados <em>queda · fora do RIS</em>: o RIS estava
+          fora e nunca soube deles. O painel de pedidos lista esses pedidos com <em>Copiar a lista</em>,
+          para lançá-los no RIS, e <em>Lançados no RIS</em> quando isso estiver feito.</dd>
         <dt>Quando ligar</dt>
         <dd>Na máquina que faz de gateway para um PACS do qual você depende. É por isso que a palavra
           «continuidade» aparece na primeira linha deste manual.</dd>

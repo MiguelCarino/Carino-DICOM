@@ -621,12 +621,23 @@ class EmergencyController:
             except Exception as exc:  # never let the monitor die
                 self.log.error(f"Emergency monitor error: {exc}", kind="emergency")
             wake.clear()
-            wake.wait(max(5, int(self._cfg.get("probe_interval_sec", 30))))
+            wake.wait(max(5, self._setting("probe_interval_sec", 30)))
+
+    def _setting(self, key: str, default: float) -> float:
+        """A number from the emergency section, or *default* when it is missing
+        or not a number. Validation lets ``null`` through, and the monitor must
+        survive it: a sleep that raised outside the loop's error handling ended
+        the monitor thread, leaving an appliance that reported itself armed with
+        nothing watching the primary."""
+        v = self._cfg.get(key, default)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return default
+        return v
 
     def _tick(self) -> None:
         dests = self._trigger_dests()
-        threshold = float(self._cfg.get("offline_threshold_sec", 120))
-        need_ok = int(self._cfg.get("recovery_successes", 2))
+        threshold = float(self._setting("offline_threshold_sec", 120))
+        need_ok = int(self._setting("recovery_successes", 2))
         now = self._now()
 
         try:

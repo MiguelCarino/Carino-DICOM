@@ -358,25 +358,23 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 .navbtn .nav-ico { width: 1.15em; height: 1.15em; text-align: center; flex-shrink: 0; }
 /* Only the label may shrink, so a long word ellipsises instead of pushing the badges out. */
 .navbtn > span:not(.nav-ico) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navrow { position: relative; }
 .navrow .badge {
-  flex: 0 0 auto; align-self: stretch; display: flex; align-items: center; gap: 3px;
+  position: absolute; top: 50%; right: 10px; transform: translateY(-50%); z-index: 1;
+  height: 22px; min-width: 22px; display: flex; align-items: center; justify-content: center; gap: 3px;
   padding: 0 6px; text-align: center; cursor: pointer;
   font-family: var(--mono); font-size: .68rem; font-weight: 700;
   color: var(--on-accent); background: var(--accent); border: 1px solid var(--accent);
   border-radius: 10px; transition: .15s;
 }
 .navrow .badge:hover { filter: brightness(1.15); }
-/* Two count badges leave the sidebar ~90px; tighten the button beside them so "Studies" still fits. */
-.navrow:has(> .badge:not([hidden])) { gap: 4px; }
-.navrow:has(> .badge:not([hidden])) .navbtn { gap: 6px; padding-inline: 10px; }
+/* The badges sit inside the button's right edge, so every nav button keeps the full width and the
+   label gives up only the room the badge covers. */
+.navrow:has(> .badge:not([hidden])) .navbtn { padding-right: 52px; }
 .navrow .badge.warn { background: var(--warn); border-color: var(--warn); }
-/* With BOTH badges up the label still lost ~30px in ru ("Исследования"); stacking the two badges in
-   one column gives back a badge's width. */
-.navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: 1fr; gap: 2px 4px;
-}
-.navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .navbtn { grid-row: 1 / span 2; }
-.navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .badge { justify-content: center; padding: 0 5px; line-height: 1.1; }
+/* Both of Studies' counts up: side by side, the second left of the first. */
+.navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .navbtn { padding-right: 96px; }
+.navrow .badge:not([hidden]) ~ .badge:not([hidden]) { right: 54px; }
 /* display:flex would otherwise beat the UA [hidden] rule (as with .navbtn / .svc-chip). */
 .navrow .badge[hidden] { display: none; }
 /* A badge whose tab is forbidden keeps counting (not privileged) but stops acting as a control. */
@@ -407,16 +405,17 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
   .navrow.navrow-stack { flex-grow: 2; }
   .navrow:has(> .badge:not([hidden])),
   .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) { display: flex; gap: 6px; }
-  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn {
+  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn,
+  .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .navbtn {
     flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px;
     padding: 8px 2px 6px; font-size: .64rem; font-weight: 600; text-align: center; border-radius: 9px; }
   .navbtn .nav-ico { width: 18px; height: 18px; }
   .navbtn > span:not(.nav-ico) { max-width: 100%; }
   .navrow .badge, .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .badge {
-    position: absolute; top: -5px; right: -3px; z-index: 1; height: 18px; min-width: 18px;
+    position: absolute; top: -5px; right: -3px; transform: none; z-index: 1; height: 18px; min-width: 18px;
     padding: 0 4px; justify-content: center; font-size: .6rem; line-height: 1; border-radius: 9px; }
   /* Both of Studies' counts up: the second sits under the first. */
-  .navrow .badge:not([hidden]) ~ .badge:not([hidden]) { top: 15px; }
+  .navrow .badge:not([hidden]) ~ .badge:not([hidden]) { top: 15px; right: -3px; }
   .whoami { order: 10; flex: 1 1 100%; margin: 0; padding: 2px 4px 0; border-top: 0; font-size: .7rem; }
 }
 /* Under 420px seven labels cannot fit ("Ho…", "Stu…"): icons only. The label stays in the button for
@@ -424,7 +423,8 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
 @media (max-width: 420px) {
   .navbtn > span:not(.nav-ico) { position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap; }
-  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn { padding: 10px 2px; }
+  .navbtn, .navrow:has(> .badge:not([hidden])) .navbtn,
+  .navrow:has(> .badge:not([hidden]) ~ .badge:not([hidden])) .navbtn { padding: 10px 2px; }
   .navbtn .nav-ico { width: 20px; height: 20px; }
 }
 
@@ -736,7 +736,8 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
 @media (max-width: 620px) { .pend-fields { grid-template-columns: 1fr; } }
 
 /* ---- RIS orders: new-order form + order rows ---- */
-.order-new { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; background: var(--field); }
+.order-new { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; background: var(--field);
+  container-type: inline-size; }
 .order-new > summary { cursor: pointer; padding: 10px 14px; font-family: var(--mono); font-size: .72rem;
   text-transform: uppercase; letter-spacing: .05em; color: var(--accent); user-select: none; }
 .order-new[open] > summary { border-bottom: 1px solid var(--border); }
@@ -751,7 +752,15 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 50% - 7px)), 1fr)); }
 .order-form label { display: flex; flex-direction: column; gap: 3px;
   font-family: var(--mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.order-form label.wide { grid-column: 1 / -1; }
+.order-form label.wide, .order-form .span2, .order-form .order-more.rest { grid-column: 1 / -1; }
+/* A wide form (about 830px and up) takes four columns, so the whole order is three rows instead of
+   six: name (two) · ID · room / exam · description (two) · time / accession · More details (three).
+   No field is wider than its content needs, and the list stays on screen below. */
+@container (min-width: 52rem) {
+  .order-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .order-form .span2 { grid-column: span 2; }
+  .order-form .order-more.rest { grid-column: span 3; }
+}
 /* Style selects too, or they fall back to the UA's white control. */
 .order-form input, .order-form select { background: var(--field); border: 1px solid var(--border); border-radius: 6px;
   padding: 7px 9px; color: var(--text); font-size: .82rem; font-family: inherit;
@@ -779,6 +788,26 @@ html[lang="ru"] .held-cause, html[lang="ja"] .held-cause { text-transform: none;
 .autofilled { opacity: .62; font-style: italic; border-style: dashed !important; }
 .order-origin[hidden] { display: none; }
 html[lang="ru"] .order-origin, html[lang="ja"] .order-origin { text-transform: none; letter-spacing: 0; }
+/* Typed during the outage: amber until somebody has entered it in the RIS, then quiet. */
+.order-outage {
+  font-family: var(--mono); font-size: .6rem; font-weight: 700; letter-spacing: .06em;
+  padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  color: var(--warn); border: 1px solid var(--warn);
+}
+.order-outage.done { color: var(--muted); border-color: var(--border); }
+.order-outage[hidden] { display: none; }
+/* An order row's first line carries up to three pills: it wraps rather than cut them off. */
+.order-row .hist-patient { white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* The list of those orders, for re-entry in the RIS once the outage is over. */
+.ord-outage { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 10px;
+  background: rgba(234,179,8,.08); color: var(--warn); font-size: .85rem; }
+.ord-outage[hidden] { display: none; }
+.ord-outage-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The order the form just queued, so reception sees where it went. */
+.order-row.just-queued { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+/* Delete erases the record; it stands apart from Cancel, which only withdraws the exam. */
+.order-row .order-del { margin-left: 14px; }
 .order-patient { font-weight: 700; }
 .order-sub { color: var(--muted); font-family: var(--mono); font-size: .68rem; margin-top: 3px; }
 /* STAT: the one priority a desk must not miss. */
@@ -793,9 +822,9 @@ html[lang="ru"] .order-origin, html[lang="ja"] .order-origin { text-transform: n
 .order-more > summary { cursor: pointer; font-family: var(--mono); font-size: .66rem; text-transform: uppercase;
   letter-spacing: .05em; color: var(--muted); user-select: none; }
 .order-more > summary:hover { color: var(--accent); }
-/* The same rule as .order-form, from this grid's own width: two columns while each keeps 11rem. */
+/* Its own width decides: as many columns as keep 10rem each, up to all five fields on one row. */
 .order-form-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px 12px; padding-top: 9px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11rem, 50% - 7px)), 1fr)); }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, 20% - 10px)), 1fr)); }
 
 /* ---- Studies / Orders: filters, counts, row menus ---- */
 /* Counts ride on a data attribute so textContent (the language pass, the panel subtitle) never holds them. */
@@ -894,6 +923,12 @@ details.row-menu[hidden] { display: none; }
 .emg-banner[hidden] { display: none; }
 .emg-banner .emg-text { min-width: 0; }
 .emg-banner .emg-actions { display: flex; gap: 8px; flex-shrink: 0; }
+/* A phone: the text takes the full width and the buttons go under it, instead of the text being
+   squeezed into a column beside them (a dozen lines before the page even starts). */
+@media (max-width: 640px) {
+  .emg-banner { flex-direction: column; align-items: stretch; gap: 8px; }
+  .emg-banner .emg-actions { justify-content: flex-end; flex-wrap: wrap; }
+}
 .emg-banner.triggered { background: rgba(234,179,8,.12); border-color: var(--warn); color: var(--warn); }
 .emg-banner.active { background: rgba(239,68,68,.14); border-color: var(--bad); color: var(--bad-text);
   animation: emgpulse 2s ease-in-out infinite; }

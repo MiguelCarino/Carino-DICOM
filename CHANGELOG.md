@@ -6,6 +6,16 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 ## [Unreleased]
 
 ### Added
+- **Orders typed during an outage are handed back to the RIS.** An order typed while the
+  emergency is on is marked `outage` (the RIS was down and never heard of it). Once the
+  emergency is over, the Orders panel lists them, with *Copy the list* (a table to paste into
+  the RIS or a spreadsheet) and *Entered in the RIS*, which records it per order
+  (`handed_over`, `POST /api/ris/orders/handed-over`, `orders.write`). Each row carries
+  *outage · not in the RIS* until then (`pacs/ris.py` `hand_over`).
+- **A browser test of a whole emergency shift** (`pacs/web/tests/emergency-shift.e2e.mjs`): the
+  primary goes down, the prompt is answered, orders are typed, a stand-in CT console pulls the
+  worklist and sends its study back, the primary returns and gets the held images, Resume
+  normal, and the outage orders are handed over. `SHOTS=<dir>` saves screenshots of each step.
 - **An order can carry the patient's age and the reason for the exam.** Two optional order
   fields, `patient_age` and `indication`, are accepted by `POST /api/ris/orders` and
   `/api/ris/orders/update` and offered under More details in the order form. The worklist
@@ -37,6 +47,28 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Changed
+- **An order typed without an accession number gets one**, `EM-<date>-<number>`
+  (`EM-20261220-001`), 15 characters, unique. Matching never needed it (the order's own Study
+  UID decides), but the study goes on to the primary archive and the RIS, where an exam with no
+  accession cannot be linked to anything. Orders from the RIS keep what the RIS sent. The form's
+  hint and the receptionist's failover guidance said the accession matched the study and was to
+  be typed into the modality; both now say what happens.
+- **The order form asks for the patient first and the room up front.** Patient name, ID, room,
+  exam type, description, time, then the accession; the room was under More details though it
+  decides which console sees the order. Choosing a room fills the exam type with the room's
+  code. After *Queue order* the form folds and the new row is marked, so the list is on screen.
+- **The emergency banner says what to do.** In plain words, with *+ New order* for reception.
+  *Resume normal* is the quiet button while the primary is still unreachable, and asks first:
+  pressed then, it stopped holding images for the primary and the alarm came straight back.
+  The notices after an answer are sentences ("Back to normal.") instead of "Emergency: resume".
+- **Images held for the primary are not shown as a fault.** During the emergency the Studies
+  count reads "→ n", *n images held for the primary*, instead of the amber "⚠ n stuck sends".
+- **Order rows**: *Add PDF/image* is no longer the loudest button on every order (it is for
+  rooms whose machines cannot send DICOM), *Delete* stands apart from *Cancel*, and the row's
+  pills wrap instead of being cut off on a phone.
+- **Sidebar count badges sit inside the button's edge**, so Studies and Orders keep the width of
+  the other buttons instead of shrinking beside their counts.
+- **More details spans the whole order form**, four fields to a row on a wide screen.
 - **The log is fetched every 1.5 s only while someone can see it** (the Log tab, or Home's Recent
   activity), every 15 s otherwise, and not at all from a hidden browser tab. Opening either place,
   or coming back to the tab, fetches at once. The status poll is unchanged: it is what announces a
@@ -87,6 +119,17 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 - The desktop icons were rendered again from the current mark.
 
 ### Fixed
+- **A `null` probe interval no longer stops the failover monitor.** Validation let
+  `emergency.probe_interval_sec: null` through, and the monitor's sleep raised on it outside its
+  error handling: the thread ended and nothing watched the primary while the dashboard said
+  *Armed*. `null` (or any non-number) for the interval, the offline threshold or the recovery
+  count now reads as the default (`pacs/emergency.py` `_setting`).
+- **The failover docs describe what the monitor does.** CONFIGURATION.md and the design doc said
+  stuck sends count toward "offline"; the C-ECHO alone decides, and the stuck sends are only named
+  in the error text. The design doc's per-destination `offline_threshold_sec` was never built and
+  is gone from it. When the prompt can come (between the threshold and the threshold plus two
+  probe intervals, about three minutes with the defaults) is stated in both and in Settings,
+  where the probe interval now refuses less than its 5-second floor.
 - **A storage folder changed while the index was walking is indexed too.** The walk at start-up
   (or one started from the dashboard) read the old folders, and the rescan a Save asked for was
   refused as "already running", so studies in the new folder stayed out of C-FIND, QIDO and the

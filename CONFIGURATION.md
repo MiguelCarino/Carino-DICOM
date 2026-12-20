@@ -1600,27 +1600,24 @@ threshold still takes two probes — around five minutes — to fire, because th
 threshold is only ever evaluated when a probe runs.
 
 Validation refuses a value below 1 or a non-number with
-`emergency.probe_interval_sec must be a number >= 1`. It does **not** refuse `null`,
-and `null` is the one value the monitor cannot survive: the sleep is computed outside
-the loop's error handling, so `int(None)` raises, the monitor thread exits, and the
-appliance is left with no health probe at all while still reporting itself armed. If
-you hand-edit this key, give it a number or remove it.
+`emergency.probe_interval_sec must be a number >= 1`. It does not refuse `null`; the
+monitor reads `null` (or anything that is not a number) as the default, 30.
 
 ### `emergency.offline_threshold_sec`
 
 `number` (seconds) · default `120`
 
 How long a watched destination must fail *continuously* before it is declared
-offline. The clock starts on the first failing probe and is checked on every probe
-after it, so the real detection latency is this value rounded up to the next probe
-interval.
+offline. The clock starts on the first failing probe, which can come up to one probe
+interval after the primary actually went down, and it is checked only when a probe
+runs. So the prompt appears between this value and this value plus two intervals
+after the outage began: with the defaults (30 s, 120 s), within about three minutes.
 
-"Failing" is both signals, deliberately. A C-ECHO that does not answer counts, and so
-does the passive one: a destination whose name is in the stuck-send list counts as
-failing even while its C-ECHO answers, because a node that accepts associations and
-will not take images is not a node the department can use. A purely passive signal
-would miss an outage that starts during a quiet period — nothing is being sent, so
-nothing fails.
+"Failing" means the C-ECHO does not answer. Sends that are stuck for the destination
+do not count on their own: a node that answers its echo and refuses one instance (an
+A7xx/A9xx status, a de-identification failure) is refusing that instance, not down,
+and counting it raised a false "primary unreachable" for everyone. While the echo is
+failing too, the stuck sends are named in the error text as context.
 
 `0` is legal and means the first failing probe declares the primary offline. That
 turns one dropped packet or a thirty-second reboot of the primary into a failover
@@ -1631,9 +1628,7 @@ an empty box as zero. (`probe_interval_sec` falls back to `30` and
 
 Validation refuses a negative value or a non-number with
 `emergency.offline_threshold_sec must be a number >= 0`. As with the interval above,
-`null` passes validation; here it fails more gracefully — the read is inside the
-monitor's error handling, so every pass logs `Emergency monitor error` instead of
-killing the thread, and no destination health is ever evaluated.
+`null` passes validation, and the monitor reads it as the default, 120.
 
 ### `emergency.recovery_successes`
 

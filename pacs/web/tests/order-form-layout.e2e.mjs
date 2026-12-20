@@ -256,7 +256,8 @@ async function main() {
   await cdp.waitFor("document.documentElement.lang === 'en'", 5000, "the switch back to en");
   await setWidth(1280);
   const wide = await cdp.eval(MEASURE);
-  check(wide.form.length === 2 && wide.more.length === 2, "at 1280px: two columns, and two inside More details: " + JSON.stringify([wide.form, wide.more]));
+  // A wide form is four columns (three rows for the whole order); More details takes three of them.
+  check(wide.form.length === 4 && wide.more.length >= 3, "at 1280px: four columns, and three or more inside More details: " + JSON.stringify([wide.form, wide.more]));
   await setWidth(360);
   const phone = await cdp.eval(MEASURE);
   check(phone.form.length === 1 && phone.more.length === 1, "at 360px: one column: " + JSON.stringify([phone.form, phone.more]));

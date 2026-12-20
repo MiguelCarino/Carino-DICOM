@@ -1730,6 +1730,16 @@ def create_app(server: PacsServer) -> Flask:
         res = server.close_order(oid)
         return jsonify(res), (200 if res.get("ok") else 400)
 
+    @app.post("/api/ris/orders/handed-over")
+    def api_ris_hand_over_orders():
+        denied = guard.deny("orders.write")
+        if denied:
+            return denied
+        ids = _body().get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            return jsonify(ok=False, message="'ids' must be a list of order ids"), 400
+        return jsonify(server.hand_over_orders(ids))
+
     @app.post("/api/ris/orders/delete")
     def api_ris_delete_order():
         denied = guard.deny("orders.write")
@@ -2963,6 +2973,7 @@ def create_app(server: PacsServer) -> Flask:
         "/api/ris/orders/update":   audit.ORDER_CHANGED,
         "/api/ris/orders/cancel":   audit.ORDER_CHANGED,
         "/api/ris/orders/delete":   audit.ORDER_CHANGED,
+        "/api/ris/orders/handed-over": audit.ORDER_CHANGED,
         "/api/ris/orders/purge":    audit.ORDER_CHANGED,
         "/api/receiver":            audit.SERVICE_CHANGED,
         "/api/printer":             audit.SERVICE_CHANGED,
