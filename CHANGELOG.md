@@ -5,6 +5,37 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-20
+
+### Security
+- **DICOM-TLS takes the same cipher suites as the dashboard.** Every DICOM listener and
+  every outbound association now offers and accepts, at TLS 1.2, only ECDHE/DHE suites
+  with AES-GCM or ChaCha20-Poly1305, as PS3.15 B.13 (Modified BCP 195) asks. Before this
+  change they used OpenSSL's default list, which still included six CBC suites; only the
+  dashboard was restricted. TLS 1.3 is unchanged. **A peer that can offer only CBC suites
+  now fails the handshake**, and Activity → Connections reports it as a failed TLS
+  handshake (`pacs/tlsutil.py` `AEAD_CIPHERS`).
+- **pydicom 3.0.2 is the floor.** `requirements.txt` asked for `pydicom>=3.0`, which a
+  resolver could satisfy with 3.0.0 or 3.0.1; 3.0.2 carries a path-traversal fix in the
+  File-set (DICOMDIR) code, CVE-2026-32711. This engine does not read File-sets, so the
+  change is a precaution.
+- **A different object under a stored SOP Instance UID no longer replaces the stored one.**
+  C-STORE and STOW-RS compare a resend with the stored copy on its data set (not the File
+  Meta group). An identical resend leaves the file untouched. A different one is kept
+  apart: by default the stored copy stays and the incoming one goes to the new
+  `scp.quarantine_dir` (`./quarantine`, never indexed, retrieved or forwarded), with an
+  error in the log and an `instance.conflict` audit record holding both SHA-256 digests.
+  `scp.on_conflict: replace` keeps the old behaviour of storing the newcomer, but the
+  previous copy goes to the quarantine instead of being lost. This closes the "retrieve,
+  plant a payload, store back under the same UIDs" attack. Before this change a
+  different object with the same PatientID overwrote the stored copy with nothing logged
+  (`pacs/scp.py` `file_instance`).
+- **Preambles are zeroed.** Every file written gets the 128 zero bytes PS3.10
+  recommends, and WADO-RS and the dashboard download zero a non-zero preamble on the way
+  out. Before this change a STOW-RS part kept whatever preamble it was posted with, so a
+  DICOM/executable polyglot (CVE-2019-11687) was stored and handed back out intact
+  (`pacs/dicomfs.py`).
+
 ### Added
 - **A Size choice in Settings.** The Language tab is now *Language and size*, and under the
   language a row of sizes, 80% to 200%, draws the whole dashboard larger or smaller, for a large
@@ -58,6 +89,114 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `docs/ris-emergency-design.md` (`pacs/ris.py` `OrderStore.add_once`, `pacs/server.py`
   `add_order`, `tests/test_order_idempotency.py`,
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
+- **Lossless compression on forward, per destination.** `destinations[].compress_lossless`
+  (default `false`) proposes an instance stored uncompressed as JPEG-LS Lossless, then
+  JPEG 2000 Lossless, ahead of its stored syntax, and sends an in-memory encode when the
+  node accepts one. Same SOP Instance UID, every encode decoded and compared with the
+  source pixels before it leaves, the stored file untouched, never lossy. A node that
+  accepts neither, or an image the codec cannot hold, gets the stored syntax as before.
+  The Send line says `sent compressed: … → JPEG-LS Lossless`. For branches forwarding to
+  a central archive over a slow uplink, where JPEG-LS typically makes CT two to three
+  times smaller (`pacs/scu.py` `c_store`, `pacs/transcode.py` `compress_syntaxes`). Set
+  in `config.json`; the Destinations card keeps it on Save but has no column for it yet.
+- **Change report, and a preview before every report, in the bundled editor** (re-synced to
+  upstream `3a78a84`). Export ▸ Change report lists what a session did to each loaded file:
+  the source file and the file a download writes (name, size, SHA-256, transfer syntax, SOP
+  Instance UID, whether Pixel Data was rewritten), the actions taken in order, and every tag
+  that differs, with a switch that hides the before-values that could name the patient.
+  Every report (tag dump, Overview, Comparison, Change report) now opens in a preview laid
+  out as the file will be, and downloads as PDF or as a self-contained HTML file. The
+  reports are drawn by upstream's shared engine, so `editor/carino-pdf.js` and
+  `editor/carino-html2canvas.js` arrive and `editor/vendor/html2canvas.min.js` goes; the
+  library is the same html2canvas 1.4.1, still fetched only when a report is made and
+  making no request of its own. The editor's own source files now carry the MPL-2.0 notice.
+- **Lossless-only transfer-syntax transcoding on the way out.** The receiver still stores
+  every object exactly as it arrived; what changes is sending and serving. A destination,
+  C-MOVE target or C-GET requestor that accepts an instance's SOP class only uncompressed
+  now gets an in-memory copy decompressed to Explicit (or Implicit) VR Little Endian, under
+  the same SOP Instance UID, instead of a refusal. The sender proposes the stored syntax
+  first and uncompressed beside it, and the stored syntax wins wherever it is accepted. The
+  send result, the "Sent" log line and the connection journal say "sent decompressed".
+  WADO-RS honours `transfer-syntax=` by decompressing or re-encoding as RLE, JPEG-LS or JPEG
+  2000 Lossless, and serves frames of compressed instances as `application/octet-stream`.
+  Nothing is ever encoded lossy, and a lossy image is never re-encoded into another lossy
+  syntax. Every encode is verified pixel for pixel before it leaves. Colour is decoded to
+  its stored values (YBR_FULL stays YBR_FULL), so a lossless image is never rounded through
+  RGB under its original UID. A decompressed lossy image keeps Lossy Image Compression = `01`
+  (PS3.3 C.7.6.1.1.5). Decoding is capped at 1 GiB of pixels, two conversions at a time.
+  "What it accepts" now counts a syntax this install can decode as sent decompressed rather
+  than refused. `pacs transcode IN OUT --to …` does the same to a file, and
+  `pacs transcode --list` shows which codecs are installed (`pacs/transcode.py`).
+  New dependencies:
+  - numpy, pylibjpeg, pylibjpeg-openjpeg and pylibjpeg-rle.
+  - pyjpegls, except on CPython 3.14, which has no wheel; JPEG-LS still decodes there.
+  - pylibjpeg-libjpeg, for JPEG Lossless decode. It is GPL-3.0, which AGPL-3.0 §13 allows
+    to be combined (see the README's licence table).
+
+  A missing codec is reported, never an import error: those instances are sent and served
+  as stored, as before.
+- **HTJ2K and lossless Compress in the bundled editor** (re-synced to upstream's
+  Unreleased). The editor now opens, displays, redacts and decompresses High-Throughput
+  JPEG 2000 (`.201`, `.202`, `.203`) where it refused them, and a `.203` file is no longer
+  taken for ordinary JPEG 2000. Its Image edits card gains **Compress**: JPEG-LS Lossless
+  or JPEG 2000 Lossless, offered only for uncompressed or lossless sources, with every
+  frame decoded back and compared with the original values before the file changes.
+  `pacs/web/editor/vendor/` swaps the decode-only codec builds for the full ones
+  (`openjpegwasm.*`, `charlswasm.*`, 117 KB and 72 KB more WebAssembly, still loaded only
+  on demand) and moves codec-openjpeg to 1.3.6 (OpenJPEG 2.5.0 → 2.5.4). Nothing
+  off-origin; `pacs/web.py` already serves `.wasm` as `application/wasm`.
+- **A software bill of materials for every build** (`packaging/make_sbom.py`). SPDX 2.3,
+  written from the environment being shipped rather than committed, because
+  requirements.txt gives ranges. It lists every installed Python distribution reachable
+  from requirements.txt with its version, declared licence and purl. It also lists the C
+  libraries compiled into those wheels, with versions read from the libraries at run time
+  where they report one: OpenJPEG, CharLS, libjpeg, libjpeg-turbo and Pillow's other
+  codecs, OpenSSL. The bundled editor's own SBOM (`pacs/web/editor/sbom.spdx.json`,
+  upstream's, with a SHA-1/SHA-256 per vendored file) is folded in. `tests/test_sbom.py`
+  checks the result, including that every bundled file still matches its checksum.
+- **Fleet layout in the bundled editor** (re-synced to upstream's page-type work). Its
+  modules move from the header into a slice bar under the shared Carino navbar, and each
+  module has its own link (`#overview`, `#edit`, `#extract`, `#create`); the existing
+  `#sample=`, `#case=`, `#create=` and bridge links still work. The settings rail sits on
+  the left, text uses the fleet type scale, and the editor loads the shared
+  `carino-ui.css`/`carino-ui.js`, `carino-navbar.js` and `fonts/carino-fonts.css` (the old
+  `fonts.css` is gone), all served from this engine, nothing off-origin. The worklist's
+  eye-photo hand-off and PN round-trip are unchanged.
+- **One place for files in and files out in the bundled editor** (re-synced to upstream
+  `af9856d`). Load Files is the first card of the right column in Overview, Edit, Extract
+  and Create; the save action is the yellow button at the right end of each top bar
+  (Extract's buttons and Create DICOM move up there), and the repeated Open / Add buttons
+  are gone. On a phone the language picker is hidden, the tabs share their row evenly,
+  Edit's tag categories become one menu and Extract's buttons share a row with short
+  labels. The Overview printout is titled "DICOM Study Report". The worklist's eye-photo
+  hand-off is unchanged.
+- **Activity → Worklist queries.** Every attribute each modality's worklist query asks
+  for, per calling AE title — sequences as paths, filter or fill-in — and how the answer
+  carried it: filled, sent empty, or not sent. Missing attributes are listed first, so a
+  console showing a blank field points at the attribute to add. Only attribute names and
+  counts are kept, never patient values (`pacs/mwlasks.py`, `<ris.store_dir>/mwl_asks.json`,
+  0600, bounded, written at most once a minute unless something visible changed). A
+  failure to record never costs a modality its worklist. `GET /api/worklist/asks`
+  (config.read), `POST /api/worklist/asks/clear` (services.control).
+- **Presentation states, compression and study checks in the bundled editor** (re-synced
+  to upstream `a70720b`). The Overview viewer can show an image through a loaded grayscale
+  or pseudo-colour presentation state (its per-frame window, rescale, `INVERSE` or palette),
+  and **Save as colour series** writes what the PR draws as a new RGB Secondary Capture
+  series of the same study, for viewers that ignore presentation states. Every transfer
+  syntax is named and marked lossless or lossy, with warnings where viewers may show the
+  same pixels differently, and a file or a whole study can be decompressed to Explicit VR
+  Little Endian under the same SOP Instance UID (undoable). Compare gives a decoded-pixel
+  verdict. The Conformance card flags a Series Number shared by two series, converted
+  copies and their sources, palettes on grayscale images and PRs whose images are missing,
+  and shows every finding in the reader's language; switching language redraws what was
+  drawn at render time. The Edit toolbar's occasional tools move under one **Tools** menu.
+  The editor page now carries its own Content-Security-Policy: no off-origin script,
+  style, font or worker source, and no off-origin connection but upstream's release check
+  (which never runs outside dcm.carino.systems) and a localhost PACS; `vendor/README.md`
+  spells out what it does allow. `tests/fixtures/worklist-frame.js` is copied for the
+  self-test's send-back case. No new third-party files. Upstream commits `4b09cfb`
+  (compression, decompress, Compare verdict, Tools menu, CSP), `b284616` and `a70720b`;
+  the upstream CHANGELOG covers only the last two.
 
 ### Changed
 - **Wide and ultrawide screens get a wider dashboard.** It stayed a 1400px strip at any size;
@@ -136,6 +275,34 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   with a blue accent that turns dark with the system. The choice is kept in the browser
   (Branding's `carino-theme.js` and `carino-theme.css`, as in the bundled editor).
 - The desktop icons were rendered again from the current mark.
+- **The bundled editor's share card** (re-synced to upstream `cc7abd2`). `index.html`
+  names a 1200×630 `og.jpg` as its Open Graph / Twitter preview image, and the image is
+  copied beside the page. Metadata only: the URL is upstream's absolute
+  `https://dcm.carino.systems/og.jpg`, which link previewers read and no browser requests,
+  so the editor served from this engine still makes no off-origin request.
+- **"Modalities at this site" is a list with a filter.** Settings → Worklist and orders,
+  and the setup chooser, used to show 79 pills, with most behind "Show all codes". Now
+  there is a filter box (by code or name), an All / Ticked only switch, and one scrolling
+  list: common rooms first, then the other codes, each row with its code in a column and
+  its name beside it. The count line says "None ticked — every modality is allowed" when
+  nothing is ticked, which is what an empty list means. "Untick all" clears the list.
+  The saved value is unchanged (`ris.modalities`, in standard order).
+- **The bundled editor's reports download as PDF files** (re-synced to upstream v1.2.0,
+  `5cb03f9`). The tag dump, the Overview's report and the Comparison report no longer open the
+  print dialog: they are laid out at A4, cut into pages between table rows and saved as
+  `<file>_<report>.pdf`, in the editor's own fonts and in every script a patient name may use.
+  Pages are pictures, so the PDF's text is not selectable. This adds
+  `editor/vendor/html2canvas.min.js` (MIT, `LICENSE-html2canvas.txt`), fetched only when a
+  report is made and making no request of its own, so the air-gapped guarantee holds. The
+  editor's copy of `carino-lang.js` is level with the fleet's canonical one again (translated
+  language-switcher tooltip).
+- **De-identification removes (3004,007F) Dose Calculation Model Name**, the PS3.15 2026d
+  row the editor's table gained. `pacs/deid.py`'s embedded table is regenerated from it
+  and still 656 rows: the hand-added (0002,0013) Implementation Version Name row is gone
+  from both, as it never acted on the dataset (the PACS already rewrites the file meta with
+  its own identity). The editor now writes its own Implementation Class UID and Version
+  Name into the file meta of every file it saves, so `tests/pn-roundtrip.e2e.mjs` compares
+  an untouched save's dataset rather than the whole file, and checks that identity.
 
 ### Fixed
 - **A `null` probe interval no longer stops the failover monitor.** Validation let
@@ -441,179 +608,6 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   longer opens partly outside the panel at about 700px. Covered at thirteen widths and
   five languages by `pacs/web/tests/list-rows-layout.e2e.mjs` (`pacs/web/styles.css`
   `.hist-row`).
-
-## [1.4.0] — 2026-11-17
-
-### Security
-- **DICOM-TLS takes the same cipher suites as the dashboard.** Every DICOM listener and
-  every outbound association now offers and accepts, at TLS 1.2, only ECDHE/DHE suites
-  with AES-GCM or ChaCha20-Poly1305, as PS3.15 B.13 (Modified BCP 195) asks. Before this
-  change they used OpenSSL's default list, which still included six CBC suites; only the
-  dashboard was restricted. TLS 1.3 is unchanged. **A peer that can offer only CBC suites
-  now fails the handshake**, and Activity → Connections reports it as a failed TLS
-  handshake (`pacs/tlsutil.py` `AEAD_CIPHERS`).
-- **pydicom 3.0.2 is the floor.** `requirements.txt` asked for `pydicom>=3.0`, which a
-  resolver could satisfy with 3.0.0 or 3.0.1; 3.0.2 carries a path-traversal fix in the
-  File-set (DICOMDIR) code, CVE-2026-32711. This engine does not read File-sets, so the
-  change is a precaution.
-- **A different object under a stored SOP Instance UID no longer replaces the stored one.**
-  C-STORE and STOW-RS compare a resend with the stored copy on its data set (not the File
-  Meta group). An identical resend leaves the file untouched. A different one is kept
-  apart: by default the stored copy stays and the incoming one goes to the new
-  `scp.quarantine_dir` (`./quarantine`, never indexed, retrieved or forwarded), with an
-  error in the log and an `instance.conflict` audit record holding both SHA-256 digests.
-  `scp.on_conflict: replace` keeps the old behaviour of storing the newcomer, but the
-  previous copy goes to the quarantine instead of being lost. This closes the "retrieve,
-  plant a payload, store back under the same UIDs" attack. Before this change a
-  different object with the same PatientID overwrote the stored copy with nothing logged
-  (`pacs/scp.py` `file_instance`).
-- **Preambles are zeroed.** Every file written gets the 128 zero bytes PS3.10
-  recommends, and WADO-RS and the dashboard download zero a non-zero preamble on the way
-  out. Before this change a STOW-RS part kept whatever preamble it was posted with, so a
-  DICOM/executable polyglot (CVE-2019-11687) was stored and handed back out intact
-  (`pacs/dicomfs.py`).
-
-### Added
-- **Lossless compression on forward, per destination.** `destinations[].compress_lossless`
-  (default `false`) proposes an instance stored uncompressed as JPEG-LS Lossless, then
-  JPEG 2000 Lossless, ahead of its stored syntax, and sends an in-memory encode when the
-  node accepts one. Same SOP Instance UID, every encode decoded and compared with the
-  source pixels before it leaves, the stored file untouched, never lossy. A node that
-  accepts neither, or an image the codec cannot hold, gets the stored syntax as before.
-  The Send line says `sent compressed: … → JPEG-LS Lossless`. For branches forwarding to
-  a central archive over a slow uplink, where JPEG-LS typically makes CT two to three
-  times smaller (`pacs/scu.py` `c_store`, `pacs/transcode.py` `compress_syntaxes`). Set
-  in `config.json`; the Destinations card keeps it on Save but has no column for it yet.
-- **Change report, and a preview before every report, in the bundled editor** (re-synced to
-  upstream `3a78a84`). Export ▸ Change report lists what a session did to each loaded file:
-  the source file and the file a download writes (name, size, SHA-256, transfer syntax, SOP
-  Instance UID, whether Pixel Data was rewritten), the actions taken in order, and every tag
-  that differs, with a switch that hides the before-values that could name the patient.
-  Every report (tag dump, Overview, Comparison, Change report) now opens in a preview laid
-  out as the file will be, and downloads as PDF or as a self-contained HTML file. The
-  reports are drawn by upstream's shared engine, so `editor/carino-pdf.js` and
-  `editor/carino-html2canvas.js` arrive and `editor/vendor/html2canvas.min.js` goes; the
-  library is the same html2canvas 1.4.1, still fetched only when a report is made and
-  making no request of its own. The editor's own source files now carry the MPL-2.0 notice.
-- **Lossless-only transfer-syntax transcoding on the way out.** The receiver still stores
-  every object exactly as it arrived; what changes is sending and serving. A destination,
-  C-MOVE target or C-GET requestor that accepts an instance's SOP class only uncompressed
-  now gets an in-memory copy decompressed to Explicit (or Implicit) VR Little Endian, under
-  the same SOP Instance UID, instead of a refusal. The sender proposes the stored syntax
-  first and uncompressed beside it, and the stored syntax wins wherever it is accepted. The
-  send result, the "Sent" log line and the connection journal say "sent decompressed".
-  WADO-RS honours `transfer-syntax=` by decompressing or re-encoding as RLE, JPEG-LS or JPEG
-  2000 Lossless, and serves frames of compressed instances as `application/octet-stream`.
-  Nothing is ever encoded lossy, and a lossy image is never re-encoded into another lossy
-  syntax. Every encode is verified pixel for pixel before it leaves. Colour is decoded to
-  its stored values (YBR_FULL stays YBR_FULL), so a lossless image is never rounded through
-  RGB under its original UID. A decompressed lossy image keeps Lossy Image Compression = `01`
-  (PS3.3 C.7.6.1.1.5). Decoding is capped at 1 GiB of pixels, two conversions at a time.
-  "What it accepts" now counts a syntax this install can decode as sent decompressed rather
-  than refused. `pacs transcode IN OUT --to …` does the same to a file, and
-  `pacs transcode --list` shows which codecs are installed (`pacs/transcode.py`).
-  New dependencies:
-  - numpy, pylibjpeg, pylibjpeg-openjpeg and pylibjpeg-rle.
-  - pyjpegls, except on CPython 3.14, which has no wheel; JPEG-LS still decodes there.
-  - pylibjpeg-libjpeg, for JPEG Lossless decode. It is GPL-3.0, which AGPL-3.0 §13 allows
-    to be combined (see the README's licence table).
-
-  A missing codec is reported, never an import error: those instances are sent and served
-  as stored, as before.
-- **HTJ2K and lossless Compress in the bundled editor** (re-synced to upstream's
-  Unreleased). The editor now opens, displays, redacts and decompresses High-Throughput
-  JPEG 2000 (`.201`, `.202`, `.203`) where it refused them, and a `.203` file is no longer
-  taken for ordinary JPEG 2000. Its Image edits card gains **Compress**: JPEG-LS Lossless
-  or JPEG 2000 Lossless, offered only for uncompressed or lossless sources, with every
-  frame decoded back and compared with the original values before the file changes.
-  `pacs/web/editor/vendor/` swaps the decode-only codec builds for the full ones
-  (`openjpegwasm.*`, `charlswasm.*`, 117 KB and 72 KB more WebAssembly, still loaded only
-  on demand) and moves codec-openjpeg to 1.3.6 (OpenJPEG 2.5.0 → 2.5.4). Nothing
-  off-origin; `pacs/web.py` already serves `.wasm` as `application/wasm`.
-- **A software bill of materials for every build** (`packaging/make_sbom.py`). SPDX 2.3,
-  written from the environment being shipped rather than committed, because
-  requirements.txt gives ranges. It lists every installed Python distribution reachable
-  from requirements.txt with its version, declared licence and purl. It also lists the C
-  libraries compiled into those wheels, with versions read from the libraries at run time
-  where they report one: OpenJPEG, CharLS, libjpeg, libjpeg-turbo and Pillow's other
-  codecs, OpenSSL. The bundled editor's own SBOM (`pacs/web/editor/sbom.spdx.json`,
-  upstream's, with a SHA-1/SHA-256 per vendored file) is folded in. `tests/test_sbom.py`
-  checks the result, including that every bundled file still matches its checksum.
-- **Fleet layout in the bundled editor** (re-synced to upstream's page-type work). Its
-  modules move from the header into a slice bar under the shared Carino navbar, and each
-  module has its own link (`#overview`, `#edit`, `#extract`, `#create`); the existing
-  `#sample=`, `#case=`, `#create=` and bridge links still work. The settings rail sits on
-  the left, text uses the fleet type scale, and the editor loads the shared
-  `carino-ui.css`/`carino-ui.js`, `carino-navbar.js` and `fonts/carino-fonts.css` (the old
-  `fonts.css` is gone), all served from this engine, nothing off-origin. The worklist's
-  eye-photo hand-off and PN round-trip are unchanged.
-- **One place for files in and files out in the bundled editor** (re-synced to upstream
-  `af9856d`). Load Files is the first card of the right column in Overview, Edit, Extract
-  and Create; the save action is the yellow button at the right end of each top bar
-  (Extract's buttons and Create DICOM move up there), and the repeated Open / Add buttons
-  are gone. On a phone the language picker is hidden, the tabs share their row evenly,
-  Edit's tag categories become one menu and Extract's buttons share a row with short
-  labels. The Overview printout is titled "DICOM Study Report". The worklist's eye-photo
-  hand-off is unchanged.
-- **Activity → Worklist queries.** Every attribute each modality's worklist query asks
-  for, per calling AE title — sequences as paths, filter or fill-in — and how the answer
-  carried it: filled, sent empty, or not sent. Missing attributes are listed first, so a
-  console showing a blank field points at the attribute to add. Only attribute names and
-  counts are kept, never patient values (`pacs/mwlasks.py`, `<ris.store_dir>/mwl_asks.json`,
-  0600, bounded, written at most once a minute unless something visible changed). A
-  failure to record never costs a modality its worklist. `GET /api/worklist/asks`
-  (config.read), `POST /api/worklist/asks/clear` (services.control).
-- **Presentation states, compression and study checks in the bundled editor** (re-synced
-  to upstream `a70720b`). The Overview viewer can show an image through a loaded grayscale
-  or pseudo-colour presentation state (its per-frame window, rescale, `INVERSE` or palette),
-  and **Save as colour series** writes what the PR draws as a new RGB Secondary Capture
-  series of the same study, for viewers that ignore presentation states. Every transfer
-  syntax is named and marked lossless or lossy, with warnings where viewers may show the
-  same pixels differently, and a file or a whole study can be decompressed to Explicit VR
-  Little Endian under the same SOP Instance UID (undoable). Compare gives a decoded-pixel
-  verdict. The Conformance card flags a Series Number shared by two series, converted
-  copies and their sources, palettes on grayscale images and PRs whose images are missing,
-  and shows every finding in the reader's language; switching language redraws what was
-  drawn at render time. The Edit toolbar's occasional tools move under one **Tools** menu.
-  The editor page now carries its own Content-Security-Policy: no off-origin script,
-  style, font or worker source, and no off-origin connection but upstream's release check
-  (which never runs outside dcm.carino.systems) and a localhost PACS; `vendor/README.md`
-  spells out what it does allow. `tests/fixtures/worklist-frame.js` is copied for the
-  self-test's send-back case. No new third-party files. Upstream commits `4b09cfb`
-  (compression, decompress, Compare verdict, Tools menu, CSP), `b284616` and `a70720b`;
-  the upstream CHANGELOG covers only the last two.
-
-### Changed
-- **The bundled editor's share card** (re-synced to upstream `cc7abd2`). `index.html`
-  names a 1200×630 `og.jpg` as its Open Graph / Twitter preview image, and the image is
-  copied beside the page. Metadata only: the URL is upstream's absolute
-  `https://dcm.carino.systems/og.jpg`, which link previewers read and no browser requests,
-  so the editor served from this engine still makes no off-origin request.
-- **"Modalities at this site" is a list with a filter.** Settings → Worklist and orders,
-  and the setup chooser, used to show 79 pills, with most behind "Show all codes". Now
-  there is a filter box (by code or name), an All / Ticked only switch, and one scrolling
-  list: common rooms first, then the other codes, each row with its code in a column and
-  its name beside it. The count line says "None ticked — every modality is allowed" when
-  nothing is ticked, which is what an empty list means. "Untick all" clears the list.
-  The saved value is unchanged (`ris.modalities`, in standard order).
-- **The bundled editor's reports download as PDF files** (re-synced to upstream v1.2.0,
-  `5cb03f9`). The tag dump, the Overview's report and the Comparison report no longer open the
-  print dialog: they are laid out at A4, cut into pages between table rows and saved as
-  `<file>_<report>.pdf`, in the editor's own fonts and in every script a patient name may use.
-  Pages are pictures, so the PDF's text is not selectable. This adds
-  `editor/vendor/html2canvas.min.js` (MIT, `LICENSE-html2canvas.txt`), fetched only when a
-  report is made and making no request of its own, so the air-gapped guarantee holds. The
-  editor's copy of `carino-lang.js` is level with the fleet's canonical one again (translated
-  language-switcher tooltip).
-- **De-identification removes (3004,007F) Dose Calculation Model Name**, the PS3.15 2026d
-  row the editor's table gained. `pacs/deid.py`'s embedded table is regenerated from it
-  and still 656 rows: the hand-added (0002,0013) Implementation Version Name row is gone
-  from both, as it never acted on the dataset (the PACS already rewrites the file meta with
-  its own identity). The editor now writes its own Implementation Class UID and Version
-  Name into the file meta of every file it saves, so `tests/pn-roundtrip.e2e.mjs` compares
-  an untouched save's dataset rather than the whole file, and checks that identity.
-
-### Fixed
 - **The dashboard loads its own fonts again.** `index.html` still linked
   `editor/fonts.css`, which the editor re-sync removed, so the dashboard fell back to
   system fonts and logged a stylesheet error. It now links `fonts/carino-fonts.css`.

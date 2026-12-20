@@ -216,6 +216,6 @@ Gives `Carino-DICOM-<v>-arm64.dmg` and `Carino-DICOM-<v>-arm64-mac.zip` (Intel: 
 - **Stopping the service:** dashboard Settings → **Shut down service** (`POST /api/shutdown`), the tray menu's
   **Quit**, or `Ctrl+C` / `curl -X POST http://127.0.0.1:8042/api/shutdown` headless.
 - **Website:** `docs/` is the landing page (`docs/CNAME`: dicom.carino.systems). Its download buttons read the
-  latest GitHub release; with no API answer they fall back to `PINNED_TAG` in `docs/app.js` (v1.3.0 now),
+  latest GitHub release; with no API answer they fall back to `PINNED_TAG` in `docs/app.js` (v1.4.0 now),
   which is updated by hand. unknown: where the site is served from now (GitHub Pages from `main`/`docs` per
   the old instructions).
