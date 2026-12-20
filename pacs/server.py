@@ -1449,10 +1449,15 @@ class PacsServer:
         testing = bool(fields.get("test"))
         source = "test generator" if testing else "manual"
         origin = ris.ORIGIN_TEST if testing else ris.ORIGIN_MANUAL
+        # Typed while the emergency is on: the RIS never hears of it, and the
+        # Orders panel lists it for re-entry there once the outage is over.
+        outage = not testing and self._emergency_on()
         if idempotency_key is None:
-            order, outcome = self.orders.add(fields, source=source, origin=origin), ris.ONCE_CREATED
+            order, outcome = (self.orders.add(fields, source=source, origin=origin, outage=outage),
+                              ris.ONCE_CREATED)
         else:
-            order, outcome = self.orders.add_once(idempotency_key, fields, source=source, origin=origin)
+            order, outcome = self.orders.add_once(idempotency_key, fields, source=source,
+                                                  origin=origin, outage=outage)
         if outcome == ris.ONCE_CONFLICT:
             # The id only, never the order: whoever sent the wrong body learns
             # which order holds the key, not what is in it.
@@ -1604,6 +1609,19 @@ class PacsServer:
         # the patient does: nothing is waiting on that worklist any more.
         self.release_worklist()
         return {"ok": True, "message": "Order cancelled"}
+
+    def _emergency_on(self) -> bool:
+        em = getattr(self, "emergency", None)
+        return getattr(em, "state", "") in ("triggered", "active", "recovering")
+
+    def hand_over_orders(self, ids: list) -> dict:
+        """Orders typed during an outage, now entered in the RIS by somebody."""
+        n = self.orders.hand_over(ids)
+        if n:
+            self.log.info(f"{n} order(s) typed during the outage marked as entered in the RIS",
+                          kind="ris")
+        return {"ok": True, "handed_over": n,
+                "message": f"{n} order(s) marked as entered in the RIS"}
 
     def delete_order(self, oid: str) -> dict:
         ok = self.orders.delete(oid)

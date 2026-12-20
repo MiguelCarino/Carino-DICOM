@@ -551,7 +551,7 @@ function fillStationChoices() {
   sel.textContent = "";
   // No target = shows on EVERY worklist; offered as a named choice, not an empty-field accident.
   const any = document.createElement("option");
-  any.value = ""; any.textContent = T("Any modality — shows on every worklist");
+  any.value = ""; any.textContent = T("Any room");
   sel.appendChild(any);
   mods.forEach((m) => {
     const o = document.createElement("option");
@@ -775,7 +775,7 @@ function fillModalityChoices() {
   const chosen = sel.value;
   sel.textContent = "";
   const none = document.createElement("option");
-  none.value = ""; none.textContent = T("Not stated — shows on every worklist");
+  none.value = ""; none.textContent = T("Not stated");
   sel.appendChild(none);
   const add = (parent, code, label) => {
     const o = document.createElement("option");

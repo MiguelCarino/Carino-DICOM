@@ -434,6 +434,7 @@ node pacs/web/tests/order-form-layout.e2e.mjs  # the New order form fits its pan
 node pacs/web/tests/list-rows-layout.e2e.mjs   # Orders and Studies rows keep their buttons inside the panel
 node pacs/web/tests/order-queue-twice.e2e.mjs  # Queue pressed again after a lost answer makes one order
 node pacs/web/tests/people-seed.e2e.mjs        # Turn on profiles asks for a password behind a proxy
+node pacs/web/tests/emergency-shift.e2e.mjs    # a whole outage: prompt, orders, worklist, held images, hand-over
 node pacs/web/editor/tests/pn-roundtrip.e2e.mjs   # PN survives the bundled editor
 node docs/tests/check-i18n.js                     # the project website's own locales
 ```

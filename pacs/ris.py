@@ -96,6 +96,10 @@ ORIGIN_MANUAL = "carino-manual"    # typed in here during an outage — a real p
 ORIGIN_TEST = "carino-test"        # generated here to exercise the chain — nobody's exam
 ORIGINS = (ORIGIN_RIS, ORIGIN_MANUAL, ORIGIN_TEST)
 
+# Stem of the accession an order typed here is given when none was typed
+# (OrderStore._next_accession_locked): EM-20261220-001.
+ACCESSION_PREFIX = "EM"
+
 # The reasons an order stops being open. Constants rather than free text,
 # because the difference between them is the whole point: "the study arrived"
 # and "somebody gave up on it" both used to render as `closed`, and a panel that
@@ -741,16 +745,19 @@ class OrderStore:
 
     # ---- CRUD --------------------------------------------------------------
     def add(self, fields: dict, source: str = "manual",
-            origin: str = ORIGIN_MANUAL) -> dict:
-        """Create an order from a partial field dict; returns the stored order."""
+            origin: str = ORIGIN_MANUAL, outage: bool = False) -> dict:
+        """Create an order from a partial field dict; returns the stored order.
+
+        *outage*: typed while the emergency was on, so the RIS has never heard
+        of it (see :meth:`hand_over`)."""
         with self._lock:
-            order = self._add_locked(fields, source, origin)
+            order = self._add_locked(fields, source, origin, outage)
             self._save_locked()
         self._log_created(order, source)
         return order
 
     def add_once(self, key: str, fields: dict, source: str = "manual",
-                 origin: str = ORIGIN_MANUAL) -> tuple[Optional[dict], str]:
+                 origin: str = ORIGIN_MANUAL, outage: bool = False) -> tuple[Optional[dict], str]:
         """Create an order unless this idempotency key already created one.
 
         Returns ``(order, outcome)``. ``ONCE_CREATED``: the new order.
@@ -777,7 +784,7 @@ class OrderStore:
                 if held is None:
                     return None, ONCE_GONE
                 return dict(held), ONCE_REPLAYED
-            order = self._add_locked(fields, source, origin)
+            order = self._add_locked(fields, source, origin, outage)
             self._once[key] = {"order": order["id"], "print": said, "at": self._clock()}
             self._forget_old_keys_locked()
             self._save_locked()
@@ -793,11 +800,19 @@ class OrderStore:
             for key in sorted(self._once, key=lambda k: self._once[k]["at"])[:extra]:
                 del self._once[key]
 
-    def _add_locked(self, fields: dict, source: str, origin: str = ORIGIN_MANUAL) -> dict:
+    def _add_locked(self, fields: dict, source: str, origin: str = ORIGIN_MANUAL,
+                    outage: bool = False) -> dict:
         oid = uuid.uuid4().hex[:12]
         order = {k: str(fields.get(k, "") or "").strip() for k in ORDER_FIELDS}
         if not order.get("patient") and order.get("patient_name"):
             order["patient"] = _fmt_hl7_name(order["patient_name"])
+        # An order typed here with no accession gets one. Matching does not need
+        # it (the Study UID below decides), but the study it brings back goes on
+        # to the primary archive and, after the outage, to the RIS: with no
+        # accession there is nothing to link the images to the exam by. An order
+        # from the RIS keeps whatever the RIS sent.
+        if not order.get("accession") and origin in (ORIGIN_MANUAL, ORIGIN_TEST):
+            order["accession"] = self._next_accession_locked()
         # Generate the Study Instance UID up front: the modality burns THIS UID
         # into the exam (via MWL) and a wrapped capture inherits it, so study↔
         # order matching later is exact instead of fuzzy.
@@ -814,6 +829,8 @@ class OrderStore:
             "closed": "",
             "matched_study": "",
         })
+        if outage:
+            order["outage"] = True
         # This is the one place an order comes into existence — add() serves the
         # receptionist's panel and apply() serves HL7 — so the arrival tick is
         # stamped here and nowhere else. Read from the stored order rather than
@@ -825,6 +842,33 @@ class OrderStore:
             self._created_seq += 1
         self._orders[oid] = order
         return dict(order)
+
+    def _next_accession_locked(self) -> str:
+        """EM-YYYYMMDD-NNN: the day (UTC, as every stamp here) and the next free
+        number that day. 15 characters, within the worklist's 16 (SH), so the
+        modality, the archive and the RIS can all carry it unchanged."""
+        day = time.strftime("%Y%m%d", time.gmtime())
+        stem = f"{ACCESSION_PREFIX}-{day}-"
+        taken = {o.get("accession", "") for o in self._orders.values()}
+        n = 1
+        while f"{stem}{n:03d}" in taken:
+            n += 1
+        return f"{stem}{n:03d}"
+
+    def hand_over(self, ids: list) -> int:
+        """Record that orders typed during an outage have been entered in the
+        RIS: their outage mark becomes ``handed_over`` (a stamp), so they stop
+        being listed as unknown to the RIS. Returns how many changed."""
+        n = 0
+        with self._lock:
+            for oid in ids or []:
+                o = self._orders.get(str(oid))
+                if o and o.get("outage") and not o.get("handed_over"):
+                    o["handed_over"] = self._now()
+                    n += 1
+            if n:
+                self._save_locked()
+        return n
 
     def _log_created(self, order: dict, source: str) -> None:
         if not self.log:

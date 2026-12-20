@@ -104,11 +104,12 @@ All of these need `orders.write` (the list needs `orders.read`), and every
 | Call | Does | Repeating it |
 |---|---|---|
 | `GET /api/ris/orders[?status=open\|closed]` | lists orders | safe |
-| `POST /api/ris/orders` | creates an order from the order fields (plus `test: true` for a test order) | **creates another order, unless an `Idempotency-Key` is sent** (below) |
+| `POST /api/ris/orders` | creates an order from the order fields (plus `test: true` for a test order). No accession: it gets `EM-<date>-<number>`. Created while the emergency is on: marked `outage: true` | **creates another order, unless an `Idempotency-Key` is sent** (below) |
 | `POST /api/ris/orders/update` `{id, …fields}` | overwrites the fields sent; a closed order is refused | same result; only `revision` moves |
 | `POST /api/ris/orders/cancel` `{id}` | closes the order | safe: the first close reason is kept |
 | `POST /api/ris/orders/delete` `{id}` | removes the order | the repeat is a 400, nothing changes |
 | `POST /api/ris/orders/purge` | removes every closed order | safe |
+| `POST /api/ris/orders/handed-over` `{ids: […]}` | records that orders typed during an outage were entered in the RIS (`handed_over` stamp); others are ignored | safe: the first stamp is kept |
 
 HL7 is different: `OrderStore.apply` recognises a second message about one
 order by its filler number, placer number or accession and amends it. The REST
@@ -706,14 +707,18 @@ outage that starts during a quiet period is invisible until the next study. So:
 
 - **Active probe:** a C-ECHO to each *armed* destination every
   `probe_interval_sec` (30 s by default).
-- **Passive signal:** the watcher's stuck sends count too. That signal is per
-  destination *name*, by construction — the sender records a name as sent only
-  once every node carrying it accepted — so a stuck name marks each of its nodes
-  as failing, which is the honest reading: one of them is not taking images.
-- A destination is **offline** after `offline_threshold` of continuous failure
-  (probe + real sends agreed), with **hysteresis** on the way back (N consecutive
-  successes) so a flapping link can't rapidly toggle emergency on/off. **[decided:
-  both signals]**
+- **Passive signal, as context only:** the watcher's stuck sends were first meant
+  to count as failures too. They do not any more: a node that answers its echo
+  and refuses one instance (A7xx/A9xx, a de-identification failure) is refusing
+  that instance, not down, and counting it raised a false "primary unreachable".
+  The C-ECHO decides; stuck sends are only named in the error text while it fails.
+- A destination is **offline** after `offline_threshold_sec` of continuous probe
+  failure, with **hysteresis** on the way back (N consecutive successes) so a
+  flapping link can't rapidly toggle emergency on/off. The clock starts at the
+  first failing probe and is checked only when a probe runs, so the prompt comes
+  between the threshold and the threshold plus two probe intervals after the
+  outage began (about three minutes with the defaults). The interval is floored
+  at 5 s.
 - **Recovery caveat:** C-ECHO success ≠ C-STORE works, and what the monitor can
   ask is C-ECHO. Recovery is therefore judged on probes plus hysteresis, and the
   flush is not a bulk push: it clears the send backoff (`retry_stuck`) and lets
@@ -760,8 +765,9 @@ different things.
 ### Data-model additions for this
 
 - **Destination** gains: `emergency_trigger` (bool — "this is a primary; watch
-  it"), `offline_threshold_sec`, and runtime health (`last_ok, consecutive_fails,
-  online`).
+  it") and runtime health (`last_ok, consecutive_fails, online`). The offline
+  threshold is the global `emergency.offline_threshold_sec`; a per-destination
+  threshold was proposed here and never built.
 - **Global**: the emergency state above.
 
 ### Reach — explicit boundaries (what it does NOT do)
@@ -841,7 +847,7 @@ tried first either way — an exact identity is never the wrong answer — and o
 - `ris` (exists) — HL7 **inbound** listener. Unchanged.
 - `mwl` (built) — worklist **SCP** for modalities.
 - `destinations` (exists) — DICOM outbound (studies). Each gained
-  `emergency_trigger` + `offline_threshold_sec`.
+  `emergency_trigger`.
 - `emergency` (built) — global failover config: `armed`, `probe_interval_sec`
   (30), `offline_threshold_sec` (120), `recovery_successes` (2 — the hysteresis),
   `auto_activate` (off: pop up and ask), `hold_and_forward` (on), and

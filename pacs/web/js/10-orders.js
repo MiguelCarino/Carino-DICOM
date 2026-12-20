@@ -6,6 +6,7 @@ let orderStatus = "open";
 let ordersReq = 0;
 let ordersCache = [];          // the loaded tab's orders, so the search box filters without a fetch
 let editingOrder = null;       // the manual order the form is editing, or null for a new one
+let justQueued = "";           // id of the order the form just queued: its row is shown and marked
 
 // Depends on the CLOSED count, which moves whenever a study arrives, so the status poll calls it too.
 function paintOrdPurge(closed) {
@@ -48,6 +49,7 @@ async function loadOrders() {
     setTabCount("tab_ordClosed", c.closed, true);
     renderOrders();
     paintOrdPurge(c.closed);
+    loadOutageOrders();
   } catch (e) {
     if (req !== ordersReq || want !== orderStatus) return;
     listError(list, failText(e));
@@ -87,6 +89,19 @@ function renderOrders() {
     acc.textContent = o.accession ? TF("ACC {acc}", { acc: o.accession }) : T("no accession");
     if (!o.accession) acc.classList.add("order-noacc");
     row.querySelector(".order-patient").textContent = o.patient || o.patient_name || T("(no patient)");
+    // Typed during the outage: the RIS has never heard of it until somebody enters it there.
+    const outageTag = row.querySelector(".order-outage");
+    if (outageTag) {
+      outageTag.hidden = !o.outage;
+      if (o.outage) {
+        outageTag.textContent = o.handed_over ? T("outage · in the RIS") : T("outage · not in the RIS");
+        outageTag.classList.toggle("done", !!o.handed_over);
+        outageTag.title = o.handed_over
+          ? TF("Typed here during the outage; marked as entered in the RIS {ts}.", { ts: fmtStamp(o.handed_over) })
+          : T("Typed here during the outage. The RIS has never heard of this exam: enter it there too.");
+      }
+    }
+    if (o.id === justQueued) row.classList.add("just-queued");
     row.querySelector(".order-stat").hidden = !isStat(o);
     row.querySelector(".hist-meta").textContent = [
       o.patient_id ? TF("ID {id}", { id: o.patient_id }) : "",
@@ -159,6 +174,77 @@ function renderOrders() {
     [captureBtn, eyeBtn, cancelBtn, editBtn, delBtn].forEach((b) => ariaWho(b, who));
     list.appendChild(row);
   });
+  const fresh = list.querySelector(".just-queued");
+  if (fresh) { fresh.scrollIntoView({ block: "nearest" }); justQueued = ""; }
+}
+
+/* Orders typed during an outage exist here and nowhere else: the RIS was down, so it never heard of
+   them. Once the emergency is over they are listed for re-entry there, until somebody says they
+   have been. During the outage itself the banner says enough. */
+let outageOrders = [];
+async function loadOutageOrders() {
+  const box = $("ordOutage");
+  if (!box) return;
+  try {
+    const data = await api("/api/ris/orders");
+    outageOrders = (data.orders || []).filter((o) => o.outage && !o.handed_over);
+  } catch (e) { outageOrders = []; }
+  paintOutageNotice();
+}
+function paintOutageNotice() {
+  const box = $("ordOutage");
+  if (!box) return;
+  const during = ["triggered", "active", "recovering"].includes(emgState);
+  box.hidden = during || !outageOrders.length;
+  if (box.hidden) return;
+  $("ordOutageText").textContent = TN(outageOrders.length,
+    "{n} orders were typed here during the outage. The RIS has never heard of them: enter them there, then mark them done.");
+  $("ordOutageDone").hidden = !can("orders.write");
+}
+function outageListText() {
+  return outageOrders.map((o) => [
+    o.accession || "",
+    o.patient || o.patient_name || "",
+    o.patient_id || "",
+    fmtDate(o.patient_birthdate) || o.patient_age || "",
+    o.modality || "",
+    o.study_desc || "",
+    o.station_aet || "",
+    o.status === "closed" ? T("done") : T("open"),
+  ].join("\t")).join("\n");
+}
+async function copyOutageList() {
+  const head = [T("Accession #"), T("Patient name"), T("Patient ID"), T("Date of birth"),
+                T("Exam type (modality code)"), T("Study description"), T("Room / station"), T("Status")].join("\t");
+  const text = head + "\n" + outageListText();
+  try {
+    await navigator.clipboard.writeText(text);
+    flashNote(TN(outageOrders.length, "{n} orders copied — paste them into a spreadsheet or the RIS."), true);
+  } catch (e) {
+    // No clipboard on a plain-http LAN page: offer the same text as a file.
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/tab-separated-values" }));
+    a.download = "outage-orders.tsv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+}
+async function outageOrdersDone() {
+  if (!confirm(TN(outageOrders.length, "Mark {n} orders as entered in the RIS? They stop being listed here."))) return;
+  try {
+    const r = await studyPost("/api/ris/orders/handed-over", { ids: outageOrders.map((o) => o.id) });
+    flashNote(TN(r.handed_over || 0, "{n} orders marked as entered in the RIS"), r.ok !== false);
+    loadOrders();
+  } catch (e) { flashNote(failText(e), false); }
+}
+
+// "+ New order" (the emergency banner): Orders, the form open, the cursor in the patient's name.
+function openNewOrder() {
+  showPanel("dlgOrders");
+  const form = $("orderNew");
+  if (form) { form.open = true; form.scrollIntoView({ block: "nearest" }); }
+  const name = $("ordPatient");
+  if (name) setTimeout(() => name.focus(), 0);
 }
 
 // queued/closed stamps are UTC ("…Z"); fmtWhen shows them in local time.
@@ -330,6 +416,11 @@ async function addOrder(btn) {
       // Untick "Test order" FIRST: its fields are readOnly while on, and releasing the lock
       // restores pre-test values, so it must run before the clear below.
       clearOrderForm();
+      // Fold the form so the list (and the order just made) is what is on screen; the next
+      // order is one click on "New order" away.
+      justQueued = (r.order && r.order.id) || "";
+      const form = $("orderNew");
+      if (form) form.open = false;
       // Back to Open via the tab helper so ARIA state follows.
       selectOrderTab("open");
       pollStatus();
@@ -397,7 +488,7 @@ function editOrder(o) {
   $("ordEditing").hidden = false;
   paintOrderEdit();
   if (form) { form.open = true; form.scrollIntoView({ block: "nearest" }); }
-  $("ordAcc").focus();
+  $("ordPatient").focus();
 }
 
 function endOrderEdit() {
@@ -557,5 +648,18 @@ async function purgeClosedOrders() {
   if (filter) filter.addEventListener("input", renderOrders);
   const cancel = $("ordEditCancel");
   if (cancel) cancel.addEventListener("click", endOrderEdit);
+  // Choosing a room fills the exam type with the code that room is registered as: the two must
+  // agree, or a console filtering by modality never sees the order aimed at it.
+  const room = $("ordStationSel");
+  if (room) room.addEventListener("change", () => {
+    const opt = room.selectedOptions[0];
+    const code = opt && opt.dataset.modality;
+    const mod = $("ordMod");
+    if (code && mod && [...mod.options].some((o) => o.value === code)) mod.value = code;
+  });
+  const copy = $("ordOutageCopy");
+  if (copy) copy.addEventListener("click", copyOutageList);
+  const done = $("ordOutageDone");
+  if (done) done.addEventListener("click", outageOrdersDone);
 })();
 

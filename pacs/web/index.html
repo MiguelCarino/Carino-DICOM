@@ -419,25 +419,35 @@
             <summary data-i18n>New order (manual entry)</summary>
             <p class="order-editing" id="ordEditing" hidden></p>
             <div class="order-form">
-              <label><span data-i18n>Accession #</span>
-                <!-- No maxlength on purpose: the MWL carries accession as SH (16 chars), but maxlength silently
-                     truncates, and a shortened accession names a DIFFERENT order. js/10-orders.js refuses it on
-                     submit instead (addOrder -> unrepresentableOrderId). -->
-                <input id="ordAcc" data-i18n-placeholder placeholder="the value the tech types into the modality" data-i18n-title title="At most 16 characters, and no backslash — that is all a Modality Worklist can carry. Leave it blank if the department's accession will not fit." /></label>
-              <label><span data-i18n>Patient name</span> <input id="ordPatient" data-i18n-placeholder placeholder="e.g. Jane Doe" /></label>
+              <label class="span2"><span data-i18n>Patient name</span> <input id="ordPatient" data-i18n-placeholder placeholder="e.g. Jane Doe" /></label>
               <label><span data-i18n>Patient ID</span> <input id="ordPid" /></label>
+              <!-- The room decides which console sees the order, so it is up front; choosing one fills the exam
+                   type from the room's registered code (js/10-orders.js, wireOrdersPanel). -->
+              <label><span data-i18n>Room / station</span>
+                <!-- Closed list of registered AE titles: ScheduledStationAETitle is matched exactly, so a typed
+                     room name misses every station-filtered query. Blank stays first (shows everywhere).
+                     fillStationChoices() fills it from /api/status (reception lacks config.read). The input below
+                     is the fallback when no registry is available. -->
+                <select id="ordStationSel" data-i18n-title title="A worklist matches this AE title exactly. Leave it unset and the order shows on every worklist." hidden></select>
+                <input id="ordStation" data-i18n-placeholder placeholder="Scheduled Station AE (worklist filter)" maxlength="16" />
+              </label>
               <label><span data-i18n>Exam type (modality code)</span>
                 <!-- Closed list of DICOM modality codes: consoles match their own code exactly, so free text
                      reaches no modality-filtered console. Blank stays first (matches every worklist). Filled by
                      fillModalityChoices() (exam names are translated, codes are not). -->
                 <select id="ordMod" data-i18n-title title="A worklist matches this code exactly. Leave it blank and the order shows on every worklist.">
-                  <option value="" data-i18n>Not stated — shows on every worklist</option>
+                  <option value="" data-i18n>Not stated</option>
                 </select>
               </label>
-              <label class="wide"><span data-i18n>Study description</span> <input id="ordDesc" data-i18n-placeholder placeholder="e.g. Ultrasound Abdomen" /></label>
+              <label class="span2"><span data-i18n>Study description</span> <input id="ordDesc" data-i18n-placeholder placeholder="e.g. Ultrasound Abdomen" /></label>
               <label><span data-i18n>Scheduled</span> <input id="ordWhen" type="datetime-local" data-i18n-title title="Scheduled exam date &amp; time" /></label>
-              <!-- Optional details, folded so the default form is accession, name, ID, exam and time. -->
-              <details class="order-more wide">
+              <label><span data-i18n>Accession #</span>
+                <!-- No maxlength on purpose: the MWL carries accession as SH (16 chars), but maxlength silently
+                     truncates, and a shortened accession names a DIFFERENT order. js/10-orders.js refuses it on
+                     submit instead (addOrder -> unrepresentableOrderId). -->
+                <input id="ordAcc" data-i18n-placeholder placeholder="made for you: EM-…" data-i18n-title title="At most 16 characters, and no backslash — that is all a Modality Worklist can carry. Leave it blank and the order gets one of its own, EM- with the date and a number, which the modality, the archive and the RIS can all carry." /></label>
+              <!-- Optional details, folded so the default form is who, where, what and when. -->
+              <details class="order-more rest">
                 <summary data-i18n>More details</summary>
                 <div class="order-form-more">
                   <label><span data-i18n>Date of birth</span> <input id="ordDob" type="date" data-i18n-title title="Patient date of birth" /></label>
@@ -453,26 +463,26 @@
                       <option value="O">O</option>
                     </select>
                   </label>
-                  <label><span data-i18n>Room / station</span>
-                    <!-- Closed list of registered AE titles: ScheduledStationAETitle is matched exactly, so a typed
-                         room name misses every station-filtered query. Blank stays first (shows everywhere).
-                         fillStationChoices() fills it from /api/status (reception lacks config.read). The input below
-                         is the fallback when no registry is available. -->
-                    <select id="ordStationSel" data-i18n-title title="A worklist matches this AE title exactly. Leave it unset and the order shows on every worklist." hidden></select>
-                    <input id="ordStation" data-i18n-placeholder placeholder="Scheduled Station AE (worklist filter)" maxlength="16" />
-                  </label>
                   <label><span data-i18n>Referring</span> <input id="ordRef" data-i18n-placeholder placeholder="ordering physician" /></label>
                   <label><span data-i18n>Reason for the exam</span> <input id="ordReason" data-i18n-placeholder placeholder="why the exam was requested" /></label>
                 </div>
               </details>
             </div>
             <div class="order-form-foot">
-              <span class="hint" data-i18n>An order needs at least an accession, patient name or ID. Accession is what matches the study back to this order.</span>
+              <span class="hint" data-i18n>An order needs at least a patient name, ID or accession. The study is matched back to the order by its own Study UID, whatever accession it carries.</span>
               <label class="check" data-i18n-title title="A test order behaves exactly like a real one — it reaches the worklist and matches a study back — but it is marked TEST everywhere and is not somebody's exam"><input id="ordTest" type="checkbox" /> <span data-i18n>Test order</span></label>
               <button class="btn ghost" id="ordEditCancel" hidden data-i18n>Cancel edit</button>
               <button class="btn" id="ordAdd" data-i18n>Queue order</button>
             </div>
           </details>
+          <!-- Orders typed during an outage that the RIS has not been told about (js/10-orders.js). -->
+          <div class="ord-outage" id="ordOutage" role="status" hidden>
+            <span id="ordOutageText"></span>
+            <span class="ord-outage-actions">
+              <button class="btn tiny" id="ordOutageCopy" data-i18n-title title="Copy them as a table: accession, patient, ID, date of birth, exam, room, status" data-i18n>Copy the list</button>
+              <button class="btn tiny ghost" id="ordOutageDone" data-cap="orders.write" data-i18n>Entered in the RIS</button>
+            </span>
+          </div>
           <div class="hist-bar">
             <!-- A filter announced as a tab strip (role=tab, aria-selected, roving tabindex, one shared pane).
                  Keyed on data-ostatus, not data-tab, so the generic .panel-tabs handlers ignore it;
@@ -849,12 +859,13 @@
               <fieldset>
                 <legend data-i18n>Emergency failover</legend>
                 <label class="check"><input id="emgArmed" type="checkbox" /> <span data-i18n>Arm failover — monitor the destinations and prompt if one goes offline</span></label>
-                <label><span data-i18n>Probe interval (s)</span> <input id="emgProbe" type="number" min="1" step="1" placeholder="30" /></label>
+                <label><span data-i18n>Probe interval (s)</span> <input id="emgProbe" type="number" min="5" step="1" placeholder="30" data-i18n-title title="5 seconds at the least: a shorter interval is probed every 5 seconds." /></label>
                 <label><span data-i18n>Offline after (s)</span> <input id="emgThreshold" type="number" min="0" step="1" placeholder="120" /></label>
                 <label><span data-i18n>Recovery — good probes to declare back</span> <input id="emgRecovery" type="number" min="1" step="1" placeholder="2" /></label>
                 <label class="check"><input id="emgAuto" type="checkbox" /> <span data-i18n>Activate automatically (skip the prompt)</span></label>
                 <label class="check"><input id="emgHold" type="checkbox" /> <span data-i18n-html>Hold &amp; forward — queue received studies for the primary while active</span></label>
                 <p class="hint hint-t2" data-i18n-html>Tick a destination's box (in <em>Destinations</em>) to mark it a primary. When it's unreachable past the threshold you get a pop-up to activate the emergency worklist; studies received meanwhile are held and back-filled when it returns.</p>
+                <p class="hint" data-i18n>The prompt comes between "Offline after" and "Offline after" plus two probe intervals after the primary goes down: with 30 and 120, within about three minutes.</p>
               </fieldset>
               </div>
             </details>
@@ -1312,15 +1323,16 @@
   <template id="orderRowTpl">
     <div class="hist-row order-row">
       <div class="hist-main">
-        <div class="hist-patient"><span class="order-stat" hidden data-i18n-title title="Urgent: priority STAT">STAT</span> <span class="order-acc"></span> <span class="order-patient"></span> <span class="order-origin" hidden></span></div>
+        <div class="hist-patient"><span class="order-stat" hidden data-i18n-title title="Urgent: priority STAT">STAT</span> <span class="order-acc"></span> <span class="order-patient"></span> <span class="order-origin" hidden></span> <span class="order-outage" hidden></span></div>
         <div class="hist-meta"></div>
         <div class="order-sub"></div>
       </div>
       <div class="hist-actions">
-        <button class="btn tiny order-capture" data-cap="orders.write" data-i18n-title title="Add an exported PDF/image to this order — it is sent as a study and the order is closed" data-i18n>Add PDF/image</button>
+        <button class="btn tiny ghost order-capture" data-cap="orders.write" data-i18n-title title="Add an exported PDF/image to this order — it is sent as a study and the order is closed" data-i18n>Add PDF/image</button>
         <button class="btn tiny order-eye" data-cap="orders.write" hidden data-i18n-title title="Make eye photos for this order in the editor (Ophthalmic Photography) — they are sent as its study and the order is closed" data-i18n>Add eye photos</button>
         <button class="btn tiny ghost order-edit" data-cap="orders.write" data-i18n>✎ Edit</button>
         <button class="btn tiny danger order-cancel" data-cap="orders.write" data-i18n-title title="Cancel this order (it moves to Closed)" data-i18n>Cancel</button>
+        <!-- Kept apart from Cancel: one withdraws the exam, the other erases the record. -->
         <button class="btn tiny ghost order-del" data-cap="orders.write" data-i18n-title title="Delete permanently" data-i18n>Delete</button>
       </div>
     </div>
