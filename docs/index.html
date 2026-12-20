@@ -98,7 +98,7 @@
 </ul>
 
   <!-- Carino navbar self-injects at the top of <body> (loads carino-clock.js locally) -->
-  <script src="carino-navbar.js" data-app="DICOM" data-repo="Carino-DICOM" data-license="AGPL-3.0-or-later" data-version="1.3.0" data-changelog="https://github.com/MiguelCarino/Carino-DICOM/blob/main/CHANGELOG.md" defer></script>
+  <script src="carino-navbar.js" data-app="DICOM" data-repo="Carino-DICOM" data-license="AGPL-3.0-or-later" data-version="1.4.0" data-changelog="https://github.com/MiguelCarino/Carino-DICOM/blob/main/CHANGELOG.md" defer></script>
   <script src="carino-theme.js" data-mark="logo.svg" data-mark-color="logo-color.svg" defer></script>
   <script src="carino-lang.js" defer></script>
   <script src="i18n.js" defer></script>
@@ -136,14 +136,6 @@
         <li data-i18n>No orders reaching the scanner? It takes HL7 orders, or ones you type, and serves them as a worklist.</li>
         <li data-i18n>The PACS went down? It keeps the worklist running, holds what arrives, and sends it on when the PACS is back.</li>
       </ul>
-
-      <!-- The version sits ABOVE the buttons: it is what they will hand you,
-           and a label that follows the thing it labels is a label you read
-           second. app.js rewrites the tag if a newer release actually carries
-           installers, so this line and the buttons can never disagree. -->
-      <!-- The systems line: the version app.js fills in, then every system it
-           runs on and the licence, so no visitor has to guess either. -->
-      <p class="version sys-line"><span id="version">Checking for the latest version…</span> · Windows · macOS · Linux · Docker · AGPL-3.0</p>
 
       <!-- These three hrefs are the no-JS path and must stay byte-identical to
            PINNED in app.js: the same tag, the same asset names, derived from the
