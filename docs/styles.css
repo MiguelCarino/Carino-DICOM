@@ -173,9 +173,6 @@ a { color: var(--accent); }
 /* Above the buttons now, so it reads as their label rather than as a footnote.
    The number itself is gold: it is the one thing in the line worth reading, and
    the word "Version" is only there to say what the number is. */
-.version { margin: 0 0 min(28px, calc(clamp(7px, 1.2vh, 14px) + var(--tall) * .035)); font-family: var(--mono); font-size: min(1rem, calc(.78rem + var(--tall) * .008)); color: var(--muted); }
-.version strong { color: var(--accent); font-size: .92rem; letter-spacing: .02em; }
-.version a { color: var(--accent); }
 .dl-manual { margin: min(38px, calc(clamp(9px, 1.6vh, 18px) + var(--tall) * .05)) 0 0; }
 .dl-all { margin: min(24px, calc(clamp(6px, 1vh, 10px) + var(--tall) * .035)) 0 0; font-size: min(1.02rem, calc(.82rem + var(--tall) * .008)); }
 /* A language the manual has not been written in yet. app.js puts this on the
