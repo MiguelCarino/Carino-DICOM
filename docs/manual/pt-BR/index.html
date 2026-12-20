@@ -520,7 +520,7 @@ journalctl -u carino-pacs -f</code></pre>
       <em>Configurações</em> e enxerga <em>Destinos</em> e <em>Regras</em>, mas nem
       <em>Equipamentos</em> nem <em>Este host</em>, que é onde ficam o token da API e o desligamento do
       servidor. A <em>Recepção</em>, que não tem nenhuma das três permissões, encontra ali só
-      <em>Idioma</em> — a única aba que todo perfil tem, porque o idioma é do navegador, não do
+      <em>Idioma e tamanho</em> — a única aba que todo perfil tem, porque o idioma é do navegador, não do
       servidor.</p>
 
     <figure class="shot">
@@ -1096,7 +1096,7 @@ openssl rand -base64 32</code></pre>
           <em>Recebidos</em>, <em>Saída</em>, <em>Arquivados</em>, <em>Pendentes</em> e <em>Travados</em>;
           o que se ajusta ao comissionar o equipamento são as abas de <em>Configurações</em> —
           <em>Destinos</em>, <em>Equipamentos</em>, <em>Regras</em>, <em>Pessoas</em> e <em>Este host</em>,
-          com <em>Idioma</em> por último, e ela abre em <em>Destinos</em>, não em <em>Este host</em>; e os registros são as abas de
+          com <em>Idioma e tamanho</em> por último, e ela abre em <em>Destinos</em>, não em <em>Este host</em>; e os registros são as abas de
           <em>Registro</em> — <em>Registro</em>, <em>Auditoria</em> e <em>Diagnóstico</em>.
           <em>Diagnóstico</em> empilha três partes: <em>Conexões</em> lista as conexões DICOM recentes nos
           dois sentidos e diz por que uma falhou e o que mudar, e em qual máquina; <em>Sondas de
@@ -1125,15 +1125,15 @@ openssl rand -base64 32</code></pre>
           perfil que não pode continua enxergando-os como indicadores, mas desabilitados: o estado de um
           serviço não é informação privilegiada, e a recepção precisa ver um receptor morto sem receber um
           interruptor que o servidor recusaria.</dd>
-        <dt>Idioma e tema</dt>
-        <dd>O idioma do painel se escolhe em <em>Configurações</em> → <em>Idioma</em>, a única aba que todo
+        <dt>Idioma, tamanho e tema</dt>
+        <dd>O idioma do painel se escolhe em <em>Configurações</em> → <em>Idioma e tamanho</em>, a única aba que todo
           perfil tem: <em>Automático</em> segue o idioma do navegador, ou escolha um dos cinco. A escolha
           fica só naquele navegador — outras pessoas e outros computadores mantêm a sua — e não muda nada
           no servidor. O C dourado à esquerda da barra superior é o seletor de tema: clique nele para
           alternar entre <em>Dourado e preto</em>, o padrão, e <em>Colorido</em>, um tema claro com
           destaque azul que fica escuro quando o computador está no modo escuro. O navegador também lembra
           essa escolha; acrescentar <code>?theme=color</code> ao endereço do painel mostra o
-          <em>Colorido</em> só naquela visita, sem guardá-lo.</dd>
+          <em>Colorido</em> só naquela visita, sem guardá-lo. Na mesma aba, <em>Tamanho</em> aumenta ou diminui todo o painel, de 80% a 200%, para uma tela grande ou distante; essa escolha também fica guardada no navegador. Numa janela estreita demais para o tamanho escolhido, o painel é mostrado tão grande quanto ainda couber, e a aba avisa.</dd>
         <dt>Quando tirar do loopback</dt>
         <dd>Só com um motivo concreto — e então com token obrigatório e HTTPS na frente. Veja a regra do
           token.</dd>

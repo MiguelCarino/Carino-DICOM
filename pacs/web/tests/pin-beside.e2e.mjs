@@ -331,6 +331,29 @@ async function main() {
   check(phone.nav === "none" && phone.head && phone.sideways === 0, "the pin moves from the nav bar to the panel's head, nothing sideways: " + JSON.stringify(phone));
   await shot("5-phone");
 
+  console.log("\n── Wide and ultrawide screens ──");
+  const WRAP = `(function () { const w = document.querySelector('main.wrap').getBoundingClientRect(), d = document.documentElement;
+    return { w: Math.round(w.width), sideways: d.scrollWidth - d.clientWidth,
+      main: Math.round(document.getElementById(activePanel).getBoundingClientRect().width),
+      pin: pinnedPanel ? Math.round(document.getElementById(pinnedPanel).getBoundingClientRect().width) : 0 }; })()`;
+  const shares = [];
+  for (const [w, h, solo, pinned] of [[1280, 800, 1203, 1203], [1920, 1080, 1800, 1843], [2560, 1080, 1800, 2458], [3440, 1440, 1800, 2600]]) {
+    await setSize(w, h);
+    const withPin = await cdp.eval(WRAP);
+    await cdp.eval("unpin()");
+    await sleep(100);
+    const alone = await cdp.eval(WRAP);
+    await click('.navpin[data-pin="dlgOrders"]');
+    await sleep(150);
+    check(Math.abs(alone.w - solo) <= 2 && Math.abs(withPin.w - pinned) <= 2 && !alone.sideways && !withPin.sideways,
+          w + "px: the dashboard is " + alone.w + "px alone (want " + solo + "), " + withPin.w + "px with a panel pinned (want " + pinned + "), main " + withPin.main + " + pinned " + withPin.pin);
+    if (w === 3440) await shot("6-ultrawide");
+    shares.push(withPin.pin / (withPin.main + withPin.pin));
+  }
+  const spread = Math.max(...shares.slice(1)) - Math.min(...shares.slice(1));
+  check(spread < 0.02, "the pinned panel keeps its share of the width from 1920 to 3440px: " + JSON.stringify(shares.map((x) => x.toFixed(3))));
+  await setSize(1280);
+
   console.log("\n── Languages ──");
   await setSize(1280);
   await cdp.eval("window.CarinoLang.set('es')");

@@ -492,7 +492,7 @@ journalctl -u carino-pacs -f</code></pre>
       the tabs inside them, that its capabilities pay for: a Radiologist who holds
       <code>routing.read</code> but not <code>config.read</code> gets <em>Settings</em> with
       <em>Destinations</em> and <em>Rules</em> and neither <em>Equipment</em> nor <em>This host</em>, and
-      Reception, holding none of the three, finds only <em>Language</em> there — the one tab every
+      Reception, holding none of the three, finds only <em>Language and size</em> there — the one tab every
       profile has, because the language belongs to the browser, not to the server. The service chips in the top
       header are the deliberate exception — see <em>Web dashboard</em> below.</p>
 
@@ -1046,7 +1046,7 @@ openssl rand -base64 32</code></pre>
           place a study can be is a tab of <em>Studies</em>, in one row — <em>Received</em>,
           <em>Outgoing</em>, <em>Sent / Archived</em>, <em>Pending</em> and <em>Stuck</em>; what you set
           when commissioning the machine are the tabs of <em>Settings</em> — <em>Destinations</em>,
-          <em>Equipment</em>, <em>Rules</em>, <em>People</em> and <em>This host</em>, with <em>Language</em>
+          <em>Equipment</em>, <em>Rules</em>, <em>People</em> and <em>This host</em>, with <em>Language and size</em>
           last, and it opens on <em>Destinations</em>, not on <em>This host</em>; and the records are the tabs of <em>Log</em> —
           <em>Log</em>, <em>Audit</em> and <em>Troubleshooting</em>. <em>Troubleshooting</em> stacks three
           parts: <em>Connections</em> lists recent DICOM connections both ways and says why one failed and
@@ -1075,15 +1075,15 @@ openssl rand -base64 32</code></pre>
           A profile without <code>services.control</code> still sees them, as indicators, but they are
           disabled: service state is not privileged — the front desk has to be able to see that the
           receiver is dead — and a switch the server would refuse is not worth offering.</dd>
-        <dt>Language and theme</dt>
-        <dd>The dashboard's language is chosen under <em>Settings</em> → <em>Language</em>, the one tab
+        <dt>Language, size and theme</dt>
+        <dd>The dashboard's language is chosen under <em>Settings</em> → <em>Language and size</em>, the one tab
           every profile has: <em>Auto</em> follows the browser's language, or pick one of the five. The
           choice is kept in that browser only — other people and other computers keep their own — and
           changes nothing on the server. The gold C at the left of the top bar is the theme switch: click
           it to change between <em>Gold &amp; Black</em>, the default, and <em>Colourful</em>, a light
           theme with a blue accent that turns dark when the computer is set to dark mode. The browser
           remembers that choice too; adding <code>?theme=color</code> to the dashboard's address shows
-          <em>Colourful</em> for that one visit without keeping it.</dd>
+          <em>Colourful</em> for that one visit without keeping it. Under the same tab, <em>Size</em> draws the whole dashboard larger or smaller, from 80% to 200%, for a large or far-away screen; that choice is kept in the browser too. In a window too narrow for the size chosen, the dashboard is drawn as large as still fits, and the tab says so.</dd>
         <dt>Move it off loopback when</dt>
         <dd>Only with a concrete reason — and then with a token (mandatory) and HTTPS in front. See the
           token rule.</dd>

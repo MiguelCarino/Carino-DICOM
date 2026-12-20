@@ -6,6 +6,11 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 ## [Unreleased]
 
 ### Added
+- **A Size choice in Settings.** The Language tab is now *Language and size*, and under the
+  language a row of sizes, 80% to 200%, draws the whole dashboard larger or smaller, for a large
+  or far-away screen. Kept in the browser, like the language. Above 100% it never leaves the page
+  less than 1000px of layout width (the breakpoints see the real window), so a window too narrow
+  for the size chosen gets the largest that fits, and the tab says so.
 - **Pin a second panel beside the one in use.** Each sidebar row (all but Dev peer) has a pin
   button at its right end, shown on hover and gold while that panel is pinned; the same button
   sits in each panel's header. The pinned panel stays on the right with its own tabs and lists,
@@ -55,6 +60,10 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Changed
+- **Wide and ultrawide screens get a wider dashboard.** It stayed a 1400px strip at any size;
+  from a 1600px window it grows to 1800px, and to 2600px while a panel is pinned beside the one
+  in use. The pinned panel's width is kept as a share of the space, not in pixels, so a width
+  set on a laptop still fits an ultrawide.
 - **The sidebar rows have no outline.** The row in use is its gold tint and text, a pinned one
   its gold pin; keyboard focus still draws a gold ring.
 - **An order typed without an accession number gets one**, `EM-<date>-<number>`
