@@ -73,7 +73,7 @@ function syncOrderCounts(c) {
   else if (sig !== lastOrderCounts) {
     lastOrderCounts = sig;
     // Only while visible; openPanel loads it fresh anyway.
-    if (!gateOpen && activePanel === "dlgOrders") loadOrders();
+    if (!gateOpen && panelOnScreen("dlgOrders")) loadOrders();
   }
   // The purge button depends on the closed count, which changes without this panel open.
   paintOrdPurge(c.closed);

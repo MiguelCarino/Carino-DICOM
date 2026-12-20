@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // bind() tolerates missing elements, since some builds omit parts of the markup.
   const bind = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   mountServiceChips();      // navbar has self-injected by now (renderStatus re-tries if not)
+  mountPin();               // the "Pin beside" buttons, panel-head controls and divider (js/13-panels.js)
   $("killSvc").addEventListener("click", killService);
   // Start/Stop: the engine persists the flag (one model); the Settings tick follows from the answer.
   $("rxToggle").addEventListener("click", (e) => toggle("receiver", e.currentTarget));

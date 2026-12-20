@@ -350,11 +350,14 @@ legend { color: var(--accent); font-family: var(--mono); font-size: .72rem; text
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   font-family: var(--sans); font-size: .92rem; font-weight: 600; color: var(--text);
   background: linear-gradient(180deg, var(--panel), var(--card-end));
-  border: 1px solid var(--border); border-radius: 11px; padding: 13px 15px;
+  /* No outline: the rows read as one list, and the one in use is its gold tint. The border stays,
+     transparent, so a row keeps its size and the new-order pulse still has an edge to light. */
+  border: 1px solid transparent; border-radius: 11px; padding: 13px 15px;
   cursor: pointer; transition: .15s; text-decoration: none;
 }
-.navbtn:hover { border-color: var(--accent); color: var(--accent); }
-.navbtn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-faint); }
+.navbtn:hover { color: var(--accent); }
+.navbtn.active { color: var(--accent); background: var(--accent-faint); }
+.navbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .navbtn .nav-ico { width: 1.15em; height: 1.15em; text-align: center; flex-shrink: 0; }
 /* Only the label may shrink, so a long word ellipsises instead of pushing the badges out. */
 .navbtn > span:not(.nav-ico) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1606,3 +1609,72 @@ html[lang="ru"] .svc-h, html[lang="ja"] .svc-h { letter-spacing: .04em; }
 @media (max-width: 640px) {
   .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
+
+/* ---- Pin beside (js/13-panels.js): a second panel on screen next to the one in use ---- */
+/* The nav row's pin button sits inside the button's right edge, like the count badges, which move
+   left of it. It shows on hover and keyboard focus, and stays lit (gold, filled) while pinned. */
+.navrow .navpin {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%); z-index: 1;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0;
+  color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 7px;
+  cursor: pointer; opacity: 0; transition: .15s;
+}
+.navrow:hover .navpin, .navrow .navpin:focus-visible, .navrow .navpin.on { opacity: 1; }
+.navrow .navpin:hover { color: var(--accent); border-color: var(--border); }
+.navrow .navpin.on { color: var(--accent); }
+.navpin svg, .pin-act svg { width: 17px; height: 17px; }
+.navpin .pin-fill, .pin-act .pin-fill { opacity: 0; }
+.navpin.on .pin-fill, .pin-act.on .pin-fill { opacity: .85; }
+.navbtn[hidden] ~ .navpin { display: none; }
+@media (min-width: 641px) {
+  .navrow:has(> .navpin) .navbtn { padding-right: 42px; }
+  .navrow:has(> .navpin) .badge { right: 42px; }
+  .navrow:has(> .navpin):has(> .badge:not([hidden])) .navbtn { padding-right: 84px; }
+  .navrow:has(> .navpin) .badge:not([hidden]) ~ .badge:not([hidden]) { right: 86px; }
+  .navrow:has(> .navpin):has(> .badge:not([hidden]) ~ .badge:not([hidden])) .navbtn { padding-right: 128px; }
+}
+
+/* Panel head controls: Pin on the panel in use; Swap and Unpin on the pinned one; the sheet
+   chevron only where the pinned panel is a bar. */
+.pin-ctl { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.pin-act { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+  color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer; }
+.pin-act:hover, .pin-act:focus-visible { color: var(--accent); border-color: var(--border); }
+.pin-act.on { color: var(--accent); }
+.workpanel:not(.is-pinned) .pin-swap, .workpanel .pin-sheet { display: none; }
+.workpanel.is-pinned .modal-head { justify-content: flex-start; }
+.workpanel.is-pinned .modal-head h2 { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workpanel.is-pinned .modal-head small { display: none; }
+
+/* Wide: two columns and a divider to drag. The pinned one keeps 300px; the main one 380px. */
+#workspace.has-pin { flex-direction: row; }
+#workspace.has-pin > .workpanel:not([hidden]) { order: 1; flex: 1 1 0; min-width: 0; }
+#workspace.has-pin > .workpanel.is-pinned {
+  order: 3; flex: 0 0 clamp(300px, var(--pin-w, 36%), calc(100% - 394px)); }
+.workpanel.is-pinned { border-color: var(--accent-glow-2); }
+.pin-split { order: 2; flex: 0 0 14px; display: flex; align-items: center; justify-content: center;
+  cursor: col-resize; touch-action: none; outline: none; }
+.pin-split::before { content: ""; width: 3px; height: 44px; border-radius: 2px; background: var(--border); transition: .15s; }
+.pin-split:hover::before, .pin-split:focus-visible::before, .pin-split.drag::before { background: var(--accent); }
+.pin-split[hidden] { display: none; }
+.workpanel.pin-flash { animation: pinFlash .9s ease-in-out 1; }
+@keyframes pinFlash { 50% { border-color: var(--amber); box-shadow: 0 0 12px var(--accent-glow-2); } }
+@media (prefers-reduced-motion: reduce) { .workpanel.pin-flash { animation: none; } }
+
+/* Narrow (tablets, phones): no room for two columns. The pinned panel is a bar under the one in use;
+   its head opens it as a sheet taking most of the height, and closes it again. */
+@media (max-width: 999px) {
+  #workspace.has-pin { flex-direction: column; gap: 8px; }
+  .pin-split { display: none; }
+  #workspace.has-pin > .workpanel.is-pinned { order: 3; flex: 0 0 auto; border-color: var(--accent); }
+  .workpanel.is-pinned:not(.pin-open) > :not(.modal-head) { display: none; }
+  #workspace.has-pin > .workpanel.is-pinned.pin-open { flex: 0 0 68%; }
+  .workpanel.is-pinned .modal-head { cursor: pointer; padding: 10px 14px; border-bottom-color: transparent; }
+  .workpanel.is-pinned.pin-open .modal-head { border-bottom-color: var(--border); }
+  .workpanel.is-pinned .modal-head h2 { font-size: .95rem; }
+  .workpanel.is-pinned .head-right { display: none; }
+  .workpanel.is-pinned .pin-sheet { display: flex; transition: transform .15s; }
+  .workpanel.is-pinned.pin-open .pin-sheet { transform: rotate(180deg); }
+}
+/* A phone's nav is an icon bar with no hover: pinning is from the panel's own head. */
+@media (max-width: 640px) { .navrow .navpin { display: none; } }
