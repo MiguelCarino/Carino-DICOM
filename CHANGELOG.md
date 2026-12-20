@@ -5,6 +5,11 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 
 ## [Unreleased]
 
+### Changed
+- **The manual's screenshots are retaken for 1.4.0**, in all five languages: the sidebar
+  without outlines and with its pin buttons, Settings → *Language and size*, version 1.4.0.
+  The descriptions of the This host figure name the renamed tab.
+
 ## [1.4.0] — 2026-12-20
 
 ### Security
