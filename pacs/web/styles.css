@@ -50,10 +50,15 @@ body {
 }
 /* The dashboard fills the viewport: fixed header rows plus a flex workspace that scrolls
    internally, so the page itself never scrolls. */
-/* 1400px: the widest wrap that keeps .ov-grid at three columns (a fourth appears at a 1490px wrap),
-   which the per-locale .ov-dest measurements assume. */
+/* 1400px on an ordinary screen. Wide and ultrawide screens get more: up to 1800px for one panel
+   (a single list much wider than that is hard to follow across), and up to 2600px while a panel is
+   pinned beside it, so each side has room. Home's boxes keep their 300px floor at any width. */
 .wrap { width: min(1400px, 94%); margin: 0 auto; padding: 16px 0 18px; display: flex;
   flex-direction: column; gap: 14px; flex: 1 1 auto; min-height: 0; }
+@media (min-width: 1600px) {
+  .wrap { width: min(1800px, 94%); }
+  .wrap:has(#workspace.has-pin) { width: min(2600px, 96%); }
+}
 
 /* ---- Status cards ---- */
 /* 340px floor: at 260px the kv cell was one character short of "0.0.0.0:11112".
@@ -580,7 +585,7 @@ html[lang="ru"] .pane-lede, html[lang="ja"] .pane-lede { text-transform: none; l
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
   z-index: 2147483647; font-family: var(--mono); font-size: .82rem; padding: 11px 18px;
   border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2);
-  box-shadow: var(--shadow-2); max-width: 92vw; }
+  box-shadow: var(--shadow-2); max-width: calc(92vw / var(--ui-zoom, 1)); }
 .toast.ok { border-color: var(--ok); color: var(--ok); }
 .toast.bad { border-color: var(--bad); color: var(--bad); }
 
@@ -1590,6 +1595,14 @@ html[lang="ru"] .svc-h, html[lang="ja"] .svc-h { letter-spacing: .04em; }
 .lang-opt:hover, .lang-opt:focus-visible { border-color: var(--accent); outline: none; }
 .lang-opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-faint); color: var(--accent); }
 .lang-opt [lang="ru"] { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* Size: eight short choices, four to a row where there is room. */
+.scale-pick { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.scale-head { margin-top: 22px; }
+.scale-note:not([hidden]) { color: var(--warn); }
+/* Zoomed (Settings → Size): the page fills the window by percentage, since 100dvh would be zoomed
+   too and run past the bottom of the window. */
+html.ui-zoomed { height: 100%; }
+html.ui-zoomed body { height: 100%; min-height: 0; }
 /* The read-only note is about Destinations and Rules, not about the language. */
 #dlgConfig:has(#dlgLanguage:not([hidden])) #cfgReadOnly { display: none; }
 

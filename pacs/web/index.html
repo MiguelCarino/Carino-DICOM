@@ -608,7 +608,7 @@
             <button class="hist-tab" id="tab_people" data-tab="people" data-cap="auth.manage" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgPeople"><span data-i18n>People</span></button>
             <button class="hist-tab" id="tab_settings" data-tab="settings" data-cap="config.read" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgSettings"><span data-i18n>This host</span></button>
             <!-- Open to every profile, so Settings is too: the language is this browser's, not the server's. -->
-            <button class="hist-tab" id="tab_language" data-tab="language" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgLanguage"><span data-i18n>Language</span></button>
+            <button class="hist-tab" id="tab_language" data-tab="language" role="tab" aria-selected="false" tabindex="-1" aria-controls="dlgLanguage"><span data-i18n>Language and size</span></button>
           </div>
         </div>
         <section class="tabpane" id="dlgDests" role="tabpanel" aria-labelledby="tab_destinations">
@@ -1011,8 +1011,14 @@
              localStorage). The navbar's About window has the same list; js/14-boot.js hides that copy. -->
         <section class="tabpane" id="dlgLanguage" role="tabpanel" aria-labelledby="tab_language" hidden>
           <div class="pane-scroll">
-            <div class="lang-pick" id="langPick" role="radiogroup" aria-labelledby="tab_language"></div>
+            <h3 class="pane-lede" id="langHead" data-i18n>Language</h3>
+            <div class="lang-pick" id="langPick" role="radiogroup" aria-labelledby="langHead"></div>
             <p class="hint" data-i18n>Auto follows this browser's language. The choice is kept in this browser only; other people and other computers keep their own.</p>
+            <!-- How large the whole dashboard is drawn (CSS zoom on <body>, js/13-panels.js applyScale). -->
+            <h3 class="pane-lede scale-head" id="scaleHead" data-i18n>Size</h3>
+            <div class="lang-pick scale-pick" id="scalePick" role="radiogroup" aria-labelledby="scaleHead"></div>
+            <p class="hint scale-note" id="scaleNote" hidden></p>
+            <p class="hint" data-i18n>Makes everything on the dashboard larger or smaller: for a large or far-away screen, or eyes that need it. Kept in this browser only, like the language.</p>
           </div>
         </section>
         </div>

@@ -417,7 +417,7 @@ function hideNavLanguageTab() {
   setTimeout(() => mo.disconnect(), 10000);
 }
 // A language picked anywhere (this tab, another tab of the browser) redraws the list.
-window.addEventListener("carino:langchange", () => setTimeout(renderLangPick, 0));
+window.addEventListener("carino:langchange", () => setTimeout(() => { renderLangPick(); renderScalePick(); }, 0));
 
 // ---- Address bar router ----
 // One writer (writeHash, via silent pushState), one form: #panel or #panel/tab, using button words

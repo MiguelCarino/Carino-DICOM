@@ -528,7 +528,7 @@ journalctl -u carino-pacs -f</code></pre>
       <code>config.read</code>, abre <em>Ajustes</em> y ve <em>Destinos</em> y <em>Reglas</em>,
       pero ni <em>Equipos</em> ni <em>Este host</em>, que es donde están el token de la API y el apagado
       del servidor. <em>Recepción</em>, que no tiene ninguno de los tres permisos, solo encuentra ahí
-      <em>Idioma</em>: la única pestaña que tienen todos los perfiles, porque el idioma es del
+      <em>Idioma y tamaño</em>: la única pestaña que tienen todos los perfiles, porque el idioma es del
       navegador, no del servidor.</p>
 
     <figure class="shot">
@@ -1101,7 +1101,7 @@ openssl rand -base64 32</code></pre>
           pestaña de <em>Estudios</em>, en una sola fila —<em>Recibidos</em>, <em>Salida</em>,
           <em>Archivados</em>, <em>Pendientes</em> y <em>Atascados</em>—; lo que se ajusta al poner el
           equipo en marcha son las pestañas de <em>Ajustes</em> —<em>Destinos</em>, <em>Equipos</em>,
-          <em>Reglas</em>, <em>Personas</em> y <em>Este host</em>, con <em>Idioma</em> al final—, y esa
+          <em>Reglas</em>, <em>Personas</em> y <em>Este host</em>, con <em>Idioma y tamaño</em> al final—, y esa
           pantalla abre por <em>Destinos</em>, no por <em>Este host</em>; y los registros son las pestañas de
           <em>Registro</em> —<em>Registro</em>, <em>Auditoría</em> y <em>Diagnóstico</em>—.
           <em>Diagnóstico</em> apila tres partes: <em>Conexiones</em> enumera las conexiones DICOM
@@ -1133,8 +1133,8 @@ openssl rand -base64 32</code></pre>
           desactivados: que el receptor esté caído no es información reservada y quien está en el
           mostrador necesita verlo, pero no tiene sentido ofrecerle un interruptor que el servidor
           va a rechazar.</dd>
-        <dt>Idioma y tema</dt>
-        <dd>El idioma del panel se elige en <em>Ajustes</em> → <em>Idioma</em>, la única pestaña que
+        <dt>Idioma, tamaño y tema</dt>
+        <dd>El idioma del panel se elige en <em>Ajustes</em> → <em>Idioma y tamaño</em>, la única pestaña que
           tienen todos los perfiles: <em>Automático</em> sigue el idioma del navegador, o elige uno de los
           cinco. La elección se guarda solo en ese navegador —otras personas y otros ordenadores
           conservan la suya— y no cambia nada en el servidor. La C dorada a la izquierda de la barra
@@ -1142,7 +1142,7 @@ openssl rand -base64 32</code></pre>
           de fábrica, y <em>Colorido</em>, un tema claro con acento azul que se vuelve oscuro cuando el
           ordenador está en modo oscuro. El navegador también recuerda esa elección; añadir
           <code>?theme=color</code> a la dirección del panel muestra <em>Colorido</em> en esa visita sin
-          guardarlo.</dd>
+          guardarlo. En la misma pestaña, <em>Tamaño</em> agranda o reduce todo el panel, del 80 % al 200 %, para una pantalla grande o lejana; esa elección también se guarda en el navegador. En una ventana demasiado estrecha para el tamaño elegido, el panel se muestra tan grande como aún quepa, y la pestaña lo indica.</dd>
         <dt>Cuándo moverlo de loopback</dt>
         <dd>Solo con un motivo concreto — y entonces con token obligatorio y HTTPS delante. Ver la regla
           del token.</dd>

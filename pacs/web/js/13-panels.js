@@ -55,6 +55,69 @@ function renderLangPick() {
   });
 }
 
+// Settings → Language and size → Size: how large the whole dashboard is drawn, in this browser only.
+// CSS zoom on <body>; the page fills the window by height:100% (html.ui-zoomed), which holds in the
+// desktop app's older Chromium and in current browsers alike, where 100dvh would be zoomed too.
+const SCALES = [80, 90, 100, 110, 125, 150, 175, 200];
+const SCALE_KEY = "carino-dicom.scale";
+let appliedScale = 1;
+function savedScale() {
+  let v = 100;
+  try { v = Number(localStorage.getItem(SCALE_KEY)) || 100; } catch (e) { /* private mode: 100% */ }
+  return SCALES.includes(v) ? v : 100;
+}
+function applyScale() {
+  const want = savedScale() / 100;
+  // Above 100% the layout keeps 1000px of its own width: the breakpoints see the real window, and
+  // under 1000px they would still lay out two columns and a pinned panel that no longer fit.
+  const z = want > 1 ? Math.max(1, Math.min(want, window.innerWidth / 1000)) : want;
+  appliedScale = Math.round(z * 100) / 100;
+  const root = document.documentElement;
+  root.classList.toggle("ui-zoomed", appliedScale !== 1);
+  root.style.setProperty("--ui-zoom", String(appliedScale));
+  document.body.style.zoom = appliedScale === 1 ? "" : String(appliedScale);
+  const note = $("scaleNote");
+  if (note) {
+    const held = Math.round(appliedScale * 100) < savedScale();
+    note.hidden = !held;
+    if (held) note.textContent = TF("This window is too narrow for {want}%, so it is drawn at {now}%. Widen the window for more.",
+                                    { want: savedScale(), now: Math.round(appliedScale * 100) });
+  }
+}
+function renderScalePick() {
+  const box = $("scalePick");
+  if (!box) return;
+  const cur = savedScale();
+  box.textContent = "";
+  SCALES.forEach((n) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lang-opt";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", n === cur ? "true" : "false");
+    const s = document.createElement("span");
+    s.textContent = n + "%";
+    b.appendChild(s);
+    if (n === 100) {
+      const sm = document.createElement("small");
+      sm.textContent = T("Standard");
+      b.appendChild(sm);
+    }
+    b.addEventListener("click", () => {
+      try { localStorage.setItem(SCALE_KEY, String(n)); } catch (e) { /* kept for this visit only */ }
+      applyScale();
+      renderScalePick();
+      const again = $("scalePick") && $("scalePick").querySelector('[aria-checked="true"]');
+      if (again) again.focus();
+    });
+    box.appendChild(b);
+  });
+  applyScale();                // refreshes the "too narrow" note in the current language
+}
+// At once (the scripts sit at the end of <body>), so the page is never drawn at the wrong size first.
+applyScale();
+window.addEventListener("resize", applyScale);
+
 // Panels without tabs. Keyed by panel id.
 const loaders = {
   dlgOrders: loadOrders,
@@ -75,7 +138,7 @@ const tabLoaders = {
     renderSettingsStates(lastStatus, hostIps(lastStatus));
   },
   dlgPeople: loadPeople,
-  dlgLanguage: renderLangPick,
+  dlgLanguage: () => { renderLangPick(); renderScalePick(); },
   dlgAudit: loadAudit,
   // Lines arrive by the log poll; opening the tab only refreshes which day files can be downloaded.
   dlgLogs: () => { loadLogDays(); pollLog(); },
@@ -263,7 +326,8 @@ function syncPin() {
     try { saved = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { saved = null; }
     pinnedPanel = saved && PINNABLE.includes(saved.panel) ? saved.panel : null;
     $("workspace").style.removeProperty("--pin-w");
-    if (saved && /^\d+px$/.test(saved.w || "")) $("workspace").style.setProperty("--pin-w", saved.w);
+    // A share of the workspace, not pixels, so a width set on a laptop still fits an ultrawide.
+    if (saved && /^\d+(\.\d+)?%$/.test(saved.w || "")) $("workspace").style.setProperty("--pin-w", saved.w);
   }
   if (pinnedPanel && !navShown(pinnedPanel)) pinnedPanel = null;
   // Before the first panel opens, activePanel is only the default: the landing choice steps around the pin.
@@ -400,17 +464,21 @@ function mountPin() {
   ws.appendChild(split);
   const setW = (px) => {
     const box = ws.getBoundingClientRect();
-    const w = Math.round(Math.max(300, Math.min(px, box.width - 380)));
-    ws.style.setProperty("--pin-w", w + "px");
+    const w = Math.max(300, Math.min(px, box.width - 380));
+    ws.style.setProperty("--pin-w", (w / box.width * 100).toFixed(2) + "%");
   };
   split.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     split.setPointerCapture(e.pointerId);
     split.classList.add("drag");
+    // Pointer positions in the units element boxes are measured in. Under Settings → Size (CSS zoom)
+    // Chromium before 128 (the desktop app's) gives boxes unzoomed and pointers on screen; later
+    // ones give both on screen. The body fills the width, so its box over the window's says which.
+    const k = document.body.getBoundingClientRect().width / document.documentElement.clientWidth;
     // Keep the point grabbed under the pointer: the divider's centre is not the panel's edge.
     const pinned = $(pinnedPanel);
-    const grab = ws.getBoundingClientRect().right - e.clientX - (pinned ? pinned.getBoundingClientRect().width : 0);
-    const move = (ev) => setW(ws.getBoundingClientRect().right - ev.clientX - grab);
+    const grab = ws.getBoundingClientRect().right - e.clientX * k - (pinned ? pinned.getBoundingClientRect().width : 0);
+    const move = (ev) => setW(ws.getBoundingClientRect().right - ev.clientX * k - grab);
     const up = () => {
       split.classList.remove("drag");
       split.removeEventListener("pointermove", move);
