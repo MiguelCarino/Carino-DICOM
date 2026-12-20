@@ -6,6 +6,14 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
 ## [Unreleased]
 
 ### Added
+- **Pin a second panel beside the one in use.** Each sidebar row (all but Dev peer) has a pin
+  button at its right end, shown on hover and gold while that panel is pinned; the same button
+  sits in each panel's header. The pinned panel stays on the right with its own tabs and lists,
+  and refreshes by itself: a technician keeps Orders up while in Studies, IT keeps the Log up
+  while in Settings. A divider (drag or arrow keys) sets its width, and Swap trades the two sides.
+  Under 1000px it is a bar under the panel in use that opens as a sheet. One pin at a time,
+  kept per person in the browser (`localStorage`), and dropped while the person may not open it.
+  Browser test: `pacs/web/tests/pin-beside.e2e.mjs`.
 - **Orders typed during an outage are handed back to the RIS.** An order typed while the
   emergency is on is marked `outage` (the RIS was down and never heard of it). Once the
   emergency is over, the Orders panel lists them, with *Copy the list* (a table to paste into
@@ -47,6 +55,8 @@ Licensed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)).
   `pacs/web/tests/order-queue-twice.e2e.mjs`).
 
 ### Changed
+- **The sidebar rows have no outline.** The row in use is its gold tint and text, a pinned one
+  its gold pin; keyboard focus still draws a gold ring.
 - **An order typed without an accession number gets one**, `EM-<date>-<number>`
   (`EM-20261220-001`), 15 characters, unique. Matching never needed it (the order's own Study
   UID decides), but the study goes on to the primary archive and the RIS, where an exam with no

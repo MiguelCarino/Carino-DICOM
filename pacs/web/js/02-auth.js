@@ -58,6 +58,8 @@ function applyCapabilities() {
   // Permissions may have narrowed mid-session: repair tab strips, then leave a now-forbidden panel.
   normalizeTabs();
   const activeBtn = document.querySelector('.navbtn[data-panel="' + activePanel + '"]');
+  // The pin follows who is signed in and what they may open (js/13-panels.js).
+  syncPin();
   if (activeBtn && activeBtn.hidden) showPanel(firstAllowedPanel());
   const whoEl = $("whoami");
   if (whoEl) {

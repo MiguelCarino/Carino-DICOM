@@ -156,9 +156,9 @@ let logBusy = false;
 let logPolledAt = 0;
 function logInView() {
   if (document.hidden) return false;
-  if (activePanel === "dlgActivity") return activeTab.dlgActivity === "logs";
+  if (panelOnScreen("dlgActivity") && activeTab.dlgActivity === "logs") return true;
   const more = $("ovMore");
-  return activePanel === "dlgServices" && !!(more && more.open);
+  return panelOnScreen("dlgServices") && !!(more && more.open);
 }
 async function pollLog() {
   if (gateOpen || logBusy) return;

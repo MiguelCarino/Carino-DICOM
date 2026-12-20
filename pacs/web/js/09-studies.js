@@ -883,7 +883,7 @@ function syncStudyCounts(s) {
   const k = s.stuck == null ? null : Number(s.stuck);
   setTabCount("tab_pending", p);
   setTabCount("tab_stuck", k);
-  const onScreen = (tab) => !gateOpen && activePanel === "dlgStudies" && activeTab.dlgStudies === tab;
+  const onScreen = (tab) => !gateOpen && panelOnScreen("dlgStudies") && activeTab.dlgStudies === tab;
   if (p !== null && lastPendN !== null && p !== lastPendN && onScreen("pending")) loadPending({ merge: true });
   // Not under an operator's hands: a redraw would close an open destination picker.
   if (k !== null && lastStuckN !== null && k !== lastStuckN && onScreen("stuck") &&
