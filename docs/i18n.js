@@ -13,7 +13,7 @@
 const I18N = {
     es: {
         'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: cada script que ejecuta esta página es software libre, listado con su licencia y su código fuente para GNU LibreJS.',
-        // Install commands, privacy line and footer
+        // Install commands, About text and footer
         "Copy": "Copiar",
         "Copied": "Copiado",
         "Press Ctrl+C": "Pulsa Ctrl+C",
@@ -117,7 +117,7 @@ const I18N = {
     },
     'pt-BR': {
         'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: cada script que esta página executa é software livre, listado com sua licença e seu código-fonte para o GNU LibreJS.',
-        // Install commands, privacy line and footer
+        // Install commands, About text and footer
         "Copy": "Copiar",
         "Copied": "Copiado",
         "Press Ctrl+C": "Pressione Ctrl+C",
@@ -212,7 +212,7 @@ const I18N = {
     },
     ja: {
         'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript：このページが実行するスクリプトはすべて自由ソフトウェアです。GNU LibreJS 向けに、それぞれのライセンスとソースを掲載しています。',
-        // Install commands, privacy line and footer
+        // Install commands, About text and footer
         "Copy": "コピー",
         "Copied": "コピーしました",
         "Press Ctrl+C": "Ctrl+C を押してください",
@@ -307,7 +307,7 @@ const I18N = {
     },
     ru: {
         'JavaScript: every script this page runs is free software, listed with its licence and source for GNU LibreJS.': 'JavaScript: все скрипты этой страницы — свободные программы; их лицензии и исходный код перечислены для GNU LibreJS.',
-        // Install commands, privacy line and footer
+        // Install commands, About text and footer
         "Copy": "Копировать",
         "Copied": "Скопировано",
         "Press Ctrl+C": "Нажмите Ctrl+C",
