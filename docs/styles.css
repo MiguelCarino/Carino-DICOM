@@ -7,8 +7,8 @@
    break mid-token (overflow-wrap: anywhere), and shell commands scroll inside
    their own box rather than wrap. `word-break: break-all` is never used —
    a value cut at an arbitrary character is a value read wrong. */
-/* Tokens and the shared components (.landing-hero, .terminal, .copy-btn,
-   .privacy-line) come from carino-ui.css, linked before this file;
+/* Tokens and the shared components (.landing-hero, .terminal, .copy-btn)
+   come from carino-ui.css, linked before this file;
    only this page's own names are declared here. */
 :root {
   --bg-2: #0d0d0d;
@@ -402,11 +402,6 @@ dialog.modal:not([open]) { display: none; }
 .tech-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 
 
-/* ---- privacy line and footer ----
-   Branding's components. The privacy line is centred as a block under the
-   install links while its own text stays left-aligned beside the lock. */
-.dl-privacy { display: inline-block; max-width: min(720px, 94vw);
-  margin: min(18px, calc(8px + var(--tall) * .03)) 0 0; }
 /* The first-launch sheet is narrow and the xattr line is long, so it would
    scroll under the floating Copy. It takes Branding's phone form at every width:
    the button gets its own band above the command. */
